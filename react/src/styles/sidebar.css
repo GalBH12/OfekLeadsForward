@@ -1,0 +1,80 @@
+/* Sidebar container: covers the whole screen, used for sidebar positioning */
+.sidebar-container { 
+  position: fixed;
+  top: 0; 
+  right: 0; 
+  width: 100vw;           /* Full viewport width */
+  height: 100vh;          /* Full viewport height */
+  pointer-events: none;   /* Prevent interaction when sidebar is closed */
+  z-index: 1000;          /* Layer above most content */
+  background: transparent; /* No background color */
+}
+
+/* Sidebar itself: slides in from the right */
+.sidebar { 
+  position: fixed;
+  top: 0; 
+  right: -80vw;           /* Hidden by default (off-screen) */
+  width: 84vw;            /* Responsive width for mobile */
+  height: 100vh; 
+  background: #fff;       /* Sidebar background color */
+  box-shadow: -2px 0 8px rgba(0,0,0,0.2); /* Shadow for depth */
+  transition: right 0.5s cubic-bezier(0.77, 0, 0.175, 1); /* Smoother transition */
+  pointer-events: auto;   /* Allow interaction when open */
+  z-index: 1100;          /* Above sidebar-container */
+  direction: rtl;         /* Right-to-left layout */
+  text-align: right;
+  will-change: right;
+}
+
+/* When sidebar is open, show it on screen */
+.sidebar-container.open .sidebar { 
+  right: 0;
+}
+
+/* Close button styling */
+.close-btn { 
+  position: absolute; 
+  left: 10px; 
+  top: 10px; 
+}
+
+/* Overlay for sidebar (optional, for effects) */
+.sidebar-overlay { 
+  position: absolute; 
+  top: 0; 
+  left: 0; 
+  width: 100vw; 
+  height: 100vh; 
+  background: transparent; 
+  pointer-events: auto; 
+  z-index: 99; 
+}
+
+/* Sidebar header styling */
+.sidebar-header {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+/* Profile card inside sidebar */
+.sidebar .profile-card {
+  background: #222;         /* Card background color */
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #0003;
+  padding: 24px;
+  margin: 16px auto;
+  max-width: 350px;
+  text-align: center;
+}
+
+/* Responsive sidebar for desktop screens */
+@media (min-width: 700px) {
+  .sidebar {
+    width: 320px;
+    right: -320px;
+  }
+  .sidebar-container.open .sidebar {
+    right: 0;
+  }
+}

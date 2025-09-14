@@ -1,0 +1,133 @@
+import React, { useState } from "react";
+
+// Props for the RegisterForm component
+interface RegisterFormProps {
+  onGoToLogin: () => void; // Callback to go to login page
+}
+
+const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin }) => {
+  // State for form fields
+  const [form, setForm] = useState({
+    email: "",
+    username: "",
+    password: "",
+    displayName: "",
+    unitId: "",
+    gender: ""
+  });
+  // State for error message
+  const [error, setError] = useState("");
+  // State for success message
+  const [success, setSuccess] = useState("");
+
+  // Handle input field changes
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  // Handle form submission
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    // Basic email validation
+    if (!form.email.match(/^[^@]+@[^@]+\.[^@]+$/)) {
+      setError("אימייל לא תקין");
+      return;
+    }
+    // Password length validation
+    if (form.password.length < 6) {
+      setError("הסיסמה חייבת להיות לפחות 6 תווים");
+      return;
+    }
+    // Username required validation
+    if (!form.username) {
+      setError("יש להזין שם משתמש");
+      return;
+    }
+    // API call to register
+    try {
+      const res = await fetch("http://192.168.1.201:3001/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.message || "שגיאה בהרשמה");
+        return;
+      }
+      setSuccess("נרשמת בהצלחה!");
+      setTimeout(() => {
+        onGoToLogin();
+      }, 1200); // 1.2 seconds to show the success message
+    } catch (err) {
+      setError("שגיאת רשת");
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} style={{ maxWidth: 400, margin: "auto", direction: "rtl" }}>
+      <h2>הרשמה</h2>
+      {/* Email input */}
+      <input name="email" type="email" placeholder="אימייל" value={form.email} onChange={handleChange} required /><br />
+      {/* Username input */}
+      <input name="username" placeholder="שם משתמש" value={form.username} onChange={handleChange} required /><br />
+      {/* Password input */}
+      <input name="password" type="password" placeholder="סיסמה" value={form.password} onChange={handleChange} required /><br />
+      {/* Display name input (optional) */}
+      <input name="displayName" placeholder="שם תצוגה (אופציונלי)" value={form.displayName} onChange={handleChange} /><br />
+      {/* Unit ID input (optional) */}
+      <input name="unitId" placeholder="יחידה (אופציונלי)" value={form.unitId} onChange={handleChange} /><br />
+      {/* Gender selection */}
+      <div style={{ margin: "10px 0" }}>
+        <label>מין:</label>&nbsp;
+        <label>
+          <input
+            type="radio"
+            name="gender"
+            value="זכר"
+            checked={form.gender === "זכר"}
+            onChange={handleChange}
+            required
+          />
+          זכר
+        </label>
+        <label style={{ marginRight: 10 }}>
+          <input
+            type="radio"
+            name="gender"
+            value="נקבה"
+            checked={form.gender === "נקבה"}
+            onChange={handleChange}
+          />
+          נקבה
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="gender"
+            value="אחר"
+            checked={form.gender === "אחר"}
+            onChange={handleChange}
+          />
+          אחר
+        </label>
+      </div>
+      {/* Link to login page */}
+      <div style={{ margin: "10px 0" }}>
+        <span onClick={onGoToLogin}>
+          יש לך משתמש? לחץ כאן
+        </span>
+      </div>
+      {/* Submit button */}
+      <button type="submit">הרשמה</button>
+      {/* Error message */}
+      {error && <div style={{ color: "red" }}>{error}</div>}
+      {/* Success message */}
+      {success && <div style={{ color: "green" }}>{success}</div>}
+    </form>
+  );
+};
+
+export default RegisterForm;
