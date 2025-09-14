@@ -15,7 +15,6 @@ interface UserProfile {
   serviceYears?: number;
   kaba?: number;
   gender?: string;
-  motivation?: any;
   stats?: any;
 }
 
@@ -97,8 +96,6 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onClose, onL
       <div>יחידה: {profile.unitId}</div>
       {/* Gender */}
       <div>מגדר: {profile.gender}</div>
-      {/* Motivation status */}
-      <div>מוטיבציה: {profile.motivation.status}</div>
       {/* Number of tests taken */}
       <div>כמות מבחנים: {profile.stats.testTaken}</div>
       {/* Rank */}

@@ -53,9 +53,12 @@ app.post("/api/register", async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
     const user = new User({ email, username, passwordHash, displayName, unitId, gender });
     await user.save();
-    res.json({ success: true });
+
+    // Create JWT token, expires in 7 days
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET || "dev-secret", { expiresIn: "7d" });
+    res.json({ token, user: { email: user.email, username: user.username } });
   } catch (err) {
-    res.status(500).json({ error: "Server error" });
+    res.status(400).json({ error: "Registration failed" });
   }
 });
 
@@ -77,13 +80,8 @@ app.post("/api/login", async (req, res) => {
     if (!match) return res.status(400).json({ error: "Wrong password" });
 
     // Create JWT token, expires in 7 days
-    const token = jwt.sign(
-      { userId: user._id, email: user.email },
-      JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    res.json({ success: true, token, user: { email: user.email, username: user.username } });
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: "7d" });
+    res.json({ token, user: { email: user.email, username: user.username } });
   } catch (err) {
     return res.status(500).json({ message: "שגיאת שרת" });
   }
@@ -215,6 +213,18 @@ app.get("/api/profile/avatar/:userId", async (req, res) => {
     res.send(user.avatar.data);
   } catch (err) {
     res.status(500).send("Server error");
+  }
+});
+
+app.post("/api/profile/motivation", authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    user.motivationQuestions = req.body;
+    await user.save();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
   }
 });
 

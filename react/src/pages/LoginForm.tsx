@@ -63,7 +63,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
       }
       // Handle successful login
       const data = await res.json();
-      localStorage.setItem("token", data.token);
+      if (data.token) {
+        localStorage.setItem("token", data.token);
+      }
       setSuccess("התחברת בהצלחה!");
       if (onLoginSuccess) {
         onLoginSuccess();

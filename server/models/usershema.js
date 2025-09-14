@@ -1,7 +1,5 @@
 // models/User.ts
 import { Schema, model, Types } from "mongoose";
-import { string } from "yup";
-
 
 const UserSchema = new Schema({
   email: { type: String, required: true, unique: true, index: true },
@@ -22,10 +20,17 @@ const UserSchema = new Schema({
   resetCode: String,
   resetCodeExpires: Date,
   // מוטיבציה
-  motivation: {
-    status: { type: String, enum: ["low", "medium", "high"], default: "medium" },
-    lastSurveyResponseId: { type: Types.ObjectId, ref: "MotivationResponse" },
-    score: { type: Number, default: 0 } // ציון מחושב מהשאלון
+  motivationQuestions: {
+    question1: { type: String },
+    question2: { type: String },
+    question3: { type: String },
+    question4: { type: String },
+    question5: [{ type: String }],
+    question6: { type: String },
+    question7: { type: String },
+    question8: { type: String },
+    question9: [{ type: String }],
+    question10: [{ type: String }]
   },
   // סטטיסטיקות בסיסיות לתצוגת פרופיל
   stats: {

@@ -4,6 +4,7 @@ import LoginForm from "./pages/LoginForm";
 import ResetPasswordForm from "./pages/ResetPasswordForm";
 import StartPage from "./pages/StartPage";
 import SetNewPasswordForm from "./pages/SetNewPasswordForm";
+import MotivationForm from "./pages/MotivationForm";
 
 // HomeHeader component displays the app logo and welcome message
 const HomeHeader = () => (
@@ -29,6 +30,7 @@ const App: React.FC = () => {
   const [showSetNewPassword, setShowSetNewPassword] = useState(false); // Show set new password form
   const [loggedIn, setLoggedIn] = useState(false); // User login state
   const [selectedNickname, setSelectedNickname] = useState<string>(""); // Selected user nickname
+  const [showMotivationForm, setShowMotivationForm] = useState(false);
 
   // Check for token on app load
   useEffect(() => {
@@ -60,11 +62,10 @@ const App: React.FC = () => {
     );
   }
 
-  // Show registration, login, reset password, or set new password forms
+  // Show registration, login, reset password, set new password, or motivation form
   return (
     <div style={{ textAlign: "center", padding: "2rem", position: "relative" }}>
       <HomeHeader />
-      {/* Show set new password form */}
       {showSetNewPassword ? (
         <SetNewPasswordForm
           onGoToLogin={() => {
@@ -73,7 +74,6 @@ const App: React.FC = () => {
           }}
         />
       ) : showReset ? (
-        // Show reset password form
         <ResetPasswordForm
           onGoToSetNewPassword={() => {
             setShowSetNewPassword(true);
@@ -84,20 +84,27 @@ const App: React.FC = () => {
             setShowReset(false);
           }}
         />
+      ) : showMotivationForm ? (
+        // Show motivation form after registration
+        <MotivationForm
+          onSuccess={() => {
+            setShowMotivationForm(false);
+            setShowLogin(true); // Now allow login
+          }}
+        />
       ) : !showLogin ? (
         // Show registration form
-        <>
-          <RegisterForm onGoToLogin={() => setShowLogin(true)} />
-        </>
+        <RegisterForm
+          onGoToLogin={() => setShowLogin(true)}
+          onRegisterSuccess={() => setShowMotivationForm(true)} // Show motivation form after registration
+        />
       ) : (
         // Show login form
-        <>
-          <LoginForm
-            onLoginSuccess={() => setLoggedIn(true)}
-            onForgotPassword={() => setShowReset(true)}
-            onGoToRegister={() => setShowLogin(false)}
-          />
-        </>
+        <LoginForm
+          onLoginSuccess={() => setLoggedIn(true)}
+          onForgotPassword={() => setShowReset(true)}
+          onGoToRegister={() => setShowLogin(false)}
+        />
       )}
     </div>
   );

@@ -2,10 +2,11 @@ import React, { useState } from "react";
 
 // Props for the RegisterForm component
 interface RegisterFormProps {
-  onGoToLogin: () => void; // Callback to go to login page
+  onGoToLogin: () => void;
+  onRegisterSuccess: () => void; // הוסף את זה
 }
 
-const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin }) => {
+const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSuccess }) => {
   // State for form fields
   const [form, setForm] = useState({
     email: "",
@@ -57,10 +58,14 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin }) => {
         setError(data.message || "שגיאה בהרשמה");
         return;
       }
+      const data = await res.json();
+      if (data.token) {
+        localStorage.setItem("token", data.token);
+      }
       setSuccess("נרשמת בהצלחה!");
       setTimeout(() => {
-        onGoToLogin();
-      }, 1200); // 1.2 seconds to show the success message
+        onRegisterSuccess(); // מעבר לטופס מוטיבציה
+      }, 1200);
     } catch (err) {
       setError("שגיאת רשת");
     }
@@ -76,9 +81,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin }) => {
       {/* Password input */}
       <input name="password" type="password" placeholder="סיסמה" value={form.password} onChange={handleChange} required /><br />
       {/* Display name input (optional) */}
-      <input name="displayName" placeholder="שם תצוגה (אופציונלי)" value={form.displayName} onChange={handleChange} /><br />
+      <input name="displayName" placeholder="שם מלא" value={form.displayName} onChange={handleChange} required /><br />
       {/* Unit ID input (optional) */}
-      <input name="unitId" placeholder="יחידה (אופציונלי)" value={form.unitId} onChange={handleChange} /><br />
+      <input name="unitId" placeholder="פלוגה" value={form.unitId} onChange={handleChange} required /><br />
       {/* Gender selection */}
       <div style={{ margin: "10px 0" }}>
         <label>מין:</label>&nbsp;
