@@ -46,17 +46,17 @@ mongoose
 // Register
 app.post("/api/register", async (req, res) => {
   try {
-    const { email, username, password, displayName, unitId, gender } = req.body;
+    const { email, username, password, displayName, unitId, gender, role } = req.body;
     if (!email || !username || !password) return res.status(400).json({ error: "Missing fields" });
     const existing = await User.findOne({ $or: [{ email }, { username }] });
     if (existing) return res.status(400).json({ error: "User already exists" });
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = new User({ email, username, passwordHash, displayName, unitId, gender });
+    const user = new User({ email, username, passwordHash, displayName, unitId, gender, role });
     await user.save();
 
     // Create JWT token, expires in 7 days
     const token = jwt.sign({ userId: user._id }, JWT_SECRET || "dev-secret", { expiresIn: "7d" });
-    res.json({ token, user: { email: user.email, username: user.username } });
+    res.json({ token, user: { email: user.email, username: user.username, role: user.role } });
   } catch (err) {
     res.status(400).json({ error: "Registration failed" });
   }
@@ -81,7 +81,7 @@ app.post("/api/login", async (req, res) => {
 
     // Create JWT token, expires in 7 days
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: "7d" });
-    res.json({ token, user: { email: user.email, username: user.username } });
+    res.json({ token, user: { email: user.email, username: user.username, role: user.role } });
   } catch (err) {
     return res.status(500).json({ message: "שגיאת שרת" });
   }
@@ -151,9 +151,15 @@ app.get("/api/protected", authMiddleware, (req, res) => {
 
 app.get("/api/me", authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId); // or req.user.id, depending on your token
+    const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
-    res.json({ displayName: user.displayName });
+    res.json({
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+      motivationCompleted: user.motivationCompleted || false
+    });
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
@@ -221,6 +227,7 @@ app.post("/api/profile/motivation", authMiddleware, async (req, res) => {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     user.motivationQuestions = req.body;
+    user.motivationCompleted = true; // <-- set flag
     await user.save();
     res.json({ success: true });
   } catch (err) {

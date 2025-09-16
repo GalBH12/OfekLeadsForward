@@ -1,35 +1,52 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import RegisterForm from "../pages/RegisterForm";
 import MotivationForm from "../pages/MotivationForm";
 import LoginForm from "../pages/LoginForm";
 
-const AuthFlow = () => {
+const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
     const [step, setStep] = useState<"register" | "login" | "motivation" | "done">("register");
 
-    // When registration is successful, show motivation form
-    const handleRegisterSuccess = () => setStep("motivation");
+    const handleRegisterSuccess = (role: string) => {
+        if (role === "commander") {
+            setStep("done");
+        } else {
+            setStep("motivation");
+        }
+    };
 
-    // When motivation form is submitted, allow navigation
-    const handleMotivationSuccess = () => setStep("done");
+    // מעבר אוטומטי ללוגין אחרי ההרשמה
+    useEffect(() => {
+        if (step === "done") {
+            const timer = setTimeout(() => setStep("login"), 2000); // 2 שניות
+            return () => clearTimeout(timer);
+        }
+    }, [step]);
 
     return (
         <>
             {step === "register" && (
-                <RegisterForm onGoToLogin={handleRegisterSuccess} onRegisterSuccess={function (): void {
-                    throw new Error("Function not implemented.");
-                } } />
+                <RegisterForm
+                    onGoToLogin={() => setStep("login")}
+                    onRegisterSuccess={handleRegisterSuccess}
+                />
             )}
             {step === "login" && (
                 <LoginForm
-                    onLoginSuccess={() => setStep("motivation")}
+                    onLoginSuccess={onLoginSuccess}
                     onGoToRegister={() => setStep("register")}
                 />
             )}
             {step === "motivation" && (
-                <MotivationForm onSuccess={handleMotivationSuccess} />
+                <MotivationForm onSuccess={() => setStep("login")} />
             )}
             {step === "done" && (
-                <div>ההרשמה הושלמה! אפשר להמשיך לאפליקציה.</div>
+                <div>
+                    ההרשמה הושלמה! אפשר להמשיך לאפליקציה.
+                    <br />
+                    <span style={{ fontSize: "0.9em", color: "#888" }}>
+                        מעביר אותך למסך התחברות...
+                    </span>
+                </div>
             )}
         </>
     );

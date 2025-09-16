@@ -32,6 +32,7 @@ const UserSchema = new Schema({
     question9: [{ type: String }],
     question10: [{ type: String }]
   },
+  motivationCompleted: { type: Boolean, default: false },
   // סטטיסטיקות בסיסיות לתצוגת פרופיל
   stats: {
     lastScores: {

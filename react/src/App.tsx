@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from "react";
-import RegisterForm from "./pages/RegisterForm";
-import LoginForm from "./pages/LoginForm";
-import ResetPasswordForm from "./pages/ResetPasswordForm";
 import StartPage from "./pages/StartPage";
-import SetNewPasswordForm from "./pages/SetNewPasswordForm";
-import MotivationForm from "./pages/MotivationForm";
+import AuthFlow from "./lib/AuthFlow";
+import MotivationForm from "./pages/MotivationForm"; // Import the MotivationForm component
 
 // HomeHeader component displays the app logo and welcome message
 const HomeHeader = () => (
@@ -25,88 +22,53 @@ const HomeHeader = () => (
 // Main App component
 const App: React.FC = () => {
   // State to control which form/page is shown
-  const [showLogin, setShowLogin] = useState(false); // Show login form
-  const [showReset, setShowReset] = useState(false); // Show reset password form
-  const [showSetNewPassword, setShowSetNewPassword] = useState(false); // Show set new password form
   const [loggedIn, setLoggedIn] = useState(false); // User login state
-  const [selectedNickname, setSelectedNickname] = useState<string>(""); // Selected user nickname
-  const [showMotivationForm, setShowMotivationForm] = useState(false);
+  const [showMotivationForm, setShowMotivationForm] = useState(false); // State to control motivation form display
 
   // Check for token on app load
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
-      setLoggedIn(true);
+      fetch("http://192.168.1.201:3001/api/me", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(user => {
+          if (user.role === "soldier" && !user.motivationCompleted) {
+            setShowMotivationForm(true);
+            setLoggedIn(false);
+          } else {
+            setLoggedIn(true);
+          }
+        });
     }
   }, []);
 
-  // Function to show profile page
-  const goToProfile = (nickname: string) => {
-    setSelectedNickname(nickname);
-  };
-
-  // Function to log out and clear token
-  const handleLogout = () => {
-    setLoggedIn(false);
-    localStorage.removeItem("token"); // Remove token from localStorage
-  };
-
-  // If user is logged in, show the StartPage
-  if (loggedIn) {
-    return (
-      <StartPage
-        displayName={selectedNickname}
-        onLogout={handleLogout}
-        onShowProfile={goToProfile}
-      />
-    );
-  }
-
-  // Show registration, login, reset password, set new password, or motivation form
+  // Show the appropriate component based on the state
   return (
-    <div style={{ textAlign: "center", padding: "2rem", position: "relative" }}>
+    <>
       <HomeHeader />
-      {showSetNewPassword ? (
-        <SetNewPasswordForm
-          onGoToLogin={() => {
-            setShowLogin(true);
-            setShowSetNewPassword(false);
-          }}
-        />
-      ) : showReset ? (
-        <ResetPasswordForm
-          onGoToSetNewPassword={() => {
-            setShowSetNewPassword(true);
-            setShowReset(false);
-          }}
-          onGoToLogin={() => {
-            setShowLogin(true);
-            setShowReset(false);
-          }}
-        />
-      ) : showMotivationForm ? (
-        // Show motivation form after registration
-        <MotivationForm
-          onSuccess={() => {
+      {showMotivationForm ? (
+        <MotivationForm onSuccess={() => {
+          setShowMotivationForm(false); // סגור את הטופס
+          setLoggedIn(true);            // עבור לדף הראשי
+        }} />
+      ) : loggedIn ? (
+        <StartPage
+          displayName={""}
+          onLogout={() => {
+            localStorage.removeItem("token");
+            setLoggedIn(false);
             setShowMotivationForm(false);
-            setShowLogin(true); // Now allow login
           }}
-        />
-      ) : !showLogin ? (
-        // Show registration form
-        <RegisterForm
-          onGoToLogin={() => setShowLogin(true)}
-          onRegisterSuccess={() => setShowMotivationForm(true)} // Show motivation form after registration
+          onShowProfile={function (_nickname: string): void {
+            // You can implement this or leave as is
+          }}
         />
       ) : (
-        // Show login form
-        <LoginForm
-          onLoginSuccess={() => setLoggedIn(true)}
-          onForgotPassword={() => setShowReset(true)}
-          onGoToRegister={() => setShowLogin(false)}
-        />
+        <AuthFlow onLoginSuccess={() => setLoggedIn(true)} />
       )}
-    </div>
+    </>
   );
 };
 

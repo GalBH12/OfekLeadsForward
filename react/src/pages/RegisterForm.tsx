@@ -3,7 +3,7 @@ import React, { useState } from "react";
 // Props for the RegisterForm component
 interface RegisterFormProps {
   onGoToLogin: () => void;
-  onRegisterSuccess: () => void; // הוסף את זה
+  onRegisterSuccess: (role: string) => void;
 }
 
 const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSuccess }) => {
@@ -14,7 +14,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     password: "",
     displayName: "",
     unitId: "",
-    gender: ""
+    gender: "",
+    role: ""
   });
   // State for error message
   const [error, setError] = useState("");
@@ -53,18 +54,17 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
         setError(data.message || "שגיאה בהרשמה");
         return;
       }
-      const data = await res.json();
       if (data.token) {
         localStorage.setItem("token", data.token);
       }
       setSuccess("נרשמת בהצלחה!");
       setTimeout(() => {
-        onRegisterSuccess(); // מעבר לטופס מוטיבציה
+        onRegisterSuccess(data.user.role);
       }, 1200);
     } catch (err) {
       setError("שגיאת רשת");
@@ -107,6 +107,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
             onChange={handleChange}
           />
           נקבה
+          <label style={{ marginRight: 10 }}></label>
         </label>
         <label>
           <input
@@ -117,6 +118,31 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
             onChange={handleChange}
           />
           אחר
+        </label>
+      </div>
+
+      <div style={{ margin: "10px 0" }}>
+        <label>תפקיד:</label>&nbsp;
+        <label>
+          <input
+            type="radio"
+            name="role"
+            value="commander"
+            checked={form.role === "commander"}
+            onChange={handleChange}
+            required
+          />
+          מפקד
+        </label>
+        <label style={{ marginRight: 10 }}>
+          <input
+            type="radio"
+            name="role"
+            value="soldier"
+            checked={form.role === "soldier"}
+            onChange={handleChange}
+          />
+          חייל
         </label>
       </div>
       {/* Link to login page */}

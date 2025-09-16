@@ -108,6 +108,26 @@ const Sidebar: React.FC<SidebarProps> = ({ onLogout }) => {
             <span style={{ fontSize: 18, marginRight: 6, marginLeft: 4 }}>▼</span>
           </div>
         </div>
+        {/* Add logout button below the header */}
+        <button
+          style={{
+            margin: "16px auto",
+            display: "block",
+            background: "#e74c3c",
+            color: "#fff",
+            border: "none",
+            borderRadius: "6px",
+            padding: "10px 24px",
+            fontWeight: "bold",
+            cursor: "pointer"
+          }}
+          onClick={() => {
+            localStorage.removeItem("token");
+            onLogout();
+          }}
+        >
+          התנתק
+        </button>
         {/* Show user profile card or error/loading message */}
         {showProfile && (
           <div style={{ marginTop: 24 }}>
