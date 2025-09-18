@@ -93,7 +93,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onClose, onL
       {/* User email */}
       <div>{profile.email}</div>
       {/* Unit ID */}
-      <div>יחידה: {profile.unitId}</div>
+      <div>פלוגה: {profile.unitId}</div>
       {/* Gender */}
       <div>מגדר: {profile.gender}</div>
       {/* Number of tests taken */}
