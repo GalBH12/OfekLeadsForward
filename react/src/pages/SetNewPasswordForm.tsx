@@ -29,7 +29,7 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
     }
     try {
       // Send request to server to reset password with code
-      const res = await fetch("http://192.168.1.201:3001/api/reset-password-with-code", {
+      const res = await fetch("/api/reset-password-with-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, code, password }),

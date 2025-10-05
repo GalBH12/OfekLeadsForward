@@ -89,7 +89,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
         }
         try {
             const token = localStorage.getItem("token");
-            const res = await fetch("http://192.168.1.201:3001/api/profile/motivation", {
+            const res = await fetch("/api/profile/motivation", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

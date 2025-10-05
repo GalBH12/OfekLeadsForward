@@ -39,7 +39,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
       // Validate form fields
       await schema.validate(form);
       // Send login request to server
-      const res = await fetch("http://192.168.1.201:3001/api/login", {
+      const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),

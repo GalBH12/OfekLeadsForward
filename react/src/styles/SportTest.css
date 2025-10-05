@@ -1,0 +1,76 @@
+.sport-test-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 16px #0002;
+  padding: 24px;
+  direction: rtl;
+  text-align: right;
+  max-width: 350px;
+  margin: 0 auto;
+}
+
+.sport-test-title {
+  margin-top: 0;
+}
+
+.sport-test-section {
+  margin-bottom: 16px;
+}
+
+.sport-test-timer {
+  font-size: 2em;
+  margin: 12px 0;
+}
+
+.sport-test-distance {
+  margin-bottom: 8px;
+}
+
+.sport-test-btn {
+  margin-left: 8px;
+  background: #2ecc71;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.sport-test-btn.secondary {
+  background: #3498db;
+  margin-right: 8px;
+}
+
+.sport-test-btn.reset {
+  background: #e67e22;
+}
+
+.sport-test-input {
+  width: 80px;
+  margin-left: 8px;
+}
+
+.sport-test-error {
+  color: red;
+  margin-top: 8px;
+}
+
+.sport-test-results {
+  margin-top: 16px;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.sport-test-result-list {
+  padding-right: 0;
+  margin-right: 0;
+}
+
+.sport-test-result-item {
+  margin-bottom: 16px;
+  list-style: none;
+}

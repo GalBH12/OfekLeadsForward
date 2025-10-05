@@ -15,7 +15,7 @@ const UserSchema = new Schema({
   planningIndex: { type: Number }, // מדד תכנוני
   kaba: { type: Number }, // קבא
   medicalProfile: { type: String }, // פרופיל רפואי
-  gender: { type: String, enum: ["זכר", "נקבה", "אחר"] }, // מין
+  gender: { type: String, enum: ["זכר", "נקבה"] }, // מין
   //reset password
   resetCode: String,
   resetCodeExpires: Date,

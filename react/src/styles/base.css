@@ -133,6 +133,22 @@ img {
   box-sizing: border-box;
   margin: 0;
 }
+.card-icon {
+  font-size: 70px;        /* Make icons bigger */
+  height: 80px;           /* Fix height for all icons */
+  width: 65px;            /* Fix width for all icons */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0;
+  margin-top: 0;
+  line-height: 1;
+}
+.card-title {
+  margin-bottom: 10px;
+  margin-top: 0;
+  font-weight: bold;
+}
 
 /* Documentation link style */
 .read-the-docs {
@@ -150,6 +166,11 @@ img {
 .menu-btn {
   float: left;
   margin: 1em 1em 0 0;
+}
+
+/* Running icon color */
+.fa-running {
+  color: #2ecc71;
 }
 
 

@@ -26,7 +26,7 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
     }
     try {
       // Send request to server for password reset
-      const res = await fetch("http://192.168.1.201:3001/api/request-reset-code", {
+      const res = await fetch("/api/request-reset-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

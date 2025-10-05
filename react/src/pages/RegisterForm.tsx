@@ -49,7 +49,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     }
     // API call to register
     try {
-      const res = await fetch("http://192.168.1.201:3001/api/register", {
+      const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -107,17 +107,6 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
             onChange={handleChange}
           />
           נקבה
-          <label style={{ marginRight: 10 }}></label>
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="gender"
-            value="אחר"
-            checked={form.gender === "אחר"}
-            onChange={handleChange}
-          />
-          אחר
         </label>
       </div>
 

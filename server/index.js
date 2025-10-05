@@ -154,11 +154,18 @@ app.get("/api/me", authMiddleware, async (req, res) => {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     res.json({
-      email: user.email,
-      username: user.username,
+      _id: user._id,
       displayName: user.displayName,
+      email: user.email,
+      avatar: user.avatar,
+      unitId: user.unitId || "",
+      rank: user.rank || "",
+      serviceYears: user.serviceYears || "",
+      kaba: user.kaba || "",
+      gender: user.gender || "",
       role: user.role,
-      motivationCompleted: user.motivationCompleted || false
+      motivationCompleted: user.motivationCompleted || false,
+      stats: user.stats || { testTaken: 0 },
     });
   } catch (err) {
     res.status(500).json({ error: "Server error" });
@@ -174,16 +181,13 @@ app.get("/api/profile/:nickname", async (req, res) => {
     }
     res.json({
       _id: user._id,
+      id: user._id,
+      nickname: user.nickname,
       displayName: user.displayName,
       email: user.email,
-      avatar: user.avatar, 
-      unitId: user.unitId,
-      rank: user.rank,
-      serviceYears: user.serviceYears,
-      kaba: user.kaba,
-      gender: user.gender,
-      motivation: user.motivation,
-      stats: user.stats
+      role: user.role,
+      motivationCompleted: user.motivationCompleted || false,
+      testTaken: user.testTaken || false
     });
   } catch (err) {
     res.status(500).json({ error: "Server error" });
@@ -227,9 +231,30 @@ app.post("/api/profile/motivation", authMiddleware, async (req, res) => {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
     user.motivationQuestions = req.body;
-    user.motivationCompleted = true; // <-- set flag
+    user.motivationCompleted = true;
     await user.save();
     res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.get("/api/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
+  try {
+    const soldiers = await User.find({ unitId: req.params.unitId, role: "soldier" });
+    res.json(soldiers.map(s => ({
+      _id: s._id,
+      displayName: s.displayName,
+      email: s.email,
+      avatar: s.avatar,
+      unitId: s.unitId || "",
+      rank: s.rank || "",
+      serviceYears: s.serviceYears || "",
+      kaba: s.kaba || "",
+      gender: s.gender || "",
+      stats: s.stats || { testTaken: 0 },
+      motivationForm: s.motivationQuestions || null
+    })));
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }

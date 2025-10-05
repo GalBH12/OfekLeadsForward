@@ -1,0 +1,238 @@
+import React, { useState, useRef, useEffect } from "react";
+import "../styles/SportTest.css";
+
+interface SportTestProps {
+  gender: "זכר" | "נקבה";
+  onSave?: (result: TestResult[]) => void;
+  onClose?: () => void;
+}
+
+interface TestResult {
+  distance: number;
+  time: string;
+  pushUps: number;
+  date: string;
+}
+
+const PASS_TIME_MALE = "16:44";
+const PASS_TIME_FEMALE = "21:00";
+
+function formatTime(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+// Calculate distance between two GPS points (Haversine formula)
+function calcDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 6371; // km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) *
+      Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
+  // Timer state
+  const [timer, setTimer] = useState(0);
+  const [running, setRunning] = useState(false);
+  const intervalRef = useRef<number | null>(null);
+
+  // GPS tracking
+  const [tracking, setTracking] = useState(false);
+  const [positions, setPositions] = useState<{ lat: number; lon: number }[]>([]);
+  const watchIdRef = useRef<number | null>(null);
+
+  // Results
+  const [runResult, setRunResult] = useState<string>("");
+  const [distance, setDistance] = useState<number>(0);
+  const [pushUps, setPushUps] = useState<number>(0);
+
+  // Saved tests
+  const [results, setResults] = useState<TestResult[]>([]);
+  const [showResults, setShowResults] = useState(false);
+
+  // Error state
+  const [error, setError] = useState<string>("");
+
+  // Timer functions
+  const startTimer = () => {
+    setRunning(true);
+    intervalRef.current = window.setInterval(() => setTimer(t => t + 1), 1000);
+  };
+  const stopTimer = () => {
+    setRunning(false);
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    setRunResult(formatTime(timer));
+  };
+  const resetTimer = () => {
+    setRunning(false);
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    setTimer(0);
+    setRunResult("");
+    setDistance(0);
+    setPositions([]);
+    setTracking(false);
+    setError("");
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+  };
+
+  // GPS tracking functions
+  const startTracking = () => {
+    setError("");
+    setTracking(true);
+    setPositions([]);
+    setDistance(0);
+    if (navigator.geolocation) {
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          setPositions(prev => {
+            if (prev.length > 0) {
+              const last = prev[prev.length - 1];
+              const d = calcDistance(last.lat, last.lon, latitude, longitude);
+              setDistance(dist => dist + d);
+            }
+            return [...prev, { lat: latitude, lon: longitude }];
+          });
+        },
+        err => {
+          setError("שגיאה בקבלת מיקום: " + err.message);
+          setTracking(false);
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+      );
+      startTimer();
+    } else {
+      setError("המכשיר שלך לא תומך במיקום GPS");
+    }
+  };
+
+  const stopTracking = () => {
+    setTracking(false);
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    stopTimer();
+  };
+
+  // Save results
+  const handleSave = () => {
+    if (distance < 0.01) {
+      setError("לא נמדד מרחק ריצה תקין.");
+      return;
+    }
+    const newResult: TestResult = {
+      distance: Number(distance.toFixed(2)),
+      time: runResult,
+      pushUps,
+      date: new Date().toLocaleString("he-IL")
+    };
+    const updatedResults = [newResult, ...results];
+    setResults(updatedResults);
+    localStorage.setItem("sportTestResults", JSON.stringify(updatedResults));
+    setRunResult("");
+    setPushUps(0);
+    setTimer(0);
+    setDistance(0);
+    setPositions([]);
+    setError("");
+    if (onSave) onSave(updatedResults);
+    if (onClose) onClose();
+  };
+
+  // Load saved results on mount
+  useEffect(() => {
+    const saved = localStorage.getItem("sportTestResults");
+    if (saved) {
+      setResults(JSON.parse(saved));
+    }
+    // Cleanup on unmount
+    return () => {
+      if (intervalRef.current !== null) clearInterval(intervalRef.current);
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  return (
+    <div className="sport-test-card">
+      <h3 className="sport-test-title">מבחן ספורט</h3>
+      <div className="sport-test-section">
+        <strong>ריצה (מעקב אוטומטי)</strong>
+        <div>
+          ציון עובר ל-2 ק״מ ({gender === "זכר" ? "זכר" : "נקבה"}):{" "}
+          <b>{gender === "זכר" ? PASS_TIME_MALE : PASS_TIME_FEMALE}</b>
+        </div>
+        <div className="sport-test-timer">{formatTime(timer)}</div>
+        <div className="sport-test-distance">מרחק נמדד: <b>{distance.toFixed(2)} ק״מ</b></div>
+        {!tracking ? (
+          <button onClick={startTracking} className="sport-test-btn">התחל ריצה</button>
+        ) : (
+          <button onClick={stopTracking} className="sport-test-btn">עצור ריצה</button>
+        )}
+        <button onClick={resetTimer} className="sport-test-btn reset">אפס</button>
+        {runResult && <div>הזמן שלך: <b>{runResult}</b></div>}
+        {error && <div className="sport-test-error">{error}</div>}
+      </div>
+      <div className="sport-test-section">
+        <strong>כמות שכיבות סמיכה</strong>
+        <input
+          type="number"
+          min={0}
+          value={pushUps}
+          onChange={e => setPushUps(Number(e.target.value))}
+          className="sport-test-input"
+        />
+      </div>
+      <button
+        onClick={handleSave}
+        className="sport-test-btn"
+        disabled={!runResult && !pushUps}
+      >
+        שמור ציונים
+      </button>
+      <button
+        onClick={() => setShowResults(r => !r)}
+        className="sport-test-btn secondary"
+      >
+        תוצאות מבחנים
+      </button>
+      {showResults && (
+        <div className="sport-test-results">
+          <h4 style={{ margin: "8px 0" }}>תוצאות אחרונות:</h4>
+          {results.length === 0 && <div>אין תוצאות שמורות.</div>}
+          <ul className="sport-test-result-list">
+            {results.map((res, idx) => (
+              <li key={idx} className="sport-test-result-item">
+                <div><strong>מבחן {results.length - idx} ({res.date}):</strong></div>
+                <div>מרחק: {res.distance} ק״מ</div>
+                <div>זמן: {res.time}</div>
+                <div>שכיבות סמיכה: {res.pushUps}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SportTest;

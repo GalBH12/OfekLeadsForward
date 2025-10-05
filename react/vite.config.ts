@@ -12,5 +12,11 @@ export default defineConfig({
   ],
   server: {
     host: true,
+    allowedHosts: [
+      "superambitiously-interseaboard-jeana.ngrok-free.dev"
+    ],
+    proxy: {
+      '/api': 'http://localhost:3001'
+    }
   }
 });

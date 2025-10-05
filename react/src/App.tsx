@@ -2,6 +2,23 @@ import React, { useState, useEffect } from "react";
 import StartPage from "./pages/StartPage";
 import AuthFlow from "./lib/AuthFlow";
 import MotivationForm from "./pages/MotivationForm"; // Import the MotivationForm component
+import UserProfileCard from "./components/UserProfileCard"; // Import the UserProfileCard component
+import Sidebar from "./pages/sidebar"; // Import the Sidebar component
+import UnitProfilesPage from "./pages/UnitProfilesPage"; // Import the UnitProfilesPage component
+
+// Define the UserProfile type according to your API response structure
+type UserProfile = {
+  _id: string;
+  id: string;
+  nickname: string;
+  displayName: string;
+  email: string;
+  role: string;
+  motivationCompleted?: boolean;
+  unitId?: string; // Add unitId for user’s unit information
+  gender?: string; // Add gender property for user’s gender information
+  // Add other fields as needed
+};
 
 // HomeHeader component displays the app logo and welcome message
 const HomeHeader = () => (
@@ -15,7 +32,7 @@ const HomeHeader = () => (
     {/* Welcome title */}
     <h1>ברוכים הבאים למפק"ד!</h1>
     {/* Welcome description */}
-    <p>האפליקציה שעוזרת לך ולמפקדת שלך להכין אותך לקק"ץ.</p>
+    <p>האפליקציה שעוזרת לך ולמפקד/ת שלך להכין אותך לקק"ץ.</p>
   </>
 );
 
@@ -24,12 +41,16 @@ const App: React.FC = () => {
   // State to control which form/page is shown
   const [loggedIn, setLoggedIn] = useState(false); // User login state
   const [showMotivationForm, setShowMotivationForm] = useState(false); // State to control motivation form display
+  const [showProfilePage, setShowProfilePage] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [showStartPage, setShowStartPage] = useState(false); // State to control start page display
+  const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false); // State to control unit profiles page display
 
   // Check for token on app load
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
-      fetch("http://192.168.1.201:3001/api/me", {
+      fetch("/api/me", {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(res => res.json())
@@ -44,29 +65,98 @@ const App: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    if (loggedIn) {
+      const token = localStorage.getItem("token");
+      fetch("/api/me", {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => res.json())
+        .then(data => setProfile(data));
+    }
+  }, [loggedIn]);
+
+  // Logout handler
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setLoggedIn(false);
+    setShowMotivationForm(false);
+    setShowProfilePage(false);
+    setShowStartPage(false);
+    setShowUnitProfilesPage(false);
+  };
+
   // Show the appropriate component based on the state
   return (
     <>
-      <HomeHeader />
-      {showMotivationForm ? (
-        <MotivationForm onSuccess={() => {
-          setShowMotivationForm(false); // סגור את הטופס
-          setLoggedIn(true);            // עבור לדף הראשי
-        }} />
-      ) : loggedIn ? (
-        <StartPage
-          displayName={""}
-          onLogout={() => {
-            localStorage.removeItem("token");
-            setLoggedIn(false);
+      {(loggedIn || showProfilePage || showUnitProfilesPage) && (
+        <Sidebar
+          onLogout={handleLogout}
+          onShowProfile={() => {
+            fetch("/api/me", {
+              headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+            })
+              .then(res => res.json())
+              .then(data => {
+                setProfile(data);
+                setShowProfilePage(true);
+                setShowUnitProfilesPage(false);
+              });
+          }}
+          onGoHome={() => {
+            setShowStartPage(true);
+            setShowProfilePage(false);
+            setShowUnitProfilesPage(false);
+          }}
+          onShowUnitProfiles={
+            profile?.role === "commander"
+              ? () => {
+                  setShowUnitProfilesPage(true);
+                  setShowProfilePage(false);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {/* Show ONLY the profile page if requested */}
+      {showProfilePage && profile ? (
+        <UserProfileCard
+          profile={profile}
+          onClose={() => setShowProfilePage(false)}
+          onLogout={handleLogout}
+        />
+      ) : showUnitProfilesPage && profile?.unitId ? (
+        <UnitProfilesPage unitId={profile.unitId} />
+      ) : showMotivationForm ? (
+        <>
+          <HomeHeader />
+          <MotivationForm onSuccess={() => {
             setShowMotivationForm(false);
+            setLoggedIn(true);
+          }} />
+        </>
+      ) : loggedIn || showStartPage ? (
+        <StartPage
+          displayName={profile?.nickname || ""}
+          onLogout={handleLogout}
+          onShowProfile={(_nickname) => {
+            fetch("/api/me", {
+              headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+            })
+              .then(res => res.json())
+              .then(data => {
+                setProfile(data);
+                setShowProfilePage(true);
+              });
           }}
-          onShowProfile={function (_nickname: string): void {
-            // You can implement this or leave as is
-          }}
+          gender={profile?.gender === "נקבה" ? "נקבה" : "זכר"}
         />
       ) : (
-        <AuthFlow onLoginSuccess={() => setLoggedIn(true)} />
+        <>
+          <HomeHeader />
+          <AuthFlow onLoginSuccess={() => setLoggedIn(true)} />
+        </>
       )}
     </>
   );

@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import RegisterForm from "../pages/RegisterForm";
 import MotivationForm from "../pages/MotivationForm";
 import LoginForm from "../pages/LoginForm";
+import ResetPasswordForm from "../pages/ResetPasswordForm"; // Import!
 
 const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
-    const [step, setStep] = useState<"register" | "login" | "motivation" | "done">("register");
+    const [step, setStep] = useState<"register" | "login" | "motivation" | "done" | "reset">("register");
 
     const handleRegisterSuccess = (role: string) => {
         if (role === "commander") {
@@ -34,10 +35,16 @@ const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
                 <LoginForm
                     onLoginSuccess={onLoginSuccess}
                     onGoToRegister={() => setStep("register")}
+                    onForgotPassword={() => setStep("reset")} // <-- Add this!
                 />
             )}
             {step === "motivation" && (
                 <MotivationForm onSuccess={() => setStep("login")} />
+            )}
+            {step === "reset" && (
+                <ResetPasswordForm
+                    onGoToLogin={() => setStep("login")}
+                />
             )}
             {step === "done" && (
                 <div>
