@@ -5,6 +5,7 @@ import MotivationForm from "./pages/MotivationForm"; // Import the MotivationFor
 import UserProfileCard from "./pages/UserProfileCard"; // Import the UserProfileCard component
 import Sidebar from "./pages/sidebar"; // Import the Sidebar component
 import UnitProfilesPage from "./pages/UnitProfilesPage"; // Import the UnitProfilesPage component
+import AlternatingArticles from "./pages/AlternatingArticles"; // Import the AlternatingArticles component
 
 // Define the UserProfile type according to your API response structure
 type UserProfile = {
@@ -121,7 +122,7 @@ const App: React.FC = () => {
             setShowUnitProfilesPage(false);
           }}
           onShowUnitProfiles={
-            profile?.role === "commander"
+            profile?.role === "commander" || profile?.role === "admin"
               ? () => {
                   setShowUnitProfilesPage(true);
                   setShowProfilePage(false);
@@ -139,7 +140,7 @@ const App: React.FC = () => {
           onLogout={handleLogout}
         />
       ) : showUnitProfilesPage && profile?.unitId ? (
-        <UnitProfilesPage unitId={profile.unitId} />
+        <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
       ) : showMotivationForm ? (
         <>
           <HomeHeader />
@@ -149,22 +150,25 @@ const App: React.FC = () => {
           }} />
         </>
       ) : loggedIn || showStartPage ? (
-        <StartPage
-          displayName={profile?.displayName ?? ""}
-          onLogout={handleLogout}
-          onShowProfile={() => setShowProfilePage(true)}
-          gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
-          isAdmin={profile?.role === "admin"}
-          isCommander={profile?.role === "commander"} // <-- add this
-          onShowUnitProfiles={
-            profile?.role === "commander"
-              ? () => {
-                  setShowUnitProfilesPage(true);
-                  setShowProfilePage(false);
-                }
-              : undefined
-          }
-        />
+        <>
+          <StartPage
+            displayName={profile?.displayName ?? ""}
+            onLogout={handleLogout}
+            onShowProfile={() => setShowProfilePage(true)}
+            gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
+            isAdmin={profile?.role === "admin"}
+            isCommander={profile?.role === "commander"}
+            onShowUnitProfiles={
+              profile?.role === "commander" || profile?.role === "admin"
+                ? () => {
+                    setShowUnitProfilesPage(true);
+                    setShowProfilePage(false);
+                  }
+                : undefined
+            }
+          />
+          <AlternatingArticles isAdmin={profile?.role === "admin"} />
+        </>
       ) : (
         <>
           <HomeHeader />

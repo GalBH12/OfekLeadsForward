@@ -14,6 +14,7 @@ import cors from "cors";
 import authMiddleware from "./Middleware/auth.js";
 import multer from "multer";
 const upload = multer();
+import Article from "./models/Article.js";
 
 
 const app = express();
@@ -226,7 +227,8 @@ app.get("/api/profile/avatar/:userId", async (req, res) => {
     res.set("Content-Type", user.avatar.contentType || "image/jpeg");
     res.send(Buffer.from(user.avatar.data));
   } else {
-    res.status(404).end();
+    // Redirect to your default avatar image in the frontend public folder
+    res.redirect("/default-avatar.png");
   }
 });
 
@@ -360,6 +362,75 @@ app.post("/api/important-message/seen", authMiddleware, async (req, res) => {
     await doc.save();
   }
   res.json({ success: true });
+});
+
+app.post("/api/articles", authMiddleware, isAdmin, async (req, res) => {
+  try {
+    const { title, text, image, link } = req.body;
+    if (!title || !image || !link) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+    const article = new Article({ title, text, image, link });
+    await article.save();
+    res.json({ success: true, article });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to upload article" });
+  }
+});
+
+app.get("/api/articles", async (req, res) => {
+  try {
+    const articles = await Article.find().sort({ createdAt: -1 });
+    res.json(articles);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch articles" });
+  }
+});
+
+app.get("/api/unit/:unitId/commander", authMiddleware, async (req, res) => {
+  const commander = await User.findOne({ unitId: req.params.unitId, role: "commander" });
+  if (commander) {
+    res.json({
+      _id: commander._id,
+      displayName: commander.displayName,
+      email: commander.email,
+      avatar: commander.avatar,
+      rank: commander.rank,
+      unitId: commander.unitId,
+      gender: commander.gender
+    });
+  } else {
+    res.json(null);
+  }
+});
+
+app.get("/api/all-users", authMiddleware, isAdmin, async (req, res) => {
+  try {
+    const users = await User.find({});
+    res.json(users.map(s => ({
+      _id: s._id,
+      displayName: s.displayName,
+      email: s.email,
+      avatar: s.avatar && s.avatar.data
+        ? {
+            data: Buffer.isBuffer(s.avatar.data)
+              ? s.avatar.data.toString("base64")
+              : s.avatar.data,
+            contentType: s.avatar.contentType
+          }
+        : undefined,
+      unitId: s.unitId || "",
+      rank: s.rank || "",
+      serviceYears: s.serviceYears || "",
+      kaba: s.kaba || "",
+      gender: s.gender || "",
+      role: s.role || "",
+      stats: s.stats || { testTaken: 0 },
+      motivationForm: s.motivationQuestions || null
+    })));
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 app.listen(3001, () => {

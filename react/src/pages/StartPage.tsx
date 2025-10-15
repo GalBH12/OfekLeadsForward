@@ -165,7 +165,7 @@ export default function App({
         onLogout={onLogout}
         onShowProfile={onShowProfile}
         onGoHome={onGoHome}
-        onShowUnitProfiles={isCommander ? onShowUnitProfiles : undefined}
+        onShowUnitProfiles={isCommander || isAdmin ? onShowUnitProfiles : undefined}
       />
       
       <main className="container">

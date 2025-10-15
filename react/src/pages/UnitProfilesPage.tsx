@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 interface Soldier {
+  role: string;
   unitId: string;
   gender: string;
   stats: any;
@@ -12,14 +13,14 @@ interface Soldier {
   email: string;
   avatar?: { data?: string | Uint8Array; contentType?: string };
   motivationForm?: Record<string, any>;
-  // Add other fields as needed
 }
 
 interface UnitProfilesPageProps {
   unitId: string;
+  isAdmin?: boolean;
 }
 
-const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
+const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = false }) => {
   const [soldiers, setSoldiers] = useState<Soldier[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,10 +30,18 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
   const [sportResults, setSportResults] = useState<any[]>([]);
   const [loadingSportResults, setLoadingSportResults] = useState(false);
   const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [commanderImgError, setCommanderImgError] = useState(false);
+  const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
+  const [modalImgError, setModalImgError] = useState(false);
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/unit/${unitId}/soldiers`, {
+    let url = `/api/unit/${unitId}/soldiers`;
+    if (isAdmin) {
+      url = `/api/all-users`;
+    }
+    fetch(url, {
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
     })
       .then(res => res.json())
@@ -44,7 +53,25 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
         setError("שגיאה בטעינת החיילים");
         setLoading(false);
       });
-  }, [unitId]);
+  }, [unitId, isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      fetch("/api/all-users", {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+      })
+        .then(res => res.json())
+        .then(data => {
+          const commanderMap: Record<string, Soldier> = {};
+          data.forEach((user: Soldier) => {
+            if (user.role === "commander") {
+              commanderMap[user.unitId] = user;
+            }
+          });
+          setCommanders(commanderMap);
+        });
+    }
+  }, [isAdmin]);
 
   const fetchSportResults = async (soldierId: string) => {
     setLoadingSportResults(true);
@@ -66,8 +93,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
     setLoadingSportResults(false);
   };
 
-  if (loading) return <div>טוען חיילים...</div>;
-  if (error) return <div style={{ color: "red" }}>{error}</div>;
+  if (loading) return (<div>טוען חיילים...</div>);
+  if (error) return (<div style={{ color: "red" }}>{error}</div>);
 
   // Helper to render avatar
   const renderAvatar = (soldier: Soldier) => {
@@ -78,6 +105,9 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
           src={avatarUrl}
           alt="avatar"
           style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
+          onError={e => {
+            (e.currentTarget as HTMLImageElement).style.display = "none";
+          }}
         />
       );
     }
@@ -106,35 +136,139 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
     question10Other: "הערות נוספות"
   };
 
+  // Group soldiers by unitId (for admin, this is all units)
+  const groupedSoldiers: Record<string, Soldier[]> = {};
+  soldiers.forEach(soldier => {
+    if (soldier.role === "admin") return;
+    if (!groupedSoldiers[soldier.unitId]) {
+      groupedSoldiers[soldier.unitId] = [];
+    }
+    groupedSoldiers[soldier.unitId].push(soldier);
+  });
+
+  // Filter by search (name or unit)
+  const filteredGroupedSoldiers: Record<string, Soldier[]> = {};
+  Object.entries(groupedSoldiers).forEach(([unitName, soldiersInUnit]) => {
+    const filtered = soldiersInUnit.filter(s =>
+      s.displayName.toLowerCase().includes(search.toLowerCase()) ||
+      s.unitId.toLowerCase().includes(search.toLowerCase())
+    );
+    if (filtered.length > 0) {
+      filteredGroupedSoldiers[unitName] = filtered;
+    }
+  });
+
   return (
     <div>
       <h2>חיילי היחידה</h2>
-      {soldiers.length === 0 && <div>אין חיילים בפלוגה זו.</div>}
+      {/* Search bar for admin */}
+      {isAdmin && (
+        <input
+          type="text"
+          placeholder="חפש לפי שם או פלוגה"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          style={{
+            marginBottom: 16,
+            padding: "8px 12px",
+            borderRadius: 6,
+            border: "1px solid #ccc",
+            width: 220
+          }}
+        />
+      )}
+      {Object.keys(filteredGroupedSoldiers).length === 0 && <div>אין חיילים בפלוגה זו.</div>}
 
-      {/* List of soldiers */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-        {soldiers.map(soldier => (
-          <div
-            key={soldier._id}
-            style={{
-              border: "1px solid #eee",
-              margin: 8,
-              padding: 8,
-              borderRadius: 8,
-              cursor: "pointer",
-              width: 180,
-              textAlign: "center"
-            }}
-            onClick={() => {
-              setSelectedSoldier(soldier);
-              setShowMotivation(false);
-            }}
-          >
-            {renderAvatar(soldier)}
-            <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
+      {/* List of soldiers grouped by unit */}
+      {Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => {
+        // Remove the commander from the soldiers list for this unit
+        const soldiersWithoutCommander = soldiersInUnit.filter(s => s.role !== "commander");
+
+        return (
+          <div key={unitName} style={{ marginBottom: 32 }}>
+            {/* Unit name header */}
+            <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
+            
+            {/* Commander info for this unit, shown under the unit name */}
+            {isAdmin && commanders[unitName] && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 16,
+                  background: "#f3f8ff",
+                  border: "2px solid #3498db",
+                  borderRadius: 12,
+                  padding: "12px 18px",
+                  marginBottom: 18,
+                  maxWidth: 340
+                }}
+              >
+                {(!commanderImgError && commanders[unitName].avatar && commanders[unitName]._id) ? (
+                  <img
+                    src={`/api/profile/avatar/${commanders[unitName]._id}`}
+                    alt="commander avatar"
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      marginLeft: 8
+                    }}
+                    onError={() => setCommanderImgError(true)}
+                  />
+                ) : (
+                  <div style={{
+                    width: 64, height: 64, borderRadius: "50%",
+                    background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 8
+                  }}>
+                    <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>👤</span>
+                  </div>
+                )}
+                <div>
+                  <div style={{ fontWeight: "bold", fontSize: 18 }}>
+                    {commanders[unitName].displayName}
+                  </div>
+                  <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד הפלוגה</div>
+                  <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].email}</div>
+                  <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].rank}</div>
+                </div>
+              </div>
+            )}
+
+            {/* Soldiers list */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, 1fr)",
+                gap: 16,
+              }}
+            >
+              {soldiersWithoutCommander.map(soldier => (
+                <div
+                  key={soldier._id}
+                  style={{
+                    border: "1px solid #eee",
+                    padding: 8,
+                    borderRadius: 8,
+                    cursor: "pointer",
+                    textAlign: "center",
+                  }}
+                  onClick={() => {
+                    setSelectedSoldier(soldier);
+                    setShowMotivation(false);
+                    setShowSportResults(false);
+                  }}
+                >
+                  {renderAvatar(soldier)}
+                  <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
+                  <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
 
       {/* Soldier details modal/page */}
       {selectedSoldier && (
@@ -157,7 +291,29 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
             title="סגור"
           >✖</button>
           <div style={{ textAlign: "center" }}>
-            {renderAvatar(selectedSoldier)}
+            {selectedSoldier.avatar && selectedSoldier._id && !modalImgError ? (
+              <img
+                src={`/api/profile/avatar/${selectedSoldier._id}`}
+                alt="avatar"
+                style={{
+                  width: 140,
+                  height: 140,
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                  marginBottom: 12,
+                  display: "inline-block"
+                }}
+                onError={() => setModalImgError(true)}
+              />
+            ) : (
+              <div style={{
+                width: 140, height: 140, borderRadius: "50%",
+                background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center",
+                marginBottom: 12
+              }}>
+                <span role="img" aria-label="avatar" style={{ fontSize: 80 }}>👤</span>
+              </div>
+            )}
             <h3>{selectedSoldier.displayName}</h3>
             <div><strong>מייל:</strong> {selectedSoldier.email}</div>
             <div><strong>פלוגה:</strong> {selectedSoldier.unitId || ""}</div>
@@ -168,6 +324,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
             <div><strong>קב"א:</strong> {selectedSoldier.kaba || ""}</div>
             {/* Motivation and sport results buttons */}
             <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "16px 0" }}>
+              {/* Motivation button */}
               <button
                 style={{
                   background: "#3498db",
@@ -178,10 +335,15 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
                   fontWeight: "bold",
                   cursor: "pointer"
                 }}
-                onClick={() => setShowMotivation((prev) => !prev)}
+                onClick={() => {
+                  setShowMotivation(prev => !prev);
+                  setShowSportResults(false); // Close sport results if opening motivation
+                }}
               >
                 מוטיבציה
               </button>
+
+              {/* Sport results button */}
               <button
                 style={{
                   background: "#27ae60",
@@ -194,10 +356,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
                 }}
                 onClick={() => {
                   if (!showSportResults) fetchSportResults(selectedSoldier._id);
-                  setShowSportResults((prev) => !prev);
+                  setShowSportResults(prev => !prev);
+                  setShowMotivation(false); // Close motivation if opening sport results
                 }}
               >
-                תוצאות מבחן ספורט
+                תוצאות מבחני הספורט
               </button>
             </div>
             {showMotivation && (
