@@ -10,7 +10,7 @@ interface Soldier {
   _id: string;
   displayName: string;
   email: string;
-  avatar?: { data?: string; contentType?: string };
+  avatar?: { data?: string | Uint8Array; contentType?: string };
   motivationForm?: Record<string, any>;
   // Add other fields as needed
 }
@@ -25,6 +25,10 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
   const [error, setError] = useState<string | null>(null);
   const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
   const [showMotivation, setShowMotivation] = useState(false);
+  const [showSportResults, setShowSportResults] = useState(false);
+  const [sportResults, setSportResults] = useState<any[]>([]);
+  const [loadingSportResults, setLoadingSportResults] = useState(false);
+  const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -42,15 +46,36 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
       });
   }, [unitId]);
 
+  const fetchSportResults = async (soldierId: string) => {
+    setLoadingSportResults(true);
+    setErrorSportResults(null);
+    const token = localStorage.getItem("token");
+    try {
+      const res = await fetch(`/api/sport-tests/${soldierId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSportResults(data);
+      } else {
+        setErrorSportResults("שגיאה בטעינת תוצאות הספורט");
+      }
+    } catch {
+      setErrorSportResults("שגיאה בטעינת תוצאות הספורט");
+    }
+    setLoadingSportResults(false);
+  };
+
   if (loading) return <div>טוען חיילים...</div>;
   if (error) return <div style={{ color: "red" }}>{error}</div>;
 
   // Helper to render avatar
-  const renderAvatar = (avatar?: { data?: string; contentType?: string }) => {
-    if (avatar?.data && avatar?.contentType) {
+  const renderAvatar = (soldier: Soldier) => {
+    if (soldier.avatar && soldier._id) {
+      const avatarUrl = `/api/profile/avatar/${soldier._id}`;
       return (
         <img
-          src={`data:${avatar.contentType};base64,${avatar.data}`}
+          src={avatarUrl}
           alt="avatar"
           style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
         />
@@ -105,7 +130,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
               setShowMotivation(false);
             }}
           >
-            {renderAvatar(soldier.avatar)}
+            {renderAvatar(soldier)}
             <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
           </div>
         ))}
@@ -132,7 +157,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
             title="סגור"
           >✖</button>
           <div style={{ textAlign: "center" }}>
-            {renderAvatar(selectedSoldier.avatar)}
+            {renderAvatar(selectedSoldier)}
             <h3>{selectedSoldier.displayName}</h3>
             <div><strong>מייל:</strong> {selectedSoldier.email}</div>
             <div><strong>פלוגה:</strong> {selectedSoldier.unitId || ""}</div>
@@ -141,22 +166,40 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
             <div><strong>דרגה:</strong> {selectedSoldier.rank || ""}</div>
             <div><strong>שנות שירות:</strong> {selectedSoldier.serviceYears || ""}</div>
             <div><strong>קב"א:</strong> {selectedSoldier.kaba || ""}</div>
-            {/* Motivation button */}
-            <button
-              style={{
-                margin: "16px 0",
-                background: "#3498db",
-                color: "#fff",
-                border: "none",
-                borderRadius: "6px",
-                padding: "8px 18px",
-                fontWeight: "bold",
-                cursor: "pointer"
-              }}
-              onClick={() => setShowMotivation((prev) => !prev)}
-            >
-              מוטיבציה
-            </button>
+            {/* Motivation and sport results buttons */}
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "16px 0" }}>
+              <button
+                style={{
+                  background: "#3498db",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "8px 18px",
+                  fontWeight: "bold",
+                  cursor: "pointer"
+                }}
+                onClick={() => setShowMotivation((prev) => !prev)}
+              >
+                מוטיבציה
+              </button>
+              <button
+                style={{
+                  background: "#27ae60",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "8px 18px",
+                  fontWeight: "bold",
+                  cursor: "pointer"
+                }}
+                onClick={() => {
+                  if (!showSportResults) fetchSportResults(selectedSoldier._id);
+                  setShowSportResults((prev) => !prev);
+                }}
+              >
+                תוצאות מבחן ספורט
+              </button>
+            </div>
             {showMotivation && (
               <div
                 style={{
@@ -194,6 +237,49 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
                     </ul>
                   )
                   : <div>לא מולא</div>}
+              </div>
+            )}
+            {showSportResults && (
+              <div
+                style={{
+                  marginTop: 12,
+                  textAlign: "right",
+                  direction: "rtl",
+                  maxHeight: 200,
+                  overflowY: "auto",
+                  border: "1px solid #eee",
+                  borderRadius: 8,
+                  padding: "8px"
+                }}
+              >
+                <h3>תוצאות מבחן ספורט:</h3>
+                {loadingSportResults ? (
+                  <div>טוען...</div>
+                ) : errorSportResults ? (
+                  <div style={{ color: "red" }}>{errorSportResults}</div>
+                ) : sportResults.length === 0 ? (
+                  <div>אין תוצאות שמורות.</div>
+                ) : (
+                  <ul style={{ paddingRight: 0, marginRight: 0 }}>
+                    {sportResults.map((res, idx) => (
+                      <li key={idx} style={{ marginBottom: "16px", listStyle: "none" }}>
+                        <div>
+                          <strong>מבחן {idx + 1} ({new Date(res.date ?? res.createdAt).toLocaleString("he-IL")}):</strong>
+                        </div>
+                        <div>מרחק: {res.distance} ק״מ</div>
+                        <div>זמן: {res.time}</div>
+                        <div>שכיבות סמיכה: {res.pushUps ?? 0}</div>
+                        <div>
+                          תוצאה:{" "}
+                          {res.passed
+                            ? <span style={{ color: "green" }}>עבר</span>
+                            : <span style={{ color: "red" }}>לא עבר</span>
+                          }
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>

@@ -221,15 +221,12 @@ app.post("/api/profile/avatar", authMiddleware, upload.single("avatar"), async (
 });
 
 app.get("/api/profile/avatar/:userId", async (req, res) => {
-  try {
-    const user = await User.findById(req.params.userId);
-    if (!user || !user.avatar || !user.avatar.data) {
-      return res.status(404).send("No image");
-    }
-    res.set("Content-Type", user.avatar.contentType);
-    res.send(user.avatar.data);
-  } catch (err) {
-    res.status(500).send("Server error");
+  const user = await User.findById(req.params.userId);
+  if (user && user.avatar && user.avatar.data) {
+    res.set("Content-Type", user.avatar.contentType || "image/jpeg");
+    res.send(Buffer.from(user.avatar.data));
+  } else {
+    res.status(404).end();
   }
 });
 
@@ -253,7 +250,14 @@ app.get("/api/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
       _id: s._id,
       displayName: s.displayName,
       email: s.email,
-      avatar: s.avatar,
+      avatar: s.avatar && s.avatar.data
+        ? {
+            data: Buffer.isBuffer(s.avatar.data)
+              ? s.avatar.data.toString("base64")
+              : s.avatar.data,
+            contentType: s.avatar.contentType
+          }
+        : undefined,
       unitId: s.unitId || "",
       rank: s.rank || "",
       serviceYears: s.serviceYears || "",
@@ -296,6 +300,16 @@ app.get("/api/sport-tests/me", authMiddleware, async (req, res) => {
     res.json(tests);
   } catch (err) {
     res.status(500).json({ error: "Failed to load sport tests" });
+  }
+});
+
+app.get("/api/sport-tests/:soldierId", authMiddleware, async (req, res) => {
+  try {
+    // Replace SportTest with your actual model name
+    const results = await SportTest.find({ userId: req.params.soldierId });
+    res.json(results);
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
   }
 });
 
