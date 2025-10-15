@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import StartPage from "./pages/StartPage";
 import AuthFlow from "./lib/AuthFlow";
 import MotivationForm from "./pages/MotivationForm"; // Import the MotivationForm component
-import UserProfileCard from "./components/UserProfileCard"; // Import the UserProfileCard component
+import UserProfileCard from "./pages/UserProfileCard"; // Import the UserProfileCard component
 import Sidebar from "./pages/sidebar"; // Import the Sidebar component
 import UnitProfilesPage from "./pages/UnitProfilesPage"; // Import the UnitProfilesPage component
 
@@ -45,6 +45,7 @@ const App: React.FC = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [showStartPage, setShowStartPage] = useState(false); // State to control start page display
   const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false); // State to control unit profiles page display
+  const [loading, setLoading] = useState(true);
 
   // Check for token on app load
   useEffect(() => {
@@ -72,7 +73,14 @@ const App: React.FC = () => {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(res => res.json())
-        .then(data => setProfile(data));
+        .then(data => {
+          setProfile(data);
+          setLoggedIn(true);
+          setLoading(false);
+        })
+        .catch(() => setLoading(false));
+    } else {
+      setLoading(false);
     }
   }, []);
 
@@ -85,6 +93,10 @@ const App: React.FC = () => {
     setShowStartPage(false);
     setShowUnitProfilesPage(false);
   };
+
+  if (loading) {
+    return <div>טוען...</div>; // Or a spinner
+  }
 
   // Show the appropriate component based on the state
   return (

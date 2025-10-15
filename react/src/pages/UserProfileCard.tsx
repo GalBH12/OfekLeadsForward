@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import ProfileAvatar from "./ProfileAvatar";
+import ProfileAvatar from "../components/ProfileAvatar";
 
 // User profile interface
 interface UserProfile {
@@ -99,7 +99,11 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
             padding: "10px 24px",
             cursor: "pointer"
           }}
-          onClick={onLogout}
+          onClick={() => {
+            localStorage.removeItem("token");
+            if (onLogout) onLogout();
+            window.location.reload();
+          }}
         >
           התנתקות
         </button>

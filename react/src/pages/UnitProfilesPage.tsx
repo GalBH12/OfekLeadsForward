@@ -84,7 +84,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId }) => {
   return (
     <div>
       <h2>חיילי היחידה</h2>
-      {soldiers.length === 0 && <div>אין חיילים ביחידה זו.</div>}
+      {soldiers.length === 0 && <div>אין חיילים בפלוגה זו.</div>}
 
       {/* List of soldiers */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
