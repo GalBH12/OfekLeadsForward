@@ -12,6 +12,7 @@ interface TestResult {
   time: string;
   pushUps: number;
   date: string;
+  passed?: boolean; // <-- add this
 }
 
 const PASS_TIME_MALE = "16:44";
@@ -38,15 +39,27 @@ function calcDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return R * c;
 }
 
+function didPassTest(gender: "זכר" | "נקבה", distance: number, time: string) {
+  // Must run at least 2km
+  if (distance < 2) return false;
+  // Compare time (format mm:ss)
+  const [min, sec] = time.split(":").map(Number);
+  const totalSec = min * 60 + sec;
+  const passSec = gender === "זכר"
+    ? 16 * 60 + 44
+    : 21 * 60 + 0;
+  return totalSec <= passSec;
+}
+
 const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
   // Timer state
   const [timer, setTimer] = useState(0);
-  const [running, setRunning] = useState(false);
+  const [, setRunning] = useState(false);
   const intervalRef = useRef<number | null>(null);
 
   // GPS tracking
   const [tracking, setTracking] = useState(false);
-  const [positions, setPositions] = useState<{ lat: number; lon: number }[]>([]);
+  const [, setPositions] = useState<{ lat: number; lon: number }[]>([]);
   const watchIdRef = useRef<number | null>(null);
 
   // Results
@@ -133,20 +146,49 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
   };
 
   // Save results
-  const handleSave = () => {
+  const handleSave = async () => {
     if (distance < 0.01) {
       setError("לא נמדד מרחק ריצה תקין.");
       return;
     }
+    const passed = didPassTest(gender, distance, runResult);
+
     const newResult: TestResult = {
       distance: Number(distance.toFixed(2)),
       time: runResult,
       pushUps,
-      date: new Date().toLocaleString("he-IL")
+      date: new Date().toLocaleString("he-IL"),
+      passed // <-- add this
     };
+
+    // Save locally (optional)
     const updatedResults = [newResult, ...results];
     setResults(updatedResults);
     localStorage.setItem("sportTestResults", JSON.stringify(updatedResults));
+
+    // Save to DB
+    try {
+      const token = localStorage.getItem("token");
+      await fetch("/api/sport-tests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          gender,
+          distance: newResult.distance,
+          time: newResult.time,
+          pushUps: newResult.pushUps,
+          passed // <-- send to backend
+        })
+      });
+    } catch (e) {
+      setError("שמירת תוצאה לבסיס הנתונים נכשלה.");
+    }
+
+    // reset UI
     setRunResult("");
     setPushUps(0);
     setTimer(0);
@@ -171,6 +213,30 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
       }
     };
   }, []);
+
+  const fetchResultsFromDB = async () => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      try {
+        const res = await fetch("/api/sport-tests/me", {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include"
+        });
+        if (res.ok) {
+          const serverResults = await res.json();
+          const mapped: TestResult[] = serverResults.map((r: any) => ({
+            distance: r.distance,
+            time: r.time,
+            pushUps: r.pushUps ?? 0,
+            date: new Date(r.date ?? r.createdAt).toLocaleString("he-IL")
+          }));
+          setResults(mapped);
+        }
+      } catch {
+        setError("שגיאה בטעינת תוצאות מהשרת.");
+      }
+    }
+  };
 
   return (
     <div className="sport-test-card">
@@ -207,10 +273,13 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
         className="sport-test-btn"
         disabled={!runResult && !pushUps}
       >
-        שמור ציונים
+        שמור תוצאות
       </button>
       <button
-        onClick={() => setShowResults(r => !r)}
+        onClick={() => {
+          fetchResultsFromDB();
+          setShowResults(r => !r);
+        }}
         className="sport-test-btn secondary"
       >
         תוצאות מבחנים
@@ -220,12 +289,21 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           <h4 style={{ margin: "8px 0" }}>תוצאות אחרונות:</h4>
           {results.length === 0 && <div>אין תוצאות שמורות.</div>}
           <ul className="sport-test-result-list">
-            {results.map((res, idx) => (
+            {results.slice(0).reverse().map((res, idx) => (
               <li key={idx} className="sport-test-result-item">
-                <div><strong>מבחן {results.length - idx} ({res.date}):</strong></div>
+                <div>
+                  <strong>מבחן {idx + 1} ({res.date}):</strong>
+                </div>
                 <div>מרחק: {res.distance} ק״מ</div>
                 <div>זמן: {res.time}</div>
                 <div>שכיבות סמיכה: {res.pushUps}</div>
+                <div>
+                  תוצאה:{" "}
+                  {didPassTest(gender, res.distance, res.time)
+                    ? <span style={{ color: "green" }}>עברת</span>
+                    : <span style={{ color: "red" }}>לא עברת</span>
+                  }
+                </div>
               </li>
             ))}
           </ul>

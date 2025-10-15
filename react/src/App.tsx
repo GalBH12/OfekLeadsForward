@@ -66,15 +66,15 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (loggedIn) {
-      const token = localStorage.getItem("token");
+    const token = localStorage.getItem("token");
+    if (token) {
       fetch("/api/me", {
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(res => res.json())
         .then(data => setProfile(data));
     }
-  }, [loggedIn]);
+  }, []);
 
   // Logout handler
   const handleLogout = () => {
@@ -138,19 +138,20 @@ const App: React.FC = () => {
         </>
       ) : loggedIn || showStartPage ? (
         <StartPage
-          displayName={profile?.nickname || ""}
+          displayName={profile?.displayName ?? ""}
           onLogout={handleLogout}
-          onShowProfile={(_nickname) => {
-            fetch("/api/me", {
-              headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-            })
-              .then(res => res.json())
-              .then(data => {
-                setProfile(data);
-                setShowProfilePage(true);
-              });
-          }}
-          gender={profile?.gender === "נקבה" ? "נקבה" : "זכר"}
+          onShowProfile={() => setShowProfilePage(true)}
+          gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
+          isAdmin={profile?.role === "admin"}
+          isCommander={profile?.role === "commander"} // <-- add this
+          onShowUnitProfiles={
+            profile?.role === "commander"
+              ? () => {
+                  setShowUnitProfilesPage(true);
+                  setShowProfilePage(false);
+                }
+              : undefined
+          }
         />
       ) : (
         <>

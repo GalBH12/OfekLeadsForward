@@ -7,6 +7,9 @@ import nodemailer from "nodemailer";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "./models/usershema.js";
+import SportTest from "./models/SportTest.js";
+import ImportantMessage from "./models/ImportantMessage.js";
+import ImportantMessageSeen from "./models/ImportantMessageSeen.js";
 import cors from "cors";
 import authMiddleware from "./Middleware/auth.js";
 import multer from "multer";
@@ -80,7 +83,11 @@ app.post("/api/login", async (req, res) => {
     if (!match) return res.status(400).json({ error: "Wrong password" });
 
     // Create JWT token, expires in 7 days
-    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: "7d" });
+    const token = jwt.sign(
+      { userId: user._id, role: user.role },
+      JWT_SECRET || "dev-secret",
+      { expiresIn: "7d" }
+    );
     res.json({ token, user: { email: user.email, username: user.username, role: user.role } });
   } catch (err) {
     return res.status(500).json({ message: "שגיאת שרת" });
@@ -258,6 +265,87 @@ app.get("/api/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
+});
+
+// Save a sport test (requires JWT)
+app.post("/api/sport-tests", authMiddleware, async (req, res) => {
+  try {
+    const { distance, time, pushUps, gender } = req.body;
+    if (distance == null || !time || !gender) {
+      return res.status(400).json({ error: "Missing fields" });
+    }
+    const doc = await SportTest.create({
+      userId: req.user.userId,
+      gender,
+      distance,
+      time,
+      pushUps: pushUps || 0,
+      date: new Date()
+    });
+    res.status(201).json(doc);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to save sport test" });
+  }
+});
+
+// Get my sport tests (requires JWT)
+app.get("/api/sport-tests/me", authMiddleware, async (req, res) => {
+  try {
+    const tests = await SportTest.find({ userId: req.user.userId })
+      .sort({ createdAt: -1 });
+    res.json(tests);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load sport tests" });
+  }
+});
+
+function isAdmin(req, res, next) {
+  if (req.user && req.user.role === "admin") {
+    next();
+  } else {
+    res.status(403).json({ error: "Unauthorized" });
+  }
+}
+
+// Get the current message
+app.get("/api/important-message", async (req, res) => {
+  const doc = await ImportantMessage.findOne();
+  res.json({ message: doc ? doc.message : "" });
+});
+
+// Update the message (admin only)
+app.post("/api/important-message", authMiddleware, isAdmin, async (req, res) => {
+  if (req.body.message) {
+    const newMsg = new ImportantMessage({ message: req.body.message });
+    await newMsg.save();
+    res.json({ success: true, message: newMsg });
+  } else {
+    res.status(400).json({ error: "Missing message" });
+  }
+});
+
+// Get unseen important messages for the current user
+app.get("/api/important-message/unseen", authMiddleware, async (req, res) => {
+  const userId = req.user.userId;
+  const allMsgs = await ImportantMessage.find();
+  const seenMsgs = await ImportantMessageSeen.find({ userId });
+  const seenIds = seenMsgs.map(s => s.messageId.toString());
+  const unseen = allMsgs.filter(msg => !seenIds.includes(msg._id.toString()));
+  res.json({ unseen });
+});
+
+// Mark important message as seen for current user
+app.post("/api/important-message/seen", authMiddleware, async (req, res) => {
+  const userId = req.user.userId;
+  const { messageId } = req.body;
+  if (!messageId) return res.status(400).json({ error: "Missing messageId" });
+
+  let doc = await ImportantMessageSeen.findOne({ userId, messageId });
+  if (!doc) {
+    doc = new ImportantMessageSeen({ userId, messageId });
+    await doc.save();
+  }
+  res.json({ success: true });
 });
 
 app.listen(3001, () => {

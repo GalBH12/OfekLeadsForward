@@ -1,16 +1,19 @@
 import React from "react";
-import { FaUser, FaHome, FaUsers } from "react-icons/fa"; // Import icons
+import { FaUser, FaHome, FaUsers, FaBell } from "react-icons/fa"; // Import icons
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
 interface SidebarProps {
+  displayName?: string;         // Optional: Display name of the user
   onLogout: () => void;         // Callback for logout action
   onShowProfile: () => void;    // Callback to show profile page
   onGoHome?: () => void;        // Optional: Callback to go to StartPage
   onShowUnitProfiles?: () => void;
+  onShowNotifications?: () => void; // Add this
+  notificationCount?: number;       // Add this
 }
 
-const Sidebar: React.FC<SidebarProps> = ({onShowProfile, onGoHome, onShowUnitProfiles }) => {
+const Sidebar: React.FC<SidebarProps> = ({ onShowProfile, onGoHome, onShowUnitProfiles, onShowNotifications, notificationCount = 0 }) => {
   return (
     <>
       {/* Header */}
@@ -26,6 +29,34 @@ const Sidebar: React.FC<SidebarProps> = ({onShowProfile, onGoHome, onShowUnitPro
         boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
         zIndex: 100
       }}>
+        <button
+          style={{
+            background: "none",
+            border: "none",
+            position: "relative",
+            marginLeft: 12,
+            cursor: "pointer"
+          }}
+          onClick={() => onShowNotifications && onShowNotifications()} // Toggle modal
+          aria-label="התראות"
+        >
+          <FaBell style={{ fontSize: "1.7em", color: "#e74c3c" }} />
+          {notificationCount > 0 && (
+            <span style={{
+              position: "absolute",
+              top: -4,
+              right: -4,
+              background: "#e74c3c",
+              color: "#fff",
+              borderRadius: "50%",
+              padding: "2px 7px",
+              fontSize: "0.9em",
+              fontWeight: "bold"
+            }}>
+              {notificationCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Footer buttons */}
