@@ -214,7 +214,7 @@ export default function App({
               icon={null}
               children={
                 <>
-                  <p style={{ fontWeight: "bold", color: "#e74c3c" }}>
+                  <p style={{ fontWeight: "bold", color: "#000000ff" }}>
                     {importantMsg && importantMsg.trim() ? importantMsg : "אין כרגע הודעות"}
                   </p>
                   {isAdmin && (
@@ -318,7 +318,7 @@ export default function App({
           maxHeight: notifications.length > 2 ? "320px" : "unset",
           overflowY: notifications.length > 2 ? "auto" : "visible"
         }}>
-          <h4 style={{ color: "#e74c3c", margin: "0 0 12px 0" }}>התראות</h4>
+          <h4 style={{ color: "#000000ff", margin: "0 0 12px 0" }}>התראות</h4>
           {notifications.length === 0 ? (
             <div>אין התראות חדשות.</div>
           ) : (
