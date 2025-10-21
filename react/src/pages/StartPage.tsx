@@ -171,9 +171,17 @@ export default function App({
       <main className="container">
         {/* Features section */}
         <section className="grid" aria-labelledby="features-title">
-          <h2 className="section-title" id="features-title" style={{ gridColumn: "1 / -1" }}>כתבות</h2>
-          <article style={{ gridColumn: "1 / -1" }}>
-            <AlternatingArticles />
+          <h2 className="section-title" id="features-title" style={{ gridColumn: "1 / -1" }}>
+            כתבות
+          </h2>
+
+          {/* Two article cards side-by-side (removed the third/bottom card) */}
+          <article style={{ gridColumn: "1 / -1", marginBottom: 16 }}>
+            <AlternatingArticles isAdmin={isAdmin} slot={0} />
+          </article>
+
+          <article style={{ gridColumn: "1 / -1", marginBottom: 16 }}>
+            <AlternatingArticles isAdmin={isAdmin} slot={1} />
           </article>
         </section>
         {/* More features section */}

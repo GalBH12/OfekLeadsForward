@@ -5,7 +5,6 @@ import MotivationForm from "./pages/MotivationForm"; // Import the MotivationFor
 import UserProfileCard from "./pages/UserProfileCard"; // Import the UserProfileCard component
 import Sidebar from "./pages/sidebar"; // Import the Sidebar component
 import UnitProfilesPage from "./pages/UnitProfilesPage"; // Import the UnitProfilesPage component
-import AlternatingArticles from "./pages/AlternatingArticles"; // Import the AlternatingArticles component
 
 // Define the UserProfile type according to your API response structure
 type UserProfile = {
@@ -167,7 +166,6 @@ const App: React.FC = () => {
                 : undefined
             }
           />
-          <AlternatingArticles isAdmin={profile?.role === "admin"} />
         </>
       ) : (
         <>

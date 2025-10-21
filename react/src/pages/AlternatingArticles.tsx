@@ -3,10 +3,11 @@ import "../styles/AlternatingArticles.css";
 
 interface ArticleData {
   _id?: string;
+  slot?: number;
   title: string;
-  text: string;
-  image: string;
-  link: string;
+  text?: string;
+  image?: string;
+  link?: string;
 }
 
 const defaultArticles: ArticleData[] = [
@@ -30,64 +31,66 @@ const defaultArticles: ArticleData[] = [
   }
 ];
 
-export default function AlternatingArticles({ isAdmin = false }: { isAdmin?: boolean }) {
-  const [articles, setArticles] = useState<ArticleData[]>(defaultArticles);
+export default function AlternatingArticles({
+  isAdmin = false,
+  slot = 0
+}: { isAdmin?: boolean; slot?: number }) {
+  const [articles, setArticles] = useState<ArticleData[]>([]);
   const [current, setCurrent] = useState(0);
-  const [newArticle, setNewArticle] = useState<ArticleData>({
-    title: "",
-    text: "",
-    image: "",
-    link: ""
-  });
+  const [newArticle, setNewArticle] = useState<ArticleData>({ title: "", text: "", image: "", link: "", slot });
+  const [showUpload, setShowUpload] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [editArticle, setEditArticle] = useState<ArticleData | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Fetch articles from backend, fallback to default if none
+  // Load slot-specific articles; if none returned, fall back to defaults
   useEffect(() => {
-    fetch("/api/articles")
-      .then(res => res.json())
-      .then(data => {
+    let mounted = true;
+    fetch(`/api/articles?slot=${slot}`)
+      .then(r => r.json())
+      .then((data: ArticleData[]) => {
+        if (!mounted) return;
         if (Array.isArray(data) && data.length > 0) {
           setArticles(data);
+        } else {
+          // use defaults when backend has none for this slot
+          setArticles(defaultArticles.map(a => ({ ...a, slot })));
         }
       })
       .catch(() => {
-        // If fetch fails, keep defaultArticles
+        if (!mounted) return;
+        setArticles(defaultArticles.map(a => ({ ...a, slot })));
       });
-  }, []);
+    return () => { mounted = false; };
+  }, [slot]);
 
-  // Carousel timer
+  // Carousel auto-advance
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrent(c => (c + 1) % articles.length);
-    }, 4000);
-    return () => clearInterval(timer);
+    if (!articles.length) return;
+    const t = setInterval(() => setCurrent(c => (c + 1) % articles.length), 4000);
+    return () => clearInterval(t);
   }, [articles.length]);
 
-  // Upload new article
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploading(true);
     setError(null);
     try {
       const token = localStorage.getItem("token");
+      const payload = { ...newArticle, slot };
       const res = await fetch("/api/articles", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify(newArticle)
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
-        setNewArticle({ title: "", text: "", image: "", link: "" });
-        // Refresh articles from backend after upload
-        const updated = await fetch("/api/articles").then(r => r.json());
-        setArticles(Array.isArray(updated) && updated.length > 0 ? updated : defaultArticles);
-        alert("המאמר נוסף בהצלחה!");
+        // refresh this slot
+        const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
+        setArticles(Array.isArray(updated) && updated.length ? updated : defaultArticles.map(a => ({ ...a, slot })));
+        setNewArticle({ title: "", text: "", image: "", link: "", slot });
+        setShowUpload(false);
       } else {
         setError("העלאת המאמר נכשלה.");
       }
@@ -97,147 +100,87 @@ export default function AlternatingArticles({ isAdmin = false }: { isAdmin?: boo
     setUploading(false);
   };
 
-  // Edit article
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editArticle || editIdx === null || !articles[editIdx]._id) return;
+    if (!editArticle || editIdx === null || !articles[editIdx]?._id) return;
     setSavingEdit(true);
-    const token = localStorage.getItem("token");
-    const res = await fetch(`/api/articles/${articles[editIdx]._id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify(editArticle)
-    });
-    if (res.ok) {
-      // Refresh articles from backend after edit
-      const updated = await fetch("/api/articles").then(r => r.json());
-      setArticles(Array.isArray(updated) && updated.length > 0 ? updated : defaultArticles);
-      setEditIdx(null);
-      setEditArticle(null);
+    try {
+      const token = localStorage.getItem("token");
+      const id = articles[editIdx]!._id;
+      const res = await fetch(`/api/articles/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ ...editArticle, slot })
+      });
+      if (res.ok) {
+        const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
+        setArticles(Array.isArray(updated) && updated.length ? updated : defaultArticles.map(a => ({ ...a, slot })));
+        setEditIdx(null);
+        setEditArticle(null);
+      }
+    } catch {
+      // ignore
     }
     setSavingEdit(false);
   };
 
+  const article = articles[current] || null;
+
   return (
-    <div className="card">
-      <div className={`article-row ${current % 2 === 0 ? "normal" : "reverse"}`}>
-        <a
-          href={articles[current].link}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="article-link"
-        >
-          <img src={articles[current].image} alt={articles[current].title} className="article-img" />
-          <div className="article-content">
-            <h3>{articles[current].title}</h3>
-            <p>{articles[current].text}</p>
-          </div>
-        </a>
-        {isAdmin && (
-          <button
-            style={{ margin: "8px 0" }}
-            onClick={() => {
-              setEditIdx(current);
-              setEditArticle(articles[current]);
-            }}
-          >
-            ערוך
-          </button>
-        )}
-      </div>
+    <div className="card" data-slot={slot}>
+      {article ? (
+        <div className={`article-row ${current % 2 === 0 ? "normal" : "reverse"}`}>
+          <a href={article.link || "#"} target="_blank" rel="noopener noreferrer" className="article-link">
+            {article.image ? <img src={article.image} alt={article.title} className="article-img" /> : <div style={{height:160,background:"#eee"}}/>}
+            <div className="article-content">
+              <h3>{article.title}</h3>
+              {article.text && <p>{article.text}</p>}
+            </div>
+          </a>
+
+          {isAdmin && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginLeft: 12 }}>
+              <button onClick={() => { setEditIdx(current); setEditArticle(articles[current]); setShowUpload(false); }} style={{ padding: "6px 12px" }}>
+                ערוך
+              </button>
+              <button onClick={() => setShowUpload(s => !s)} style={{ padding: "6px 12px" }}>
+                {showUpload ? "סגור העלאה" : "העלאת מאמר חדש"}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div style={{ padding: 20, textAlign: "center" }}>אין כותרות להצגה.</div>
+      )}
+
       <div className="article-dots">
-        {articles.map((_, idx) => (
-          <span
-            key={idx}
-            onClick={() => setCurrent(idx)}
-            className={`article-dot${idx === current ? " active" : ""}`}
-          />
-        ))}
+        {articles.map((_, idx) => <span key={idx} onClick={() => setCurrent(idx)} className={`article-dot${idx === current ? " active" : ""}`} />)}
       </div>
-      {isAdmin && (
-        <form onSubmit={handleUpload} className="article-upload-form" style={{ marginBottom: 16 }}>
-          <h4>העלאת מאמר חדש</h4>
-          <input
-            type="text"
-            placeholder="כותרת"
-            value={newArticle.title}
-            onChange={e => setNewArticle(a => ({ ...a, title: e.target.value }))}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <textarea
-            placeholder="טקסט"
-            value={newArticle.text}
-            onChange={e => setNewArticle(a => ({ ...a, text: e.target.value }))}
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <input
-            type="text"
-            placeholder="קישור לתמונה"
-            value={newArticle.image}
-            onChange={e => setNewArticle(a => ({ ...a, image: e.target.value }))}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <input
-            type="text"
-            placeholder="קישור לכתבה"
-            value={newArticle.link}
-            onChange={e => setNewArticle(a => ({ ...a, link: e.target.value }))}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <button type="submit" disabled={uploading} style={{ padding: "8px 16px" }}>
-            {uploading ? "מעלה..." : "העלה מאמר"}
-          </button>
-          {error && <div style={{ color: "red", marginTop: 8 }}>{error}</div>}
+
+      {isAdmin && showUpload && (
+        <form onSubmit={handleUpload} style={{ marginTop: 12 }}>
+          <input required placeholder="כותרת" value={newArticle.title} onChange={e => setNewArticle(a => ({ ...a, title: e.target.value }))} />
+          <input placeholder="טקסט" value={newArticle.text} onChange={e => setNewArticle(a => ({ ...a, text: e.target.value }))} />
+          <input required placeholder="קישור לתמונה" value={newArticle.image} onChange={e => setNewArticle(a => ({ ...a, image: e.target.value }))} />
+          <input required placeholder="קישור לכתבה" value={newArticle.link} onChange={e => setNewArticle(a => ({ ...a, link: e.target.value }))} />
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button type="submit" disabled={uploading}>{uploading ? "מעלה..." : "העלה מאמר"}</button>
+            <button type="button" onClick={() => setShowUpload(false)}>ביטול</button>
+          </div>
+          {error && <div style={{ color: "red" }}>{error}</div>}
         </form>
       )}
+
       {isAdmin && editArticle && (
-        <form
-          onSubmit={handleEdit}
-          style={{ margin: "16px 0", background: "#f8f8ff", padding: 12, borderRadius: 8 }}
-        >
-          <h4>עריכת מאמר</h4>
-          <input
-            type="text"
-            placeholder="כותרת"
-            value={editArticle.title}
-            onChange={e => setEditArticle(a => a ? { ...a, title: e.target.value } : { title: e.target.value, text: "", image: "", link: "" })}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <textarea
-            placeholder="טקסט"
-            value={editArticle.text}
-            onChange={e => setEditArticle(a => a ? { ...a, text: e.target.value } : { title: "", text: e.target.value, image: "", link: "" })}
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <input
-            type="text"
-            placeholder="קישור לתמונה"
-            value={editArticle.image}
-            onChange={e => setEditArticle(a => a ? { ...a, image: e.target.value } : { title: "", text: "", image: e.target.value, link: "" })}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <input
-            type="text"
-            placeholder="קישור לכתבה"
-            value={editArticle.link}
-            onChange={e => setEditArticle(a => a ? { ...a, link: e.target.value } : { title: "", text: "", image: "", link: e.target.value })}
-            required
-            style={{ marginBottom: 8, width: "100%" }}
-          />
-          <button type="submit" disabled={savingEdit} style={{ padding: "8px 16px" }}>
-            {savingEdit ? "שומר..." : "שמור"}
-          </button>
-          <button type="button" onClick={() => { setEditIdx(null); setEditArticle(null); }} style={{ marginLeft: 8 }}>
-            ביטול
-          </button>
+        <form onSubmit={handleEdit} style={{ marginTop: 12 }}>
+          <input required value={editArticle.title} onChange={e => setEditArticle(a => a ? { ...a, title: e.target.value } : null)} />
+          <input value={editArticle.text || ""} onChange={e => setEditArticle(a => a ? { ...a, text: e.target.value } : null)} />
+          <input required value={editArticle.image} onChange={e => setEditArticle(a => a ? { ...a, image: e.target.value } : null)} />
+          <input required value={editArticle.link} onChange={e => setEditArticle(a => a ? { ...a, link: e.target.value } : null)} />
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <button type="submit" disabled={savingEdit}>{savingEdit ? "שומר..." : "שמור"}</button>
+            <button type="button" onClick={() => { setEditIdx(null); setEditArticle(null); }}>ביטול</button>
+          </div>
         </form>
       )}
     </div>
