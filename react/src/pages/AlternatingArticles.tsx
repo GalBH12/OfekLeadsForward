@@ -10,27 +10,6 @@ interface ArticleData {
   link?: string;
 }
 
-const defaultArticles: ArticleData[] = [
-  {
-    title: "לאור ההתפתחויות - הרמטכל כינס הערכת מצב מיוחדת.",
-    text: "",
-    image: "https://i.imgur.com/2xZ6s5X.png",
-    link: "https://www.idf.il/אתרי-יחידות/יומן-המלחמה/יומן-המלחמה-כל-העדכונים-והתיעודים/"
-  },
-  {
-    title: "אותר תוואי תתק ובתוכו מחרטה לייצור אמלח. תיעוד מבפנים",
-    text: "",
-    image: "https://i.imgur.com/qAkIi4r.png",
-    link: "https://www.idf.il/אתרי-יחידות/יומן-המלחמה/כל-הכתבות/הפצות/אותר-תוואי-תת-ק-ובתוכו-מחרטה-לייצור-אמל-ח-בעיר-עזה/"
-  },
-  {
-    title: "3 מבצעים חטיבתיים, כ-35 אמצעי לחימה מוחרמים ו-60 עצורים",
-    text: "",
-    image: "https://i.imgur.com/NWxHz9O.png",
-    link: "https://www.idf.il/אתרי-יחידות/פיקוד-המרכז/כל-הכתבות/2025/סיכום-פעילות-כוחות-צה-ל-במהלך-השבוע-בפיקוד-המרכז/"
-  }
-];
-
 export default function AlternatingArticles({
   isAdmin = false,
   slot = 0
@@ -45,23 +24,18 @@ export default function AlternatingArticles({
   const [editArticle, setEditArticle] = useState<ArticleData | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Load slot-specific articles; if none returned, fall back to defaults
+  // Load slot-specific articles; no client-side defaults
   useEffect(() => {
     let mounted = true;
     fetch(`/api/articles?slot=${slot}`)
       .then(r => r.json())
       .then((data: ArticleData[]) => {
         if (!mounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setArticles(data);
-        } else {
-          // use defaults when backend has none for this slot
-          setArticles(defaultArticles.map(a => ({ ...a, slot })));
-        }
+        setArticles(Array.isArray(data) ? data : []);
       })
       .catch(() => {
         if (!mounted) return;
-        setArticles(defaultArticles.map(a => ({ ...a, slot })));
+        setArticles([]);
       });
     return () => { mounted = false; };
   }, [slot]);
@@ -88,7 +62,7 @@ export default function AlternatingArticles({
       if (res.ok) {
         // refresh this slot
         const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
-        setArticles(Array.isArray(updated) && updated.length ? updated : defaultArticles.map(a => ({ ...a, slot })));
+        setArticles(Array.isArray(updated) && updated.length ? updated : []);
         setNewArticle({ title: "", text: "", image: "", link: "", slot });
         setShowUpload(false);
       } else {
@@ -134,7 +108,7 @@ export default function AlternatingArticles({
 
       if (res && res.ok) {
         const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
-        setArticles(Array.isArray(updated) && updated.length ? updated : defaultArticles.map(a => ({ ...a, slot })));
+        setArticles(Array.isArray(updated) && updated.length ? updated : []);
         setEditIdx(null);
         setEditArticle(null);
       } else {
