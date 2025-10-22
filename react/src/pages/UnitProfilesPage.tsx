@@ -162,7 +162,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const searchTrim = search.trim();
   const searchLower = searchTrim.toLowerCase();
 
-  // detect if the search refers to a unit (פלוגה) by matching unit names/ids
+  // detect if the search refers to a unit (מסגרת) by matching unit names/ids
   const matchingUnitNames = searchTrim
     ? Object.keys(groupedSoldiers).filter(u => u.toLowerCase().includes(searchLower))
     : [];
@@ -224,7 +224,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
               <div style={{ fontWeight: "bold", fontSize: 18 }}>
                 {commanders[unitName].displayName}
               </div>
-              <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד הפלוגה</div>
+              <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד/ת מסגרת</div>
               <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].email}</div>
               <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].rank}</div>
             </div>
@@ -271,7 +271,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
       {isAdmin && (
         <input
           type="text"
-          placeholder="חפש לפי שם או פלוגה"
+          placeholder="חפש לפי שם או מסגרת"
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{
