@@ -102,26 +102,52 @@ export default function AlternatingArticles({
 
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editArticle || editIdx === null || !articles[editIdx]?._id) return;
+    if (!editArticle || editIdx === null) return;
     setSavingEdit(true);
+    setError(null);
     try {
       const token = localStorage.getItem("token");
-      const id = articles[editIdx]!._id;
-      const res = await fetch(`/api/articles/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ ...editArticle, slot })
-      });
-      if (res.ok) {
+      const id = articles[editIdx]?._id;
+      let res: Response | undefined;
+
+      if (id) {
+        // update existing article
+        res = await fetch(`/api/articles/${id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({ ...editArticle, slot })
+        });
+      } else {
+        // create new article for this slot
+        res = await fetch("/api/articles", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({ ...editArticle, slot })
+        });
+      }
+
+      if (res && res.ok) {
         const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
         setArticles(Array.isArray(updated) && updated.length ? updated : defaultArticles.map(a => ({ ...a, slot })));
         setEditIdx(null);
         setEditArticle(null);
+      } else {
+        const text = res ? await res.text() : "no response";
+        console.error("Save failed:", res?.status, text);
+        setError("שמירת המאמר נכשלה");
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error("handleEdit error:", err);
+      setError("שגיאה בשמירת המאמר");
+    } finally {
+      setSavingEdit(false);
     }
-    setSavingEdit(false);
   };
 
   const article = articles[current] || null;

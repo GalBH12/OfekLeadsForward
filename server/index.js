@@ -28,6 +28,8 @@ const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN;
 const FRONTEND_ORIGIN_2 = process.env.FRONTEND_ORIGIN_2;
 
+app.use(cors({ origin: true, credentials: true }));
+
 app.use(cors({
   origin: [FRONTEND_ORIGIN, FRONTEND_ORIGIN_2],
   credentials: true
@@ -323,10 +325,16 @@ function isAdmin(req, res, next) {
   }
 }
 
-// Get the current message
+// Get the current message (return the latest saved)
 app.get("/api/important-message", async (req, res) => {
-  const doc = await ImportantMessage.findOne();
-  res.json({ message: doc ? doc.message : "" });
+  try {
+    // return newest by createdAt (requires timestamps) or by _id desc
+    const doc = await ImportantMessage.findOne().sort({ createdAt: -1 });
+    res.json({ message: doc ? doc.message : "" });
+  } catch (err) {
+    console.error("Failed to fetch important message:", err);
+    res.status(500).json({ message: "" });
+  }
 });
 
 // Update the message (admin only)
@@ -340,14 +348,21 @@ app.post("/api/important-message", authMiddleware, isAdmin, async (req, res) => 
   }
 });
 
-// Get unseen important messages for the current user
+// Get unseen important messages for the current user, newest-first
 app.get("/api/important-message/unseen", authMiddleware, async (req, res) => {
-  const userId = req.user.userId;
-  const allMsgs = await ImportantMessage.find();
-  const seenMsgs = await ImportantMessageSeen.find({ userId });
-  const seenIds = seenMsgs.map(s => s.messageId.toString());
-  const unseen = allMsgs.filter(msg => !seenIds.includes(msg._id.toString()));
-  res.json({ unseen });
+  try {
+    const userId = req.user.userId;
+    // get all messages newest first
+    const allMsgs = await ImportantMessage.find().sort({ createdAt: -1 });
+    const seenMsgs = await ImportantMessageSeen.find({ userId });
+    const seenIds = seenMsgs.map(s => s.messageId.toString());
+    const unseen = allMsgs.filter(msg => !seenIds.includes(msg._id.toString()));
+    // return minimal fields and in newest-first order
+    res.json({ unseen: unseen.map(m => ({ _id: m._id, message: m.message, createdAt: m.createdAt })) });
+  } catch (err) {
+    console.error("Failed to fetch unseen messages:", err);
+    res.status(500).json({ unseen: [] });
+  }
 });
 
 // Mark important message as seen for current user
@@ -366,24 +381,45 @@ app.post("/api/important-message/seen", authMiddleware, async (req, res) => {
 
 app.post("/api/articles", authMiddleware, isAdmin, async (req, res) => {
   try {
-    const { title, text, image, link } = req.body;
+    const { title, text, image, link, slot = 0 } = req.body;
     if (!title || !image || !link) {
       return res.status(400).json({ error: "Missing required fields" });
     }
-    const article = new Article({ title, text, image, link });
+    const article = new Article({ title, text, image, link, slot });
     await article.save();
-    res.json({ success: true, article });
+    res.status(201).json({ success: true, article });
   } catch (err) {
+    console.error("Failed to upload article:", err);
     res.status(500).json({ error: "Failed to upload article" });
   }
 });
 
 app.get("/api/articles", async (req, res) => {
   try {
-    const articles = await Article.find().sort({ createdAt: -1 });
+    const slot = req.query.slot != null ? Number(req.query.slot) : null;
+    const filter = slot != null ? { slot } : {};
+    const articles = await Article.find(filter).sort({ createdAt: -1 });
     res.json(articles);
   } catch (err) {
+    console.error("Failed to fetch articles:", err);
     res.status(500).json({ error: "Failed to fetch articles" });
+  }
+});
+
+app.put("/api/articles/:id", authMiddleware, isAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, text, image, link, slot } = req.body;
+    const updated = await Article.findByIdAndUpdate(
+      id,
+      { title, text, image, link, slot },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ error: "Article not found" });
+    res.json({ success: true, article: updated });
+  } catch (err) {
+    console.error("Failed to update article:", err);
+    res.status(500).json({ error: "Failed to update article" });
   }
 });
 

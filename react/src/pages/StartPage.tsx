@@ -53,9 +53,9 @@ export default function App({
         setEditMsg(data.message || "");
         if (!isAdmin && data.message) {
           let unseen = getUnseenMessages();
-          // Only add if not already in unseen
+          // add newest to front so latest shows on top
           if (!unseen.includes(data.message)) {
-            unseen.push(data.message);
+            unseen = [data.message, ...unseen];
             saveUnseenMessages(unseen);
           }
           setNotifications(unseen.map(msg => ({ _id: msg, message: msg })));
@@ -72,9 +72,8 @@ export default function App({
           setImportantMsg(data.message || "");
           if (!isAdmin && data.message) {
             let unseen = getUnseenMessages();
-            // Only add if not already in unseen
             if (!unseen.includes(data.message)) {
-              unseen.push(data.message);
+              unseen = [data.message, ...unseen];
               saveUnseenMessages(unseen);
             }
             setNotifications(unseen.map(msg => ({ _id: msg, message: msg })));
@@ -83,31 +82,35 @@ export default function App({
           }
         });
     }, 15000);
-
     return () => clearInterval(interval);
   }, [isAdmin]);
 
-  // Fetch unseen notifications for non-admin users
-  const token = localStorage.getItem("token");
-
+  // Fetch unseen notifications for non-admin users (newest-first, map to {_id, message})
   useEffect(() => {
     if (isAdmin) return;
 
-    function fetchUnseen() {
-      fetch("/api/important-message/unseen", {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-        .then(res => res.json())
-        .then(data => {
-          setNotifications(data.unseen || []);
+    const token = localStorage.getItem("token");
+    async function fetchUnseen() {
+      try {
+        const res = await fetch("/api/important-message/unseen", {
+          headers: { Authorization: `Bearer ${token}` }
         });
+        const data = await res.json();
+        if (Array.isArray(data.unseen)) {
+          // already newest-first from server; ensure format {_id, message}
+          setNotifications(data.unseen.map((m: any) => ({ _id: m._id, message: m.message })));
+        } else {
+          setNotifications([]);
+        }
+      } catch {
+        setNotifications([]);
+      }
     }
 
     fetchUnseen();
     const interval = setInterval(fetchUnseen, 15000);
-
     return () => clearInterval(interval);
-  }, [isAdmin, token]);
+  }, [isAdmin]);
 
   // Handler for admin to update message
   const handleUpdateMsg = async () => {
@@ -307,7 +310,7 @@ export default function App({
         <div style={{
           position: "fixed",
           top: 60,
-          right: 20,
+          right: 60,
           background: "#fff",
           border: "1px solid #e74c3c",
           borderRadius: "10px",
@@ -318,24 +321,40 @@ export default function App({
           maxHeight: notifications.length > 2 ? "320px" : "unset",
           overflowY: notifications.length > 2 ? "auto" : "visible"
         }}>
-          <h4 style={{ color: "#000000ff", margin: "0 0 12px 0" }}>התראות</h4>
+          <h3 style={{ color: "#000000ff", margin: "0 0 12px 0", textAlign: "center"}}>התראות</h3>
+
           {notifications.length === 0 ? (
-            <div>אין התראות חדשות.</div>
+            <div style={{ direction: "rtl", textAlign: "right" }}>אין התראות חדשות.</div>
           ) : (
             notifications.map((msgObj, idx) => (
-              <div key={msgObj._id || idx} style={{ marginBottom: 12 }}>
-                <div style={{ fontWeight: "bold" }}>{msgObj.message}</div>
+              <div
+                key={msgObj._id || idx}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  direction: "rtl",          // message right-to-left
+                  textAlign: "right",
+                  padding: "10px 0",
+                  borderBottom: idx < notifications.length - 1 ? "1px solid #eee" : "none" // light separator
+                }}
+              >
+                <div style={{ flex: 1, paddingLeft: 12, wordBreak: "break-word", color: "#000", fontWeight: "bold" }}>
+                  {msgObj.message}
+                </div>
+
                 <button
                   onClick={() => handleSeenNotification(msgObj._id)}
                   style={{
-                    marginTop: 8,
+                    marginLeft: 8,            // space between message and button (visually on left)
                     background: "#e74c3c",
                     color: "#fff",
                     border: "none",
                     borderRadius: 6,
-                    padding: "6px 18px",
+                    padding: "6px 14px",
                     fontWeight: "bold",
-                    cursor: "pointer"
+                    cursor: "pointer",
+                    whiteSpace: "nowrap"
                   }}
                 >
                   ראיתי
