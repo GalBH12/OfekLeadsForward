@@ -155,8 +155,17 @@ export default function App({
     if (notifications.length === 1) setShowNotificationsModal(false);
   };
 
+  // remove the throw and implement a real handler
   function onGoHome(): void {
-    throw new Error("Function not implemented.");
+    // close any open modals/menus and scroll to top
+    setShowSportTest(false);
+    setShowProfessionalTest(false);
+    setShowTheoryTest(false);
+    setShowNotificationsModal(false);
+    // bring user to top of the page
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   return (

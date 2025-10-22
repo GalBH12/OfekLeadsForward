@@ -65,7 +65,8 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
   // Results
   const [runResult, setRunResult] = useState<string>("");
   const [distance, setDistance] = useState<number>(0);
-  const [pushUps, setPushUps] = useState<number>(0);
+  // keep pushUps as string so the input can be emptied while editing
+  const [pushUps, setPushUps] = useState<string>("");
 
   // Saved tests
   const [results, setResults] = useState<TestResult[]>([]);
@@ -152,13 +153,14 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
       return;
     }
     const passed = didPassTest(gender, distance, runResult);
+    const pushUpsNum = pushUps === "" ? 0 : Number(pushUps);
 
     const newResult: TestResult = {
       distance: Number(distance.toFixed(2)),
       time: runResult,
-      pushUps,
+      pushUps: pushUpsNum,
       date: new Date().toLocaleString("he-IL"),
-      passed // <-- add this
+      passed
     };
 
     // Save locally (optional)
@@ -180,7 +182,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           gender,
           distance: newResult.distance,
           time: newResult.time,
-          pushUps: newResult.pushUps,
+          pushUps: pushUpsNum,
           passed // <-- send to backend
         })
       });
@@ -190,7 +192,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
 
     // reset UI
     setRunResult("");
-    setPushUps(0);
+    setPushUps("");
     setTimer(0);
     setDistance(0);
     setPositions([]);
@@ -264,14 +266,14 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           type="number"
           min={0}
           value={pushUps}
-          onChange={e => setPushUps(Number(e.target.value))}
+          onChange={e => setPushUps(e.target.value)}
           className="sport-test-input"
         />
       </div>
       <button
         onClick={handleSave}
         className="sport-test-btn"
-        disabled={!runResult && !pushUps}
+        disabled={!runResult && pushUps === ""}
       >
         שמור תוצאות
       </button>

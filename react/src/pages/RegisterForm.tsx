@@ -37,36 +37,53 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
       setError("אימייל לא תקין");
       return;
     }
-    // Password length validation
     if (form.password.length < 6) {
       setError("הסיסמה חייבת להיות לפחות 6 תווים");
       return;
     }
-    // Username required validation
     if (!form.username) {
       setError("יש להזין שם משתמש");
       return;
     }
-    // API call to register
+
     try {
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
+
+      const contentType = res.headers.get("content-type") || "";
+      let data: any;
+      if (contentType.includes("application/json")) {
+        data = await res.json();
+      } else {
+        data = await res.text();
+      }
+
+      // Helper to convert response payload to safe string
+      const toMessage = (payload: any, status: number) => {
+        if (!payload) return `שגיאה: ${status}`;
+        if (typeof payload === "string") return payload;
+        if (payload.message) return payload.message;
+        if (payload.error) return typeof payload.error === "string" ? payload.error : JSON.stringify(payload.error);
+        // if payload contains validation errors object, try common shapes
+        if (payload.errors) return JSON.stringify(payload.errors);
+        return JSON.stringify(payload);
+      };
+
       if (!res.ok) {
-        setError(data.message || "שגיאה בהרשמה");
+        console.error("Register failed:", res.status, data);
+        setError(toMessage(data, res.status));
         return;
       }
-      if (data.token) {
-        localStorage.setItem("token", data.token);
-      }
+
+      // success
+      if (data?.token) localStorage.setItem("token", data.token);
       setSuccess("נרשמת בהצלחה!");
-      setTimeout(() => {
-        onRegisterSuccess(data.user.role);
-      }, 1200);
+      setTimeout(() => onRegisterSuccess(data?.user?.role || ""), 1200);
     } catch (err) {
+      console.error("Network/register error:", err);
       setError("שגיאת רשת");
     }
   };
@@ -83,7 +100,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
       {/* Display name input (optional) */}
       <input name="displayName" placeholder="שם מלא" value={form.displayName} onChange={handleChange} required /><br />
       {/* Unit ID input (optional) */}
-      <input name="unitId" placeholder="פלוגה" value={form.unitId} onChange={handleChange} required /><br />
+      <input name="unitId" placeholder="מסגרת" value={form.unitId} onChange={handleChange} required /><br />
       {/* Gender selection */}
       <div style={{ margin: "10px 0" }}>
         <label>מין:</label>&nbsp;

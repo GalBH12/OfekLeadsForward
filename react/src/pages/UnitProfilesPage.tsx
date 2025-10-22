@@ -158,6 +158,112 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
     }
   });
 
+  // after groupedSoldiers is computed
+  const searchTrim = search.trim();
+  const searchLower = searchTrim.toLowerCase();
+
+  // detect if the search refers to a unit (פלוגה) by matching unit names/ids
+  const matchingUnitNames = searchTrim
+    ? Object.keys(groupedSoldiers).filter(u => u.toLowerCase().includes(searchLower))
+    : [];
+
+  const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
+
+  // soldier search results (exclude admin/commander)
+  const searchResults: Soldier[] = searchTrim
+    ? soldiers.filter(s =>
+        s.role !== "admin" &&
+        s.role !== "commander" &&
+        s.displayName.toLowerCase().includes(searchLower)
+      )
+    : [];
+
+  // helper to render a single unit block (reuse existing layout)
+  const renderUnitBlock = (unitName: string, soldiersInUnit: Soldier[]) => {
+    const soldiersWithoutCommander = soldiersInUnit.filter(s => s.role !== "commander");
+    return (
+      <div key={unitName} style={{ marginBottom: 32 }}>
+        <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
+
+        {isAdmin && commanders[unitName] && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              background: "#f3f8ff",
+              border: "2px solid #3498db",
+              borderRadius: 12,
+              padding: "12px 18px",
+              marginBottom: 18,
+              maxWidth: 340
+            }}
+          >
+            {(!commanderImgError && commanders[unitName].avatar && commanders[unitName]._id) ? (
+              <img
+                src={`/api/profile/avatar/${commanders[unitName]._id}`}
+                alt="commander avatar"
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                  marginLeft: 8
+                }}
+                onError={() => setCommanderImgError(true)}
+              />
+            ) : (
+              <div style={{
+                width: 64, height: 64, borderRadius: "50%",
+                background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 8
+              }}>
+                <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>👤</span>
+              </div>
+            )}
+            <div>
+              <div style={{ fontWeight: "bold", fontSize: 18 }}>
+                {commanders[unitName].displayName}
+              </div>
+              <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד הפלוגה</div>
+              <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].email}</div>
+              <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].rank}</div>
+            </div>
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, 1fr)",
+            gap: 16,
+          }}
+        >
+          {soldiersWithoutCommander.map(soldier => (
+            <div
+              key={soldier._id}
+              style={{
+                border: "1px solid #eee",
+                padding: 8,
+                borderRadius: 8,
+                cursor: "pointer",
+                textAlign: "center",
+              }}
+              onClick={() => {
+                setSelectedSoldier(soldier);
+                setShowMotivation(false);
+                setShowSportResults(false);
+              }}
+            >
+              {renderAvatar(soldier)}
+              <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
+              <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       <h2>חיילי היחידה</h2>
@@ -177,74 +283,28 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
           }}
         />
       )}
-      {Object.keys(filteredGroupedSoldiers).length === 0 && <div>אין חיילים בפלוגה זו.</div>}
 
-      {/* List of soldiers grouped by unit */}
-      {Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => {
-        // Remove the commander from the soldiers list for this unit
-        const soldiersWithoutCommander = soldiersInUnit.filter(s => s.role !== "commander");
-
-        return (
-          <div key={unitName} style={{ marginBottom: 32 }}>
-            {/* Unit name header */}
-            <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
-            
-            {/* Commander info for this unit, shown under the unit name */}
-            {isAdmin && commanders[unitName] && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 16,
-                  background: "#f3f8ff",
-                  border: "2px solid #3498db",
-                  borderRadius: 12,
-                  padding: "12px 18px",
-                  marginBottom: 18,
-                  maxWidth: 340
-                }}
-              >
-                {(!commanderImgError && commanders[unitName].avatar && commanders[unitName]._id) ? (
-                  <img
-                    src={`/api/profile/avatar/${commanders[unitName]._id}`}
-                    alt="commander avatar"
-                    style={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      marginLeft: 8
-                    }}
-                    onError={() => setCommanderImgError(true)}
-                  />
-                ) : (
-                  <div style={{
-                    width: 64, height: 64, borderRadius: "50%",
-                    background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 8
-                  }}>
-                    <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>👤</span>
-                  </div>
-                )}
-                <div>
-                  <div style={{ fontWeight: "bold", fontSize: 18 }}>
-                    {commanders[unitName].displayName}
-                  </div>
-                  <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד הפלוגה</div>
-                  <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].email}</div>
-                  <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].rank}</div>
-                </div>
-              </div>
-            )}
-
-            {/* Soldiers list */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, 1fr)",
-                gap: 16,
-              }}
-            >
-              {soldiersWithoutCommander.map(soldier => (
+      {/* Search behavior:
+            - if searching a unit (מסגרת) -> show grouped view for matching unit(s)
+            - else if searching a soldier -> show only matching soldier(s) (no commanders)
+            - if no search -> show normal grouped view (all filteredGroupedSoldiers)
+      */}
+      {searchTrim ? (
+        isSearchingUnit ? (
+          // show grouped view for matched units (full unit content)
+          matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
+        ) : (
+          // show flat grid of matched soldiers (exclude commanders/admin)
+          searchResults.length === 0 ? (
+            <div>לא נמצאו חיילים בשם זה.</div>
+          ) : (
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, 1fr)",
+              gap: 16,
+              marginBottom: 24
+            }}>
+              {searchResults.map(soldier => (
                 <div
                   key={soldier._id}
                   style={{
@@ -266,31 +326,46 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                 </div>
               ))}
             </div>
-          </div>
-        );
-      })}
+          )
+        )
+      ) : (
+        // no search -> original grouped display (filteredGroupedSoldiers)
+        Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
+      )}
 
       {/* Soldier details modal/page */}
       {selectedSoldier && (
         <div style={{
           position: "fixed",
-          top: 60,
+          top: 40,
           left: "50%",
           transform: "translateX(-50%)",
           background: "#fff",
           borderRadius: 12,
           boxShadow: "0 2px 16px #0002",
-          padding: 32,
+          padding: 24,
           zIndex: 200,
-          minWidth: 320,
-          maxWidth: 400
+          width: "min(92%, 720px)",
+          maxWidth: 520,
+          maxHeight: "calc(100vh - 80px)",   // limit height to viewport
+          overflowY: "auto",                 // enable scrolling when content is tall
+          boxSizing: "border-box"
         }}>
           <button
-            style={{ float: "left", background: "transparent", border: "none", fontSize: 20, cursor: "pointer" }}
+            style={{
+              position: "absolute",
+              top: 12,
+              left: 12,
+              background: "transparent",
+              border: "none",
+              fontSize: 20,
+              cursor: "pointer"
+            }}
             onClick={() => setSelectedSoldier(null)}
             title="סגור"
           >✖</button>
-          <div style={{ textAlign: "center" }}>
+
+          <div style={{ textAlign: "center", paddingTop: 8 }}>
             {selectedSoldier.avatar && selectedSoldier._id && !modalImgError ? (
               <img
                 src={`/api/profile/avatar/${selectedSoldier._id}`}
@@ -316,7 +391,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
             )}
             <h3>{selectedSoldier.displayName}</h3>
             <div><strong>מייל:</strong> {selectedSoldier.email}</div>
-            <div><strong>פלוגה:</strong> {selectedSoldier.unitId || ""}</div>
+            <div><strong>מסגרת:</strong> {selectedSoldier.unitId || ""}</div>
             <div><strong>מגדר:</strong> {selectedSoldier.gender || ""}</div>
             <div><strong>כמות מבחנים:</strong> {selectedSoldier.stats?.testTaken ?? ""}</div>
             <div><strong>דרגה:</strong> {selectedSoldier.rank || ""}</div>

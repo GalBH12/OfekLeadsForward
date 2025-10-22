@@ -75,7 +75,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* User email */}
       <div>{profile.email}</div>
       {/* Unit ID */}
-      <div>פלוגה: {profile.unitId}</div>
+      <div>מסגרת: {profile.unitId}</div>
       {/* Gender */}
       <div>מגדר: {profile.gender}</div>
       {/* Number of tests taken */}
