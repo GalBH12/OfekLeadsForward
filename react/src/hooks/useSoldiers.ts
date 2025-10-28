@@ -1,0 +1,19 @@
+import { useEffect, useState } from "react";
+import type { Soldier } from "../types";
+
+export function useSoldiers(unitId?: string, isAdmin = false) {
+  const [soldiers, setSoldiers] = useState<Soldier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    const url = isAdmin ? "/api/all-users" : `/api/unit/${unitId}/soldiers`;
+    fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+      .then(r => r.json())
+      .then(data => { setSoldiers(data); setLoading(false); })
+      .catch(() => { setError("שגיאה בטעינת החיילים"); setLoading(false); });
+  }, [unitId, isAdmin]);
+
+  return { soldiers, loading, error };
+}

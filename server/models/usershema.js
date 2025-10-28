@@ -8,7 +8,10 @@ const UserSchema = new Schema({
   role: { type: String, enum: ["soldier", "commander", "admin"], default: "soldier", index: true },
   // פרופיל
   displayName: String,
-  avatar: { data: Buffer, contentType: String },
+  avatar: {
+    data: Buffer,
+    contentType: String
+  },
   unitId: { type: String },
   rank: { type: String }, // דרגה
   serviceYears: { type: Number }, // ותק
@@ -19,7 +22,7 @@ const UserSchema = new Schema({
   //reset password
   resetCode: String,
   resetCodeExpires: Date,
-  // מוטיבציה
+  // motivation questions
   motivationQuestions: {
     question1: { type: String },
     question2: { type: String },
@@ -33,7 +36,7 @@ const UserSchema = new Schema({
     question10: [{ type: String }]
   },
   motivationCompleted: { type: Boolean, default: false },
-  // סטטיסטיקות בסיסיות לתצוגת פרופיל
+  // statistics for profile display
   stats: {
     lastScores: {
       professional: Number,
@@ -43,7 +46,20 @@ const UserSchema = new Schema({
     testsTaken: { type: Number, default: 0 },
     lastTestAt: Date
   },
-  createdAt: { type: Date, default: Date.now }
+  documents: {
+    hod: {
+      data: Buffer,
+      contentType: String,
+      filename: String,
+      uploadedAt: { type: Date, default: Date.now }
+    },
+    interview: {
+      data: Buffer,
+      contentType: String,
+      filename: String,
+      uploadedAt: { type: Date, default: Date.now }
+    }
+  }
 }, { timestamps: true });
 
 export default model("User", UserSchema);

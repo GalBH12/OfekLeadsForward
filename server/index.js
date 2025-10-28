@@ -13,12 +13,15 @@ import ImportantMessageSeen from "./models/ImportantMessageSeen.js";
 import cors from "cors";
 import authMiddleware from "./Middleware/auth.js";
 import multer from "multer";
-const upload = multer();
+const upload = multer({ storage: multer.memoryStorage() });
 import Article from "./models/Article.js";
-
+import path from "path";
 
 const app = express();
 app.use(express.json());
+
+// serve public files (default-avatar.png)
+app.use(express.static(path.join(process.cwd(), "public")));
 
 /* =========================
    Env & constants
@@ -28,11 +31,11 @@ const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN;
 const FRONTEND_ORIGIN_2 = process.env.FRONTEND_ORIGIN_2;
 
-app.use(cors({ origin: true, credentials: true }));
-
 app.use(cors({
-  origin: [FRONTEND_ORIGIN, FRONTEND_ORIGIN_2],
-  credentials: true
+  origin: [FRONTEND_ORIGIN, FRONTEND_ORIGIN_2].filter(Boolean),
+  credentials: true,
+  allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["Content-Length", "Content-Disposition"]
 }));
 
 /* =========================
@@ -167,7 +170,14 @@ app.get("/api/me", authMiddleware, async (req, res) => {
       _id: user._id,
       displayName: user.displayName,
       email: user.email,
-      avatar: user.avatar,
+      avatar: user.avatar && user.avatar.data
+        ? {
+            data: Buffer.isBuffer(user.avatar.data)
+              ? user.avatar.data.toString("base64")
+              : user.avatar.data,
+            contentType: user.avatar.contentType
+          }
+        : undefined,
       unitId: user.unitId || "",
       rank: user.rank || "",
       serviceYears: user.serviceYears || "",
@@ -207,7 +217,6 @@ app.get("/api/profile/:nickname", async (req, res) => {
 // Upload avatar
 app.post("/api/profile/avatar", authMiddleware, upload.single("avatar"), async (req, res) => {
   try {
-    console.log("File info:", req.file);
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: "User not found" });
 
@@ -250,26 +259,35 @@ app.post("/api/profile/motivation", authMiddleware, async (req, res) => {
 app.get("/api/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   try {
     const soldiers = await User.find({ unitId: req.params.unitId, role: "soldier" });
-    res.json(soldiers.map(s => ({
-      _id: s._id,
-      displayName: s.displayName,
-      email: s.email,
-      avatar: s.avatar && s.avatar.data
-        ? {
-            data: Buffer.isBuffer(s.avatar.data)
-              ? s.avatar.data.toString("base64")
-              : s.avatar.data,
-            contentType: s.avatar.contentType
-          }
-        : undefined,
-      unitId: s.unitId || "",
-      rank: s.rank || "",
-      serviceYears: s.serviceYears || "",
-      kaba: s.kaba || "",
-      gender: s.gender || "",
-      stats: s.stats || { testTaken: 0 },
-      motivationForm: s.motivationQuestions || null
-    })));
+    const token = req.headers.authorization && req.headers.authorization.split(" ")[1];
+    res.json(soldiers.map(s => {
+      const docs = {};
+      if (s.documents && s.documents.hod) {
+        docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
+      }
+      if (s.documents && s.documents.interview) {
+        docs.interview = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
+      }
+      return {
+        _id: s._id,
+        displayName: s.displayName,
+        email: s.email,
+        avatar: s.avatar && s.avatar.data
+          ? {
+              data: Buffer.isBuffer(s.avatar.data) ? s.avatar.data.toString("base64") : s.avatar.data,
+              contentType: s.avatar.contentType
+            }
+          : undefined,
+        unitId: s.unitId || "",
+        rank: s.rank || "",
+        serviceYears: s.serviceYears || "",
+        kaba: s.kaba || "",
+        gender: s.gender || "",
+        stats: s.stats || { testTaken: 0 },
+        motivationForm: s.motivationQuestions || null,
+        documents: Object.keys(docs).length ? docs : undefined
+      };
+    }));
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
@@ -443,27 +461,240 @@ app.get("/api/unit/:unitId/commander", authMiddleware, async (req, res) => {
 app.get("/api/all-users", authMiddleware, isAdmin, async (req, res) => {
   try {
     const users = await User.find({});
-    res.json(users.map(s => ({
-      _id: s._id,
-      displayName: s.displayName,
-      email: s.email,
-      avatar: s.avatar && s.avatar.data
-        ? {
-            data: Buffer.isBuffer(s.avatar.data)
-              ? s.avatar.data.toString("base64")
-              : s.avatar.data,
-            contentType: s.avatar.contentType
-          }
-        : undefined,
-      unitId: s.unitId || "",
-      rank: s.rank || "",
-      serviceYears: s.serviceYears || "",
-      kaba: s.kaba || "",
-      gender: s.gender || "",
-      role: s.role || "",
-      stats: s.stats || { testTaken: 0 },
-      motivationForm: s.motivationQuestions || null
-    })));
+    const token = req.headers.authorization && req.headers.authorization.split(" ")[1];
+    res.json(users.map(s => {
+      const docs = {};
+      if (s.documents && s.documents.hod) docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
+      if (s.documents && s.documents.interview) docs.interview = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
+      return {
+        _id: s._id,
+        displayName: s.displayName,
+        email: s.email,
+        avatar: s.avatar && s.avatar.data
+          ? {
+              data: Buffer.isBuffer(s.avatar.data) ? s.avatar.data.toString("base64") : s.avatar.data,
+              contentType: s.avatar.contentType
+            }
+          : undefined,
+        unitId: s.unitId || "",
+        rank: s.rank || "",
+        serviceYears: s.serviceYears || "",
+        kaba: s.kaba || "",
+        gender: s.gender || "",
+        role: s.role || "",
+        stats: s.stats || { testTaken: 0 },
+        motivationForm: s.motivationQuestions || null,
+        documents: Object.keys(docs).length ? docs : undefined
+      };
+    }));
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Helper: verify token (used for optional token in query)
+const verifyToken = (token) => {
+  try {
+    return jwt.verify(token, JWT_SECRET || "dev-secret");
+  } catch (e) {
+    return null;
+  }
+};
+
+/*
+  Save uploaded PDF to the user's document fields (stored in DB).
+  Expected form-data: file=<file>, type=hod|interview
+  Only the owner (same user) or admin can upload to a soldier's record.
+*/
+/*
+  Save uploaded PDF to the user's document fields (stored in DB).
+  Expected form-data: file=<file>, type=hod|interview
+  Only the owner (same user) or admin can upload to a soldier's record.
+*/
+app.post(
+  "/api/soldier/:id/documents",
+  authMiddleware,
+  upload.single("file"),
+  async (req, res) => {
+    try {
+      const targetId = req.params.id;
+      const requester = req.user;
+      const allowed = await canManageOrViewDocs(requester, targetId);
+      if (!allowed) return res.status(403).json({ error: "Unauthorized" });
+
+      if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+      const type = req.body.type;
+      if (!["hod", "interview"].includes(type)) {
+        return res.status(400).json({ error: "Invalid document type" });
+      }
+      const user = await User.findById(targetId);
+      if (!user) return res.status(404).json({ error: "User not found" });
+
+      user.documents = user.documents || {};
+      const finalFilename = req.body && req.body.filename ? req.body.filename : req.file.originalname;
+      user.documents[type] = {
+        data: req.file.buffer,
+        contentType: req.file.mimetype,
+        filename: finalFilename,
+        uploadedAt: new Date()
+      };
+      await user.save();
+
+      const authHeader = req.headers.authorization;
+      const token = authHeader && authHeader.split(" ")[1] ? authHeader.split(" ")[1] : undefined;
+      const url = `/api/soldier/${user._id}/documents/${type}${token ? `?token=${token}` : ""}`;
+
+      res.json({ filename: finalFilename, url });
+    } catch (err) {
+      res.status(500).json({ error: "Failed to save document" });
+    }
+  }
+);
+
+/*
+  Return metadata for soldier documents (filenames + accessible URL).
+  Requires authentication (admin or owner).
+*/
+app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const requester = req.user;
+    const allowed = await canManageOrViewDocs(requester, targetId);
+    if (!allowed) return res.status(403).json({ error: "Unauthorized" });
+
+    const user = await User.findById(targetId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const tokenHeader = req.headers.authorization;
+    const token = tokenHeader && tokenHeader.split(" ")[1] ? tokenHeader.split(" ")[1] : undefined;
+
+    const out = {};
+    if (user.documents && user.documents.hod) {
+      out.hod = {
+        filename: user.documents.hod.filename,
+        url: `/api/soldier/${targetId}/documents/hod${token ? `?token=${token}` : ""}`
+      };
+    }
+    if (user.documents && user.documents.interview) {
+      out.interview = {
+        filename: user.documents.interview.filename,
+        url: `/api/soldier/${targetId}/documents/interview${token ? `?token=${token}` : ""}`
+      };
+    }
+
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/*
+  Serve the stored PDF bytes.
+  Accepts either:
+    - Authorization: Bearer <token> header
+    - ?token=<token> query param (useful for iframe viewing when client cannot set header)
+  Access allowed for owner or admin.
+*/
+app.get("/api/soldier/:id/documents/:type", async (req, res) => {
+  const { id, type } = req.params;
+
+  // accept Authorization header or ?token=...
+  const tokenFromHeader = req.headers.authorization && req.headers.authorization.split(" ")[1];
+  const token = tokenFromHeader || (req.query && req.query.token);
+  const decoded = token ? verifyToken(String(token)) : null;
+  if (!decoded) return res.status(401).json({ error: "Unauthorized - missing or invalid token" });
+
+  // load target user and requester to allow commander access only for same unit
+  const requester = await User.findById(decoded.userId).lean();
+  const targetUser = await User.findById(id).lean();
+  if (!targetUser) return res.status(404).json({ error: "Not found" });
+
+  const isOwner = String(decoded.userId) === String(id);
+  const isAdmin = decoded.role === "admin";
+  const isCommanderSameUnit = decoded.role === "commander" && requester && requester.unitId && requester.unitId === targetUser.unitId;
+
+  if (!isOwner && !isAdmin && !isCommanderSameUnit) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+
+  const doc = targetUser.documents[type];
+
+  // convert various stored formats into a Buffer
+  let dataBuffer;
+  if (Buffer.isBuffer(doc.data)) {
+    dataBuffer = doc.data;
+  } else if (doc.data && typeof doc.data === "object" && doc.data._bsontype === "Binary" && doc.data.buffer) {
+    dataBuffer = Buffer.from(doc.data.buffer);
+  } else if (doc.data && typeof doc.data === "object" && doc.data.buffer) {
+    dataBuffer = Buffer.from(doc.data.buffer);
+  } else if (typeof doc.data === "string") {
+    try {
+      dataBuffer = Buffer.from(doc.data, "base64");
+    } catch (e) {
+      return res.status(500).json({ error: "Document data corrupted" });
+    }
+  } else {
+    return res.status(500).json({ error: "Unsupported document data format" });
+  }
+
+  res.set("Content-Type", doc.contentType || "application/pdf");
+  const rawName = String(doc.filename || `${type}.pdf`);
+  const asciiFallback = rawName
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/["\\]/g, "'")
+    .replace(/[^\x20-\x7E]/g, "_")
+    .trim() || `${type}.pdf`;
+  const encodedOriginal = encodeURIComponent(rawName);
+  res.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedOriginal}`);
+  res.set("Content-Length", String(dataBuffer.length));
+
+  return res.send(dataBuffer);
+});
+
+/* Helper to allow owner, admin or commander from same unit */
+async function canManageOrViewDocs(requester, targetUserId) {
+  if (!requester) return false;
+  if (String(requester.userId) === String(targetUserId)) return true;
+  if (requester.role === "admin") return true;
+  if (requester.role === "commander") {
+    const commander = await User.findById(requester.userId).lean();
+    if (!commander) return false;
+    const target = await User.findById(targetUserId).lean();
+    return !!(target && commander.unitId && commander.unitId === target.unitId);
+  }
+  return false;
+}
+
+/* PATCH update document filename (owner, admin or commander-same-unit) */
+app.patch("/api/soldier/:id/documents/:type", authMiddleware, async (req, res) => {
+  try {
+    const { id, type } = req.params;
+    if (!["hod", "interview"].includes(type)) return res.status(404).json({ error: "Invalid document type" });
+
+    const requester = req.user;
+    const allowed = await canManageOrViewDocs(requester, id);
+    if (!allowed) return res.status(403).json({ error: "Unauthorized" });
+
+    const { filename } = req.body;
+    if (!filename || typeof filename !== "string") return res.status(400).json({ error: "Missing filename" });
+
+    const user = await User.findById(id);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    if (!user.documents || !user.documents[type] || !user.documents[type].data) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    // update filename and save
+    user.documents[type].filename = filename;
+    await user.save();
+
+    // return metadata + access URL (preserve token if sent via Authorization header)
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.split(" ")[1] ? authHeader.split(" ")[1] : undefined;
+    const url = `/api/soldier/${id}/documents/${type}${token ? `?token=${token}` : ""}`;
+
+    res.json({ filename, url });
   } catch (err) {
     res.status(500).json({ error: "Server error" });
   }
@@ -472,3 +703,4 @@ app.get("/api/all-users", authMiddleware, isAdmin, async (req, res) => {
 app.listen(3001, () => {
   console.log("Server running on http://localhost:3001");
 });
+

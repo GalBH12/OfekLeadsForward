@@ -1,19 +1,7 @@
 import React, { useEffect, useState } from "react";
-
-interface Soldier {
-  role: string;
-  unitId: string;
-  gender: string;
-  stats: any;
-  rank: string;
-  serviceYears: string;
-  kaba: string;
-  _id: string;
-  displayName: string;
-  email: string;
-  avatar?: { data?: string | Uint8Array; contentType?: string };
-  motivationForm?: Record<string, any>;
-}
+import type { DocEntry, Soldier } from "../types";
+import SoldierCard from "../components/SoldierCard";
+import SoldierModal from "../components/SoldierModal";
 
 interface UnitProfilesPageProps {
   unitId: string;
@@ -22,37 +10,48 @@ interface UnitProfilesPageProps {
 
 const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = false }) => {
   const [soldiers, setSoldiers] = useState<Soldier[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
-  const [showMotivation, setShowMotivation] = useState(false);
-  const [showSportResults, setShowSportResults] = useState(false);
-  const [sportResults, setSportResults] = useState<any[]>([]);
-  const [loadingSportResults, setLoadingSportResults] = useState(false);
-  const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [commanderImgError, setCommanderImgError] = useState(false);
   const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
-  const [modalImgError, setModalImgError] = useState(false);
 
+  // update soldier in-memory + persist small cache to localStorage
+  const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
+    console.log("[page] handleDocUploaded", { soldierId, type, entry });
+    setSoldiers(prev => {
+      const next = prev.map(s => s._id === soldierId ? { ...s, documents: { ...(s.documents || {}), [type]: entry } } : s);
+      try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setSelectedSoldier(prev => {
+      if (!prev || prev._id !== soldierId) return prev;
+      return { ...prev, documents: { ...(prev.documents || {}), [type]: entry } };
+    });
+  };
+
+  // On mount load either server result OR local cache then refresh from server
   useEffect(() => {
-    setLoading(true);
-    let url = `/api/unit/${unitId}/soldiers`;
-    if (isAdmin) {
-      url = `/api/all-users`;
+    const cached = localStorage.getItem(`soldiers_${unitId}`);
+    if (cached) {
+      try { setSoldiers(JSON.parse(cached)); } catch {}
     }
-    fetch(url, {
-      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-    })
-      .then(res => res.json())
-      .then(data => {
-        setSoldiers(data);
-        setLoading(false);
+    // fetch fresh from server...
+    (async () => {
+      let url = `/api/unit/${unitId}/soldiers`;
+      if (isAdmin) {
+        url = `/api/all-users`;
+      }
+      fetch(url, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       })
-      .catch(() => {
-        setError("שגיאה בטעינת החיילים");
-        setLoading(false);
-      });
+        .then(res => res.json())
+        .then(data => {
+          setSoldiers(data);
+        })
+        .catch(() => {
+          // setError("שגיאה בטעינת החיילים");
+        });
+    })();
   }, [unitId, isAdmin]);
 
   useEffect(() => {
@@ -72,29 +71,6 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
         });
     }
   }, [isAdmin]);
-
-  const fetchSportResults = async (soldierId: string) => {
-    setLoadingSportResults(true);
-    setErrorSportResults(null);
-    const token = localStorage.getItem("token");
-    try {
-      const res = await fetch(`/api/sport-tests/${soldierId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSportResults(data);
-      } else {
-        setErrorSportResults("שגיאה בטעינת תוצאות הספורט");
-      }
-    } catch {
-      setErrorSportResults("שגיאה בטעינת תוצאות הספורט");
-    }
-    setLoadingSportResults(false);
-  };
-
-  if (loading) return (<div>טוען חיילים...</div>);
-  if (error) return (<div style={{ color: "red" }}>{error}</div>);
 
   // Helper to render avatar
   const renderAvatar = (soldier: Soldier) => {
@@ -122,19 +98,6 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
     );
   };
 
-  const motivationQuestions: Record<string, string> = {
-    question1: "למה בחרת להגיע למפקדה?",
-    question2: "מה אתה מצפה מהשירות שלך?",
-    question3: "מה החוזקות שלך?",
-    question4: "מה החולשות שלך?",
-    question5: "איך אתה מתמודד עם לחץ?",
-    question6: "מה חשוב לך בסביבה העבודה?",
-    question7: "איך אתה עובד בצוות?",
-    question8: "מה תרצה ללמוד?",
-    question9: "מה תעשה אם תיתקל בקושי?",
-    question10: "משהו נוסף שתרצה לשתף?",
-    question10Other: "הערות נוספות"
-  };
 
   // Group soldiers by unitId (for admin, this is all units)
   const groupedSoldiers: Record<string, Soldier[]> = {};
@@ -239,30 +202,35 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
           }}
         >
           {soldiersWithoutCommander.map(soldier => (
-            <div
-              key={soldier._id}
-              style={{
-                border: "1px solid #eee",
-                padding: 8,
-                borderRadius: 8,
-                cursor: "pointer",
-                textAlign: "center",
-              }}
-              onClick={() => {
-                setSelectedSoldier(soldier);
-                setShowMotivation(false);
-                setShowSportResults(false);
-              }}
-            >
-              {renderAvatar(soldier)}
-              <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
-              <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
-            </div>
+            <SoldierCard key={soldier._id} soldier={soldier} onClick={(s) => { openSoldier(s); }} />
           ))}
         </div>
       </div>
     );
   };
+
+  // replace in render where you setSelectedSoldier(s) with this helper:
+  const openSoldier = async (s: Soldier) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${s._id}/documents`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined
+      });
+      if (res.ok) {
+        const docs = await res.json();
+        setSelectedSoldier({ ...s, documents: docs });
+      } else {
+        // fallback to soldier as-is if metadata not available
+        setSelectedSoldier(s);
+      }
+    } catch (e) {
+      setSelectedSoldier(s);
+    }
+  };
+
+  // pass handler down to modal / soldier component
+  // example when opening modal:
+  // <SoldierModal soldier={selectedSoldier} onClose={() => setSelectedSoldier(null)} onDocUploaded={(type, entry) => handleDocUploaded(selectedSoldier!._id, type, entry)} />
 
   return (
     <div>
@@ -284,11 +252,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
         />
       )}
 
-      {/* Search behavior:
-            - if searching a unit (מסגרת) -> show grouped view for matching unit(s)
-            - else if searching a soldier -> show only matching soldier(s) (no commanders)
-            - if no search -> show normal grouped view (all filteredGroupedSoldiers)
-      */}
+      {/* rendering of grouped soldiers */}
       {searchTrim ? (
         isSearchingUnit ? (
           // show grouped view for matched units (full unit content)
@@ -316,8 +280,6 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                   }}
                   onClick={() => {
                     setSelectedSoldier(soldier);
-                    setShowMotivation(false);
-                    setShowSportResults(false);
                   }}
                 >
                   {renderAvatar(soldier)}
@@ -335,193 +297,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
       {/* Soldier details modal/page */}
       {selectedSoldier && (
-        <div style={{
-          position: "fixed",
-          top: 40,
-          left: "50%",
-          transform: "translateX(-50%)",
-          background: "#fff",
-          borderRadius: 12,
-          boxShadow: "0 2px 16px #0002",
-          padding: 24,
-          zIndex: 200,
-          width: "min(92%, 720px)",
-          maxWidth: 520,
-          maxHeight: "calc(100vh - 80px)",   // limit height to viewport
-          overflowY: "auto",                 // enable scrolling when content is tall
-          boxSizing: "border-box"
-        }}>
-          <button
-            style={{
-              position: "absolute",
-              top: 12,
-              left: 12,
-              background: "transparent",
-              border: "none",
-              fontSize: 20,
-              cursor: "pointer"
-            }}
-            onClick={() => setSelectedSoldier(null)}
-            title="סגור"
-          >✖</button>
-
-          <div style={{ textAlign: "center", paddingTop: 8 }}>
-            {selectedSoldier.avatar && selectedSoldier._id && !modalImgError ? (
-              <img
-                src={`/api/profile/avatar/${selectedSoldier._id}`}
-                alt="avatar"
-                style={{
-                  width: 140,
-                  height: 140,
-                  borderRadius: "50%",
-                  objectFit: "cover",
-                  marginBottom: 12,
-                  display: "inline-block"
-                }}
-                onError={() => setModalImgError(true)}
-              />
-            ) : (
-              <div style={{
-                width: 140, height: 140, borderRadius: "50%",
-                background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center",
-                marginBottom: 12
-              }}>
-                <span role="img" aria-label="avatar" style={{ fontSize: 80 }}>👤</span>
-              </div>
-            )}
-            <h3>{selectedSoldier.displayName}</h3>
-            <div><strong>מייל:</strong> {selectedSoldier.email}</div>
-            <div><strong>מסגרת:</strong> {selectedSoldier.unitId || ""}</div>
-            <div><strong>מגדר:</strong> {selectedSoldier.gender || ""}</div>
-            <div><strong>כמות מבחנים:</strong> {selectedSoldier.stats?.testTaken ?? ""}</div>
-            <div><strong>דרגה:</strong> {selectedSoldier.rank || ""}</div>
-            <div><strong>שנות שירות:</strong> {selectedSoldier.serviceYears || ""}</div>
-            <div><strong>קב"א:</strong> {selectedSoldier.kaba || ""}</div>
-            {/* Motivation and sport results buttons */}
-            <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "16px 0" }}>
-              {/* Motivation button */}
-              <button
-                style={{
-                  background: "#3498db",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "8px 18px",
-                  fontWeight: "bold",
-                  cursor: "pointer"
-                }}
-                onClick={() => {
-                  setShowMotivation(prev => !prev);
-                  setShowSportResults(false); // Close sport results if opening motivation
-                }}
-              >
-                מוטיבציה
-              </button>
-
-              {/* Sport results button */}
-              <button
-                style={{
-                  background: "#27ae60",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "8px 18px",
-                  fontWeight: "bold",
-                  cursor: "pointer"
-                }}
-                onClick={() => {
-                  if (!showSportResults) fetchSportResults(selectedSoldier._id);
-                  setShowSportResults(prev => !prev);
-                  setShowMotivation(false); // Close motivation if opening sport results
-                }}
-              >
-                תוצאות מבחני הספורט
-              </button>
-            </div>
-            {showMotivation && (
-              <div
-                style={{
-                  marginTop: 12,
-                  textAlign: "right",
-                  direction: "rtl",
-                  maxHeight: 200,
-                  overflowY: "auto",
-                  border: "1px solid #eee",
-                  borderRadius: 8,
-                  padding: "8px"
-                }}
-              >
-                <h3>תשובות מוטיבציה:</h3>
-                {selectedSoldier.motivationForm
-                  ? (
-                    <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                      {Object.entries(selectedSoldier.motivationForm).map(([key, value]) => (
-                        <li
-                          key={key}
-                          style={{ marginBottom: "16px", listStyle: "none" }}
-                        >
-                          <div style={{ fontWeight: "bold" }}>
-                            {motivationQuestions[key] || key}
-                          </div>
-                          <div>
-                            {String(value)
-                              .split(",")
-                              .map((part, idx) => (
-                                <div key={idx}>{part.trim()}</div>
-                              ))}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                  : <div>לא מולא</div>}
-              </div>
-            )}
-            {showSportResults && (
-              <div
-                style={{
-                  marginTop: 12,
-                  textAlign: "right",
-                  direction: "rtl",
-                  maxHeight: 200,
-                  overflowY: "auto",
-                  border: "1px solid #eee",
-                  borderRadius: 8,
-                  padding: "8px"
-                }}
-              >
-                <h3>תוצאות מבחן ספורט:</h3>
-                {loadingSportResults ? (
-                  <div>טוען...</div>
-                ) : errorSportResults ? (
-                  <div style={{ color: "red" }}>{errorSportResults}</div>
-                ) : sportResults.length === 0 ? (
-                  <div>אין תוצאות שמורות.</div>
-                ) : (
-                  <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                    {sportResults.map((res, idx) => (
-                      <li key={idx} style={{ marginBottom: "16px", listStyle: "none" }}>
-                        <div>
-                          <strong>מבחן {idx + 1} ({new Date(res.date ?? res.createdAt).toLocaleString("he-IL")}):</strong>
-                        </div>
-                        <div>מרחק: {res.distance} ק״מ</div>
-                        <div>זמן: {res.time}</div>
-                        <div>שכיבות סמיכה: {res.pushUps ?? 0}</div>
-                        <div>
-                          תוצאה:{" "}
-                          {res.passed
-                            ? <span style={{ color: "green" }}>עבר</span>
-                            : <span style={{ color: "red" }}>לא עבר</span>
-                          }
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <SoldierModal
+          soldier={selectedSoldier}
+          onClose={() => setSelectedSoldier(null)}
+          onDocUploaded={(type, entry) => handleDocUploaded(selectedSoldier._id, type, entry)}
+        />
       )}
     </div>
   );
