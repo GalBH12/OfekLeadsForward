@@ -15,8 +15,58 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const [commanderImgError, setCommanderImgError] = useState(false);
   const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
   const [loading, setLoading] = useState(true);
-  // loading state while opening a single soldier's profile
   const [modalLoading, setModalLoading] = useState(false);
+
+  // compute viewer info synchronously (try localStorage.user then token) so UI shows immediately
+  const getInitialViewer = () => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          role: (parsed.role || parsed.Role || "").toString().toLowerCase() || undefined,
+          unitId: (parsed.unitId || parsed.unit || "").toString().trim() || undefined
+        };
+      }
+    } catch {}
+    try {
+      const token = localStorage.getItem("token");
+      if (token) {
+        const payload = token.split(".")[1] || "";
+        const json = JSON.parse(decodeURIComponent(atob(payload.replace(/-/g, "+").replace(/_/g, "/")).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")));
+        return {
+          role: (json.role || json.Role || "").toString().toLowerCase() || undefined,
+          unitId: (json.unitId || json.unit || json.unit_id || "").toString().trim() || undefined
+        };
+      }
+    } catch {}
+    return { role: undefined, unitId: undefined };
+  };
+
+  const initialViewer = getInitialViewer();
+  const [viewerRole, setViewerRole] = useState<string | undefined>(initialViewer.role);
+  const [viewerUnitId, setViewerUnitId] = useState<string | undefined>(initialViewer.unitId);
+
+  // keep the effect as a fallback to refresh from /api/me if needed
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const t = localStorage.getItem("token");
+        if (!t) return;
+        const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${t}` } });
+        if (!res.ok) return;
+        const me = await res.json();
+        if (!mounted) return;
+        setViewerRole((me.role || me.Role || "").toString().toLowerCase() || undefined);
+        setViewerUnitId((me.unitId || me.unit || "").toString().trim() || undefined);
+      } catch {}
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  // computed permission to show search: admin prop OR commander viewing their own unit
+  const canSearch = isAdmin || (viewerRole === "commander" && viewerUnitId && String(viewerUnitId) === String(unitId));
 
   // update soldier in-memory + persist small cache to localStorage
   const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
@@ -277,8 +327,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
       )}
        <div>
          <h2 style={{ marginTop: 35 /*adjust px as needed*/ }}>חיילי היחידה</h2>
-         {/* Search bar for admin */}
-         {isAdmin && (
+         {/* Search bar for admin or commander of this unit */}
+         {canSearch && (
            <input
              type="text"
              placeholder="חפש לפי שם או מסגרת"
