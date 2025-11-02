@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import useDocumentUpload from "../hooks/useDocumentUpload";
-import type { DocEntry } from "../types";
 import { openDocument } from "../utils/openDocument";
 import addTokenToUrl from "../utils/addTokenToUrl";
+import type { DocumentUploaderProps } from "../types";
 
-interface Props {
-  soldierId: string;
-  docs: { hod?: DocEntry; interview?: DocEntry };
-  onUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
-  openViewer?: (url: string) => void; // made optional
-}
 
-export default function DocumentUploader({ soldierId, docs = {}, onUploaded, openViewer }: Props) {
+export default function DocumentUploader({ soldierId, docs = {}, onUploaded, openViewer }: DocumentUploaderProps) {
   const { upload, uploading } = useDocumentUpload();
   const hodRef = useRef<HTMLInputElement | null>(null);
   const interviewRef = useRef<HTMLInputElement | null>(null);
@@ -83,22 +77,63 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  // determine current signed-in user's role (try localStorage user, then token payload)
+  const getCurrentUserRole = (): string | undefined => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.role) return parsed.role;
+      }
+    } catch {}
+    const token = localStorage.getItem("token");
+    if (!token) return undefined;
+    try {
+      const payload = token.split(".")[1];
+      const json = decodeURIComponent(
+        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+          .split("")
+          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      const obj = JSON.parse(json);
+      if (typeof obj.role === "string") return obj.role;
+      if (Array.isArray(obj.roles) && obj.roles.length > 0) return obj.roles[0];
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const viewerRole = getCurrentUserRole();
+
   return (
-    <div style={{ display: "grid", gap: 12, marginTop: 12, textAlign: "right" }}>
+    <div
+      style={{
+        display: "grid",
+        gap: 12,
+        marginTop: 12,
+        textAlign: "right",
+        width: "100%",           // use full available width
+        maxWidth: 900,          // constrain so it doesn't become too wide on very large screens
+        marginLeft: "auto",
+        marginRight: "auto"
+      }}
+    >
       {/* HOD */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8 }}>
+      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "93%" }}>
         <div style={{ fontWeight: "bold", marginBottom: 6 }}>חו"ד</div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-          <button onClick={() => hodRef.current?.click()} disabled={uploading.hod}>
-            בחר קובץ
-          </button>
-          {/* don't show the inline filename immediately after upload (showNameEditor true) */}
-          {!showNameEditor.hod && docs.hod?.filename && (
-            <div style={{ color: "#444", fontSize: 13 }}>{docs.hod.filename}</div>
-          )}
-        </div>
+        {/* upload control / permission line */}
+        {viewerRole === "commander" && (
+          <div style={{ marginBottom: 6 }}>
+            <button onClick={() => hodRef.current?.click()} disabled={uploading.hod}>
+              בחר קובץ
+            </button>
+          </div>
+        )}
 
+        {/* filename / editor appears on its own separate line */}
         {showNameEditor.hod ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
             <input
@@ -120,9 +155,9 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
             </button>
           </div>
         ) : (
-          <div style={{ marginBottom: 8 }}>
+          <div style={{ marginTop: 6, marginBottom: 8 }}>
             {docs.hod?.filename ? (
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              viewerRole === "admin" || viewerRole === "commander" ? (
                 <a
                   href={docs.hod.url}
                   onClick={(e) => {
@@ -136,14 +171,16 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                       void openDocument(url, localStorage.getItem("token") || "");
                     }
                   }}
+                  style={{ display: "block", color: "#1a73e8" }}
                 >
                   {docs.hod.filename}
                 </a>
-              </div>
+              ) : (
+                <div style={{ color: "#444", fontSize: 13 }}>{docs.hod.filename} <span style={{ color: "#999", marginLeft: 8 }}>(זמין למנהלים)</span></div>
+              )
             ) : (
               <div style={{ color: "#666" }}>לא הועלה קובץ</div>
-            )
-          }
+            )}
           </div>
         )}
 
@@ -157,19 +194,19 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       </div>
 
       {/* Interview */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8 }}>
+      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "93%" }}>
         <div style={{ fontWeight: "bold", marginBottom: 6 }}>ראיון</div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-          <button onClick={() => interviewRef.current?.click()} disabled={uploading.interview}>
-            בחר קובץ
-          </button>
-          {/* don't show the inline filename immediately after upload (showNameEditor true) */}
-          {!showNameEditor.interview && docs.interview?.filename && (
-            <div style={{ color: "#444", fontSize: 13 }}>{docs.interview.filename}</div>
-          )}
-        </div>
+        {/* upload control / permission line */}
+        {viewerRole === "commander" && (
+          <div style={{ marginBottom: 6 }}>
+            <button onClick={() => interviewRef.current?.click()} disabled={uploading.interview}>
+              בחר קובץ
+            </button>
+          </div>
+        )}
 
+        {/* filename / editor on its own line */}
         {showNameEditor.interview ? (
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
             <input
@@ -194,9 +231,9 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
             </button>
           </div>
         ) : (
-          <div style={{ marginBottom: 8 }}>
+          <div style={{ marginTop: 6, marginBottom: 8 }}>
             {docs.interview?.filename ? (
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              viewerRole === "admin" || viewerRole === "commander" ? (
                 <a
                   href={docs.interview.url}
                   onClick={(e) => {
@@ -210,10 +247,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                       void openDocument(url, localStorage.getItem("token") || "");
                     }
                   }}
+                  style={{ display: "block", color: "#1a73e8" }}
                 >
                   {docs.interview.filename}
                 </a>
-              </div>
+              ) : (
+                <div style={{ color: "#444", fontSize: 13 }}>{docs.interview.filename} <span style={{ color: "#999", marginLeft: 8 }}>(זמין למנהלים)</span></div>
+              )
             ) : (
               <div style={{ color: "#666" }}>לא הועלה קובץ</div>
             )}

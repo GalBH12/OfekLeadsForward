@@ -1,17 +1,46 @@
-export interface Soldier {
-  documents: {};
-  role: string;
-  unitId: string;
-  gender: string;
-  stats?: any;
-  rank?: string;
-  serviceYears?: string;
-  kaba?: string;
-  _id: string;
-  displayName: string;
-  email?: string;
-  avatar?: { data?: string | Uint8Array; contentType?: string };
-  motivationForm?: Record<string, any>;
+export interface DocEntry {
+  url?: string;
+  filename?: string;
+  size?: number;
+  uploadedAt?: string | Date;
+  uploadedBy?: string;
+  metadata?: Record<string, any>;
 }
 
-export type DocEntry = { filename: string; url?: string } | undefined;
+export interface Soldier {
+  // motivationForm holds answers keyed by question id (optional)
+  motivationForm?: Record<string, any>;
+  _id?: string;
+  displayName: string;
+  email?: string;
+  unitId?: string;
+  rank?: string;
+  serviceYears?: number;
+  kaba?: number;
+  gender?: string;
+  stats?: any;
+  documents?: { hod?: DocEntry; interview?: DocEntry };
+  role?: string;
+  avatar?: any;
+  // ...other fields...
+}
+
+// Props for SoldierCard component (moved here)
+export interface SoldierCardProps {
+  soldier: Soldier;
+  onClick?: (s: Soldier) => void;
+}
+
+// DocumentUploader props
+export interface DocumentUploaderProps {
+  soldierId: string;
+  docs: { hod?: DocEntry; interview?: DocEntry };
+  onUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
+  openViewer?: (url: string) => void;
+}
+
+// ProfileAvatar props (moved here)
+export interface ProfileAvatarProps {
+  avatarUrl?: string;
+  onUpload?: (file: File) => void;
+}

@@ -1,10 +1,5 @@
 import React, { useRef } from "react";
-
-// Props for the ProfileAvatar component
-interface ProfileAvatarProps {
-  avatarUrl?: string;           // URL of the avatar image
-  onUpload?: (file: File) => void; // Callback for uploading a new avatar
-}
+import type { ProfileAvatarProps } from "../types";
 
 const ProfileAvatar: React.FC<ProfileAvatarProps> = ({ avatarUrl, onUpload }) => {
   // Reference to the hidden file input

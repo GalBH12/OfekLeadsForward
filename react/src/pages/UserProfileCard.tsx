@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import ProfileAvatar from "../components/ProfileAvatar";
+import type { DocEntry } from "../types";
+import addTokenToUrl from "../utils/addTokenToUrl";
 
 // User profile interface
 interface UserProfile {
@@ -16,6 +18,7 @@ interface UserProfile {
   kaba?: number;
   gender?: string;
   stats?: any;
+  documents?: { hod?: DocEntry; interview?: DocEntry }; // <-- added
 }
 
 // Props for the UserProfileCard component
@@ -34,6 +37,97 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       : undefined
   );
 
+  // determine current signed-in user's id (try localStorage user, then token payload)
+  const getCurrentUserId = (): string | undefined => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed._id || parsed.id)) return parsed._id ?? parsed.id;
+      }
+    } catch {}
+    const token = localStorage.getItem("token");
+    if (!token) return undefined;
+    try {
+      const payload = token.split(".")[1];
+      const json = decodeURIComponent(
+        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+          .split("")
+          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      const obj = JSON.parse(json);
+      return obj._id ?? obj.sub ?? obj.id ?? obj.userId;
+    } catch {
+      return undefined;
+    }
+  };
+
+  // determine current signed-in user's role (try localStorage user, then token payload)
+  const getCurrentUserRole = (): string | undefined => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.role) return parsed.role;
+      }
+    } catch {}
+    const token = localStorage.getItem("token");
+    if (!token) return undefined;
+    try {
+      const payload = token.split(".")[1];
+      const json = decodeURIComponent(
+        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+          .split("")
+          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      const obj = JSON.parse(json);
+      // common fields: role (string) or roles (array)
+      if (typeof obj.role === "string") return obj.role;
+      if (Array.isArray(obj.roles) && obj.roles.length > 0) return obj.roles[0];
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const currentUserId = getCurrentUserId();
+  const viewerRole = getCurrentUserRole();
+  const isOwner = !!currentUserId && currentUserId === profile._id;
+  const isViewerSoldier = viewerRole === "soldier";
+  
+  const makeDocUrl = (url?: string) => {
+    if (!url) return undefined;
+    const withToken = addTokenToUrl(url);
+    const sep = withToken.includes("?") ? "&" : "?";
+    return `${withToken}${sep}t=${Date.now()}`;
+  };
+
+  // local docs state — start from profile.documents if present, otherwise empty
+  const [docs, setDocs] = useState<{ hod?: DocEntry; interview?: DocEntry }>(profile.documents || {});
+
+  // Fetch documents metadata for owner (soldier) when viewing their own profile
+  React.useEffect(() => {
+    if (!isOwner || !isViewerSoldier) return;
+    let mounted = true;
+    const token = localStorage.getItem("token");
+    fetch(`/api/soldier/${profile._id}/documents`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("no-docs");
+        return res.json();
+      })
+      .then(data => {
+        if (mounted && data && Object.keys(data).length) setDocs(data);
+      })
+      .catch(() => {
+        // ignore - no docs or not allowed
+      });
+    return () => { mounted = false; };
+  }, [profile._id, isOwner, isViewerSoldier]);
+ 
   // Handles avatar image upload
   const handleAvatarUpload = (file: File) => {
     const formData = new FormData();
@@ -86,6 +180,43 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       <div>שנות שירות: {profile.serviceYears || ""}</div>
       {/* Kaba score */}
       <div>קב"א: {profile.kaba || ""}</div>
+
+      {/* Documents: show just titles and links to their PDF (only to the owner with role "soldier") */}
+      {isOwner && isViewerSoldier && (
+        <div style={{ textAlign: "right", marginTop: 12 }}>
+          <div style={{ fontWeight: "bold", marginBottom: 6 }}>קישורי מסמכים</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            <div>
+              <strong>חו"ד:</strong>{" "}
+              {docs?.hod?.filename && docs?.hod?.url ? (
+                <a
+                  href={makeDocUrl(docs.hod.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {docs.hod.filename}
+                </a>
+              ) : (
+                <span style={{ color: "#666" }}>לא הועלה</span>
+              )}
+            </div>
+            <div>
+              <strong>ראיון:</strong>{" "}
+              {docs?.interview?.filename && docs?.interview?.url ? (
+                <a
+                  href={makeDocUrl(docs.interview.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {docs.interview.filename}
+                </a>
+              ) : (
+                <span style={{ color: "#666" }}>לא הועלה</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Logout button */}
       {onLogout && (

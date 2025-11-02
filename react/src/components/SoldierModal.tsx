@@ -1,17 +1,15 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { Soldier, DocEntry } from "../types";
 import DocumentUploader from "./DocumentUploader";
 import PdfViewer from "../components/PdfViewer";
 
-export default function SoldierModal({
-  soldier,
-  onClose,
-  onDocUploaded
-}: {
+const SoldierModal: React.FC<{
   soldier: Soldier;
   onClose: () => void;
   onDocUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
-}) {
+}> = ({ soldier, onClose, onDocUploaded }) => {
+  if (!soldier) return null;
+
   const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
   useEffect(() => setLocalSoldier(soldier), [soldier]);
 
@@ -57,124 +55,188 @@ export default function SoldierModal({
   };
 
   return (
-    <div style={{
-      position: "fixed",
-      top: 40,
-      left: "50%",
-      transform: "translateX(-50%)",
-      background: "#fff",
-      borderRadius: 12,
-      boxShadow: "0 2px 16px #0002",
-      padding: 24,
-      zIndex: 200,
-      width: "min(92%, 720px)",
-      maxWidth: 520,
-      maxHeight: "calc(100vh - 80px)",
-      overflowY: "auto",
-      boxSizing: "border-box",
-      textAlign: "center",
-      direction: "rtl"
-    }}>
-      <button
-        style={{ position: "absolute", top: 12, left: 12, background: "transparent", border: "none", fontSize: 20, cursor: "pointer" }}
-        onClick={onClose}
-        title="סגור"
-      >✖</button>
-
-      <div style={{ paddingTop: 8 }}>
-        {soldier.avatar && soldier._id && !modalImgError ? (
-          <img
-            src={`/api/profile/avatar/${soldier._id}`}
-            alt="avatar"
-            style={{ width: 140, height: 140, borderRadius: "50%", objectFit: "cover", marginBottom: 12, display: "inline-block" }}
-            onError={() => setModalImgError(true)}
-          />
-        ) : (
-          <div style={{ width: 140, height: 140, borderRadius: "50%", background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
-            <span role="img" aria-label="avatar" style={{ fontSize: 80 }}>👤</span>
-          </div>
-        )}
-
-        <h3>{soldier.displayName}</h3>
-        <div><strong>מייל:</strong> {soldier.email}</div>
-        <div><strong>מסגרת:</strong> {soldier.unitId || ""}</div>
-        <div><strong>מגדר:</strong> {soldier.gender || ""}</div>
-        <div><strong>כמות מבחנים:</strong> {soldier.stats?.testTaken ?? ""}</div>
-        <div><strong>דרגה:</strong> {soldier.rank || ""}</div>
-        <div><strong>שנות שירות:</strong> {soldier.serviceYears || ""}</div>
-        <div><strong>קב"א:</strong> {soldier.kaba || ""}</div>
-
-        <div style={{ display: "flex", gap: 8, justifyContent: "center", margin: "16px 0" }}>
-          <button
-            style={{ background: "#3498db", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 18px", fontWeight: "bold", cursor: "pointer" }}
-            onClick={() => { setShowMotivation(prev => !prev); setShowSportResults(false); }}
-          >
-            מוטיבציה
-          </button>
-
-          <button
-            style={{ background: "#27ae60", color: "#fff", border: "none", borderRadius: "6px", padding: "8px 18px", fontWeight: "bold", cursor: "pointer" }}
-            onClick={() => { if (!showSportResults) fetchSportResults(soldier._id); setShowSportResults(prev => !prev); setShowMotivation(false); }}
-          >
-            תוצאות מבחני הספורט
-          </button>
-        </div>
-
-        {showMotivation && (
-          <div style={{ marginTop: 12, textAlign: "right", maxHeight: 200, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "8px" }}>
-            <h3>תשובות מוטיבציה:</h3>
-            {soldier.motivationForm ? (
-              <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                {Object.entries(soldier.motivationForm).map(([key, value]) => (
-                  <li key={key} style={{ marginBottom: "16px", listStyle: "none" }}>
-                    <div style={{ fontWeight: "bold" }}>{motivationQuestions[key] || key}</div>
-                    <div>{String(value).split(",").map((part, idx) => <div key={idx}>{part.trim()}</div>)}</div>
-                  </li>
-                ))}
-              </ul>
-            ) : <div>לא מולא</div>}
-          </div>
-        )}
-
-        {showSportResults && (
-          <div style={{ marginTop: 12, textAlign: "right", maxHeight: 200, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "8px" }}>
-            <h3>תוצאות מבחן ספורט:</h3>
-            {loadingSportResults ? (
-              <div>טוען...</div>
-            ) : errorSportResults ? (
-              <div style={{ color: "red" }}>{errorSportResults}</div>
-            ) : sportResults.length === 0 ? (
-              <div>אין תוצאות שמורות.</div>
-            ) : (
-              <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                {sportResults.map((res, idx) => (
-                  <li key={idx} style={{ marginBottom: "16px", listStyle: "none" }}>
-                    <div><strong>מבחן {idx + 1} ({new Date(res.date ?? res.createdAt).toLocaleString("he-IL")}):</strong></div>
-                    <div>מרחק: {res.distance} ק״מ</div>
-                    <div>זמן: {res.time}</div>
-                    <div>שכיבות סמיכה: {res.pushUps ?? 0}</div>
-                    <div>תוצאה: {res.passed ? <span style={{ color: "green" }}>עבר</span> : <span style={{ color: "red" }}>לא עבר</span>}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        <DocumentUploader
-          soldierId={localSoldier._id}
-          docs={localSoldier.documents || {}}
-          onUploaded={(type, entry) => {
-            // update modal immediately
-            setLocalSoldier(s => ({ ...s, documents: { ...(s.documents||{}), [type]: entry } }));
-            // propagate to parent page (updates list + selectedSoldier)
-            onDocUploaded?.(type, entry);
+    <div
+      // full-screen overlay
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 10000,
+        background: "rgba(0,0,0,0.6)",
+        display: "flex",
+        alignItems: "stretch",   // allow content to fill vertically
+        justifyContent: "center",
+        padding: 0,              // zero padding so inner panel can be edge-to-edge
+      }}
+      onClick={onClose}
+    >
+      <div
+        // full-screen panel
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: "#fff",
+          width: "100%",
+          height: "100%",
+          maxWidth: "100%",
+          maxHeight: "100%",
+          borderRadius: 0,
+          overflow: "auto",
+          position: "relative",
+          boxShadow: "none",
+          padding: 20,
+        }}
+      >
+        {/* close button in top-left */}
+        <button
+          onClick={onClose}
+          style={{
+            position: "absolute",
+            top: 12,
+            left: 12,
+            right: "auto",
+            zIndex: 10,
+            background: "transparent",
+            border: "none",
+            fontSize: 40,
+            cursor: "pointer",
+            padding: 6,
+            lineHeight: 1
           }}
-          openViewer={url => setViewingUrl(url)}
-        />
+          aria-label="Close"
+        >
+          ×
+        </button>
 
-        {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
-      </div>
-    </div>
-  );
-}
+        {/* center wrapper: keeps buttons centered but makes opened boxes fit the modal width */}
+        <div style={{ paddingTop: 8, display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <div style={{ width: "100%", maxWidth: 900 }}>
+
+           {soldier.avatar && soldier._id && !modalImgError ? (
+             <img
+               src={`/api/profile/avatar/${soldier._id}`}
+               alt="avatar"
+               style={{ width: 140, height: 140, borderRadius: "50%", objectFit: "cover", marginBottom: 12 }}
+               onError={() => setModalImgError(true)}
+             />
+           ) : (
+             <div style={{ width: 140, height: 140, borderRadius: "50%", background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
+               <span role="img" aria-label="avatar" style={{ fontSize: 80 }}>👤</span>
+             </div>
+           )}
+
+           <h3 style={{ margin: "6px 0 4px" }}>{soldier.displayName}</h3>
+           <div><strong>מייל:</strong> {soldier.email}</div>
+           <div><strong>מסגרת:</strong> {soldier.unitId || ""}</div>
+           <div><strong>מגדר:</strong> {soldier.gender || ""}</div>
+           <div><strong>כמות מבחנים:</strong> {soldier.stats?.testTaken ?? ""}</div>
+           <div><strong>דרגה:</strong> {soldier.rank || ""}</div>
+           <div><strong>שנות שירות:</strong> {soldier.serviceYears || ""}</div>
+           <div><strong>קב"א:</strong> {soldier.kaba || ""}</div>
+
+           {/* buttons: make them stretch to the same width as the boxes they open */}
+           <div style={{ display: "flex", gap: 8, margin: "16px 0", width: "100%" }}>
+             <button
+               style={{
+                 flex: 1,
+                 minWidth: 0,
+                 background: "#3498db",
+                 color: "#fff",
+                 border: "none",
+                 borderRadius: "6px",
+                 padding: "10px 12px",
+                 fontWeight: "bold",
+                 cursor: "pointer"
+               }}
+               onClick={() => { setShowMotivation(prev => !prev); setShowSportResults(false); }}
+             >
+               מוטיבציה
+             </button>
+
+             <button
+               style={{
+                 flex: 1,
+                 minWidth: 0,
+                 background: "#27ae60",
+                 color: "#fff",
+                 border: "none",
+                 borderRadius: "6px",
+                 padding: "10px 12px",
+                 fontWeight: "bold",
+                 cursor: "pointer"
+               }}
+               onClick={() => {
+                 const id = localSoldier._id ?? soldier._id;
+                 if (!id) return;
+                 if (!showSportResults) fetchSportResults(id);
+                 setShowSportResults(prev => !prev);
+                 setShowMotivation(false);
+               }}
+             >
+               תוצאות מבחני הספורט
+             </button>
+           </div>
+
+           {showMotivation && (
+             <div style={{ marginTop: 12, textAlign: "right", width: "92%", maxHeight: 400, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "12px" }}>
+               <h3>תשובות מוטיבציה:</h3>
+               {soldier.motivationForm ? (
+                 <ul style={{ paddingRight: 0, marginRight: 0 }}>
+                   {Object.entries(soldier.motivationForm).map(([key, value]) => (
+                     <li key={key} style={{ marginBottom: "16px", listStyle: "none" }}>
+                       <div style={{ fontWeight: "bold" }}>{motivationQuestions[key] || key}</div>
+                       <div>{String(value).split(",").map((part, idx) => <div key={idx}>{part.trim()}</div>)}</div>
+                     </li>
+                   ))}
+                 </ul>
+               ) : <div>לא מולא</div>}
+             </div>
+           )}
+
+           {showSportResults && (
+             <div style={{ marginTop: 12, textAlign: "right", width: "100%", maxHeight: 400, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "12px" }}>
+               <h3>תוצאות מבחן ספורט:</h3>
+               {loadingSportResults ? (
+                 <div>טוען...</div>
+               ) : errorSportResults ? (
+                 <div style={{ color: "red" }}>{errorSportResults}</div>
+               ) : sportResults.length === 0 ? (
+                 <div>אין תוצאות שמורות.</div>
+               ) : (
+                 <ul style={{ paddingRight: 0, marginRight: 0 }}>
+                   {sportResults.map((res, idx) => (
+                     <li key={idx} style={{ marginBottom: "16px", listStyle: "none" }}>
+                       <div><strong>מבחן {idx + 1} ({new Date(res.date ?? res.createdAt).toLocaleString("he-IL")}):</strong></div>
+                       <div>מרחק: {res.distance} ק״מ</div>
+                       <div>זמן: {res.time}</div>
+                       <div>שכיבות סמיכה: {res.pushUps ?? 0}</div>
+                       <div>תוצאה: {res.passed ? <span style={{ color: "green" }}>עבר</span> : <span style={{ color: "red" }}>לא עבר</span>}</div>
+                     </li>
+                   ))}
+                 </ul>
+               )}
+             </div>
+           )}
+
+          { (localSoldier._id ?? soldier._id) ? (
+            <DocumentUploader
+               soldierId={localSoldier._id ?? soldier._id!}
+               docs={localSoldier.documents || {}}
+               onUploaded={(type, entry) => {
+                 // update modal immediately
+                 setLocalSoldier(s => ({ ...s, documents: { ...(s.documents||{}), [type]: entry } }));
+                 // propagate to parent page (updates list + selectedSoldier)
+                 onDocUploaded?.(type, entry);
+               }}
+               openViewer={url => setViewingUrl(url)}
+            />
+          ) : null}
+
+          </div>{/* end maxWidth wrapper */}
+        </div>{/* end center wrapper */}
+
+           {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
+         </div>
+       </div>
+ );
+};
+ 
+ export default SoldierModal;

@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Soldier } from "../types";
+import type { SoldierCardProps } from "../types";
 
-interface Props {
-  soldier: Soldier;
-  onClick?: (s: Soldier) => void;
-}
-
-export default function SoldierCard({ soldier, onClick }: Props) {
+export default function SoldierCard({ soldier, onClick }: SoldierCardProps) {
   const publicUrl = soldier._id ? `/api/profile/avatar/${soldier._id}` : undefined;
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);

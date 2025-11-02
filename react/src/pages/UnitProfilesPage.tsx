@@ -14,6 +14,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const [search, setSearch] = useState("");
   const [commanderImgError, setCommanderImgError] = useState(false);
   const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
+  const [loading, setLoading] = useState(true);
 
   // update soldier in-memory + persist small cache to localStorage
   const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
@@ -31,46 +32,40 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
   // On mount load either server result OR local cache then refresh from server
   useEffect(() => {
+    let mounted = true;
+    setLoading(true);
     const cached = localStorage.getItem(`soldiers_${unitId}`);
     if (cached) {
       try { setSoldiers(JSON.parse(cached)); } catch {}
     }
-    // fetch fresh from server...
-    (async () => {
-      let url = `/api/unit/${unitId}/soldiers`;
-      if (isAdmin) {
-        url = `/api/all-users`;
-      }
-      fetch(url, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      })
-        .then(res => res.json())
-        .then(data => {
-          setSoldiers(data);
-        })
-        .catch(() => {
-          // setError("שגיאה בטעינת החיילים");
-        });
-    })();
-  }, [unitId, isAdmin]);
 
-  useEffect(() => {
-    if (isAdmin) {
-      fetch("/api/all-users", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-      })
-        .then(res => res.json())
-        .then(data => {
+    (async () => {
+      const token = localStorage.getItem("token");
+      const url = isAdmin ? `/api/all-users` : `/api/unit/${unitId}/soldiers`;
+      try {
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        const data = await res.json();
+        if (!mounted) return;
+        setSoldiers(data);
+        try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(data)); } catch {}
+
+        // if admin view, derive commanders map from returned users
+        if (isAdmin) {
           const commanderMap: Record<string, Soldier> = {};
-          data.forEach((user: Soldier) => {
-            if (user.role === "commander") {
-              commanderMap[user.unitId] = user;
-            }
+          (data || []).forEach((user: Soldier) => {
+            if (user.role === "commander" && user.unitId) commanderMap[user.unitId] = user;
           });
-          setCommanders(commanderMap);
-        });
-    }
-  }, [isAdmin]);
+          if (mounted) setCommanders(commanderMap);
+        }
+      } catch (e) {
+        // ignore / show fallback
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => { mounted = false; };
+  }, [unitId, isAdmin]);
 
   // Helper to render avatar
   const renderAvatar = (soldier: Soldier) => {
@@ -103,43 +98,43 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const groupedSoldiers: Record<string, Soldier[]> = {};
   soldiers.forEach(soldier => {
     if (soldier.role === "admin") return;
-    if (!groupedSoldiers[soldier.unitId]) {
-      groupedSoldiers[soldier.unitId] = [];
-    }
-    groupedSoldiers[soldier.unitId].push(soldier);
+    const key = soldier.unitId ?? "לא ידוע";
+    if (!groupedSoldiers[key]) groupedSoldiers[key] = [];
+    groupedSoldiers[key].push(soldier);
   });
-
+ 
   // Filter by search (name or unit)
   const filteredGroupedSoldiers: Record<string, Soldier[]> = {};
   Object.entries(groupedSoldiers).forEach(([unitName, soldiersInUnit]) => {
+    const q = search.toLowerCase();
     const filtered = soldiersInUnit.filter(s =>
-      s.displayName.toLowerCase().includes(search.toLowerCase()) ||
-      s.unitId.toLowerCase().includes(search.toLowerCase())
+      (s.displayName || "").toLowerCase().includes(q) ||
+      ((s.unitId || "").toLowerCase().includes(q))
     );
-    if (filtered.length > 0) {
-      filteredGroupedSoldiers[unitName] = filtered;
-    }
-  });
+     if (filtered.length > 0) {
+       filteredGroupedSoldiers[unitName] = filtered;
+     }
+   });
+ 
+   // after groupedSoldiers is computed
+   const searchTrim = search.trim();
+   const searchLower = searchTrim.toLowerCase();
 
-  // after groupedSoldiers is computed
-  const searchTrim = search.trim();
-  const searchLower = searchTrim.toLowerCase();
+   // detect if the search refers to a unit (מסגרת) by matching unit names/ids
+   const matchingUnitNames = searchTrim
+     ? Object.keys(groupedSoldiers).filter(u => u.toLowerCase().includes(searchLower))
+     : [];
 
-  // detect if the search refers to a unit (מסגרת) by matching unit names/ids
-  const matchingUnitNames = searchTrim
-    ? Object.keys(groupedSoldiers).filter(u => u.toLowerCase().includes(searchLower))
-    : [];
+   const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
 
-  const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
-
-  // soldier search results (exclude admin/commander)
-  const searchResults: Soldier[] = searchTrim
-    ? soldiers.filter(s =>
-        s.role !== "admin" &&
-        s.role !== "commander" &&
-        s.displayName.toLowerCase().includes(searchLower)
-      )
-    : [];
+   // soldier search results (exclude admin/commander)
+   const searchResults: Soldier[] = searchTrim
+     ? soldiers.filter(s =>
+         s.role !== "admin" &&
+         s.role !== "commander" &&
+         s.displayName.toLowerCase().includes(searchLower)
+       )
+     : [];
 
   // helper to render a single unit block (reuse existing layout)
   const renderUnitBlock = (unitName: string, soldiersInUnit: Soldier[]) => {
@@ -211,6 +206,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
   // replace in render where you setSelectedSoldier(s) with this helper:
   const openSoldier = async (s: Soldier) => {
+    // if no id, just open the data we have
+    if (!s._id) {
+      setSelectedSoldier(s);
+      return;
+    }
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/soldier/${s._id}/documents`, {
@@ -233,77 +233,98 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   // <SoldierModal soldier={selectedSoldier} onClose={() => setSelectedSoldier(null)} onDocUploaded={(type, entry) => handleDocUploaded(selectedSoldier!._id, type, entry)} />
 
   return (
-    <div>
-      <h2>חיילי היחידה</h2>
-      {/* Search bar for admin */}
-      {isAdmin && (
-        <input
-          type="text"
-          placeholder="חפש לפי שם או מסגרת"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{
-            marginBottom: 16,
-            padding: "8px 12px",
-            borderRadius: 6,
-            border: "1px solid #ccc",
-            width: 220
-          }}
-        />
+    <>
+      {loading && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(255,255,255,0.9)",
+          zIndex: 9999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          direction: "rtl"
+        }}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתונים...</div>
+            <div style={{ width: 48, height: 48, borderRadius: 24, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
+            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          </div>
+        </div>
       )}
+       <div>
+         <h2>חיילי היחידה</h2>
+         {/* Search bar for admin */}
+         {isAdmin && (
+           <input
+             type="text"
+             placeholder="חפש לפי שם או מסגרת"
+             value={search}
+             onChange={e => setSearch(e.target.value)}
+             style={{
+               marginBottom: 16,
+               padding: "8px 12px",
+               borderRadius: 6,
+               border: "1px solid #ccc",
+               width: 220
+             }}
+           />
+         )}
 
-      {/* rendering of grouped soldiers */}
-      {searchTrim ? (
-        isSearchingUnit ? (
-          // show grouped view for matched units (full unit content)
-          matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
-        ) : (
-          // show flat grid of matched soldiers (exclude commanders/admin)
-          searchResults.length === 0 ? (
-            <div>לא נמצאו חיילים בשם זה.</div>
-          ) : (
-            <div style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2, 1fr)",
-              gap: 16,
-              marginBottom: 24
-            }}>
-              {searchResults.map(soldier => (
-                <div
-                  key={soldier._id}
-                  style={{
-                    border: "1px solid #eee",
-                    padding: 8,
-                    borderRadius: 8,
-                    cursor: "pointer",
-                    textAlign: "center",
-                  }}
-                  onClick={() => {
-                    setSelectedSoldier(soldier);
-                  }}
-                >
-                  {renderAvatar(soldier)}
-                  <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
-                  <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
-                </div>
-              ))}
-            </div>
-          )
-        )
-      ) : (
-        // no search -> original grouped display (filteredGroupedSoldiers)
-        Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
-      )}
+         {/* rendering of grouped soldiers */}
+         {searchTrim ? (
+           isSearchingUnit ? (
+             // show grouped view for matched units (full unit content)
+             matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
+           ) : (
+             // show flat grid of matched soldiers (exclude commanders/admin)
+             searchResults.length === 0 ? (
+               <div>לא נמצאו חיילים בשם זה.</div>
+             ) : (
+               <div style={{
+                 display: "grid",
+                 gridTemplateColumns: "repeat(2, 1fr)",
+                 gap: 16,
+                 marginBottom: 24
+               }}>
+                 {searchResults.map(soldier => (
+                   <div
+                     key={soldier._id}
+                     style={{
+                       border: "1px solid #eee",
+                       padding: 8,
+                       borderRadius: 8,
+                       cursor: "pointer",
+                       textAlign: "center",
+                     }}
+                     onClick={() => openSoldier(soldier)}
+                   >
+                     {renderAvatar(soldier)}
+                     <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
+                     <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
+                   </div>
+                 ))}
+               </div>
+             )
+           )
+         ) : (
+           // no search -> original grouped display (filteredGroupedSoldiers)
+           Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
+         )}
 
-      {/* Soldier details modal/page */}
-      {selectedSoldier && (
-        <SoldierModal
-          soldier={selectedSoldier}
-          onClose={() => setSelectedSoldier(null)}
-          onDocUploaded={(type, entry) => handleDocUploaded(selectedSoldier._id, type, entry)}
-        />
-      )}
-    </div>
+         {/* Soldier details modal/page */}
+         {selectedSoldier && (
+           <SoldierModal
+             soldier={selectedSoldier}
+             onClose={() => setSelectedSoldier(null)}
+             onDocUploaded={(type, entry) => {
+               if (!selectedSoldier?._id) return;
+               handleDocUploaded(selectedSoldier._id, type, entry);
+             }}
+           />
+         )}
+       </div>
+    </>
   );
 };
 
