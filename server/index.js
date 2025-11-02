@@ -260,19 +260,42 @@ app.get("/api/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   try {
     const soldiers = await User.find({ unitId: req.params.unitId, role: "soldier" });
     const token = req.headers.authorization && req.headers.authorization.split(" ")[1];
+    // decode token (best-effort) to allow admin to see the commander note text
+    let decoded = null;
+    try { if (token) decoded = jwt.verify(token, JWT_SECRET || "dev-secret"); } catch (e) { decoded = null; }
+
+    // allow commanders of this unit to see notes as well
+    let allowCommanderView = false;
+    if (decoded && decoded.role === "commander") {
+      try {
+        const commander = await User.findById(decoded.userId).lean();
+        if (commander && commander.unitId && commander.unitId === req.params.unitId) allowCommanderView = true;
+      } catch (e) { /* ignore */ }
+    }
+
     res.json(soldiers.map(s => {
-      const docs = {};
-      if (s.documents && s.documents.hod) {
-        docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
-      }
-      if (s.documents && s.documents.interview) {
-        docs.interview = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
-      }
-      return {
-        _id: s._id,
-        displayName: s.displayName,
-        email: s.email,
-        avatar: s.avatar && s.avatar.data
+       const docs = {};
+       if (s.documents && s.documents.hod) {
+         docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
+       }
+       if (s.documents && s.documents.interview) {
+        const interviewObj = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
+        // include commander note for admins OR commander of this same unit
+        if ((decoded && decoded.role === "admin") || allowCommanderView) {
+          if (s.documents.interview.note) {
+           interviewObj.note = {
+             shimur: s.documents.interview.note.shimur ?? undefined,
+             shipur: s.documents.interview.note.shipur ?? undefined
+           };
+          }
+         }
+         docs.interview = interviewObj;
+       }
+       return {
+         _id: s._id,
+         displayName: s.displayName,
+         email: s.email,
+         avatar: s.avatar && s.avatar.data
           ? {
               data: Buffer.isBuffer(s.avatar.data) ? s.avatar.data.toString("base64") : s.avatar.data,
               contentType: s.avatar.contentType
@@ -462,15 +485,23 @@ app.get("/api/all-users", authMiddleware, isAdmin, async (req, res) => {
   try {
     const users = await User.find({});
     const token = req.headers.authorization && req.headers.authorization.split(" ")[1];
+    // Only admin calls this endpoint (isAdmin middleware), include interview note if present
     res.json(users.map(s => {
-      const docs = {};
-      if (s.documents && s.documents.hod) docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
-      if (s.documents && s.documents.interview) docs.interview = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
-      return {
-        _id: s._id,
-        displayName: s.displayName,
-        email: s.email,
-        avatar: s.avatar && s.avatar.data
+       const docs = {};
+       if (s.documents && s.documents.hod) docs.hod = { filename: s.documents.hod.filename, url: `/api/soldier/${s._id}/documents/hod${token ? `?token=${token}` : ""}` };
+       if (s.documents && s.documents.interview) docs.interview = { filename: s.documents.interview.filename, url: `/api/soldier/${s._id}/documents/interview${token ? `?token=${token}` : ""}` };
+      if (s.documents && s.documents.interview && s.documents.interview.note) {
+        docs.interview = docs.interview || {};
+        docs.interview.note = {
+          shimur: s.documents.interview.note.shimur ?? undefined,
+          shipur: s.documents.interview.note.shipur ?? undefined
+        };
+      }
+       return {
+         _id: s._id,
+         displayName: s.displayName,
+         email: s.email,
+         avatar: s.avatar && s.avatar.data
           ? {
               data: Buffer.isBuffer(s.avatar.data) ? s.avatar.data.toString("base64") : s.avatar.data,
               contentType: s.avatar.contentType
@@ -580,6 +611,20 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
         filename: user.documents.interview.filename,
         url: `/api/soldier/${targetId}/documents/interview${token ? `?token=${token}` : ""}`
       };
+
+      // include commander note object for admin OR for the owner (soldier) themself
+      if (user.documents.interview.note) {
+        const isOwner = requester && String(requester.userId) === String(targetId);
+        const isAdmin = requester && requester.role === "admin";
+        const isCommander = requester && requester.role === "commander";
+        // canManageOrViewDocs already ensured 'commander' here is same-unit when allowed
+        if (isAdmin || isOwner || isCommander) {
+          out.interview.note = {
+            shimur: user.documents.interview.note.shimur ?? undefined,
+            shipur: user.documents.interview.note.shipur ?? undefined
+          };
+        }
+      }
     }
 
     res.json(out);
@@ -593,7 +638,7 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
   Accepts either:
     - Authorization: Bearer <token> header
     - ?token=<token> query param (useful for iframe viewing when client cannot set header)
-  Access allowed for owner or admin.
+  Access allowed for owner, admin or commander from same unit.
 */
 app.get("/api/soldier/:id/documents/:type", async (req, res) => {
   const { id, type } = req.params;
@@ -696,6 +741,41 @@ app.patch("/api/soldier/:id/documents/:type", authMiddleware, async (req, res) =
 
     res.json({ filename, url });
   } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Save / update interview note (commander from same unit only)
+app.patch("/api/soldier/:id/interview-note", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { shimur, shipur } = req.body;
+    // at least one of shimur/shipur required
+    if (shimur == null && shipur == null) return res.status(400).json({ error: "Missing note fields" });
+
+    // requester must be commander and belong to same unit as target
+    const requester = req.user;
+    if (requester.role !== "commander") return res.status(403).json({ error: "Only commanders can add interview notes" });
+
+    const commander = await User.findById(requester.userId).lean();
+    const target = await User.findById(id).lean();
+    if (!commander || !target || !commander.unitId || commander.unitId !== target.unitId) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    const user = await User.findById(id);
+    user.documents = user.documents || {};
+    user.documents.interview = user.documents.interview || {};
+    user.documents.interview.note = user.documents.interview.note || {};
+    if (typeof shimur === "string") user.documents.interview.note.shimur = shimur;
+    if (typeof shipur === "string") user.documents.interview.note.shipur = shipur;
+    user.documents.interview.note.authorId = requester.userId;
+    user.documents.interview.note.createdAt = new Date();
+    await user.save();
+
+    res.json({ success: true, note: { shimur: user.documents.interview.note.shimur, shipur: user.documents.interview.note.shipur } });
+  } catch (err) {
+    console.error("Failed to save interview note:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

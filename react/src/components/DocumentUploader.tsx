@@ -23,11 +23,23 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
   });
 
   const [savingName, setSavingName] = useState<{ hod?: boolean; interview?: boolean }>({});
-
-  useEffect(() => {
-    // keep input names in sync with docs metadata; DO NOT toggle editor visibility here
-    setNames({ hod: docs.hod?.filename, interview: docs.interview?.filename });
-  }, [docs.hod?.filename, docs.interview?.filename]);
+  // interview notes: separate שימור and שיפור (commander can add; admin/owner see)
+  const [interviewShimurInput, setInterviewShimurInput] = useState<string>("");
+  const [interviewShipurInput, setInterviewShipurInput] = useState<string>("");
+  const [savingInterviewNote, setSavingInterviewNote] = useState(false);
+  // keep a local copy of the last-saved note so commanders see it immediately
+  const [savedNote, setSavedNote] = useState<{ shimur?: string; shipur?: string } | null>(null);
+ 
+   useEffect(() => {
+     // keep input names in sync with docs metadata; DO NOT toggle editor visibility here
+     setNames({ hod: docs.hod?.filename, interview: docs.interview?.filename });
+     // prefill shimur/shipur inputs if present (docs may include note only for admin/owner)
+     const note = (docs.interview as any)?.note;
+     setInterviewShimurInput(note?.shimur ?? "");
+     setInterviewShipurInput(note?.shipur ?? "");
+    // sync savedNote with incoming docs when parent updates
+    setSavedNote(note ? { shimur: note.shimur, shipur: note.shipur } : null);
+   }, [docs.hod?.filename, docs.interview?.filename, (docs.interview as any)?.note]);
 
   const handleFile = async (type: "hod" | "interview", file?: File) => {
     if (!file) return;
@@ -77,6 +89,51 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  const saveInterviewNote = async () => {
+    if (!viewerRole || viewerRole !== "commander") return;
+    setSavingInterviewNote(true);
+    try {
+      const token = localStorage.getItem("token");
+      const payload: any = {};
+      // include fields even when empty string to allow clearing
+      payload.shimur = interviewShimurInput;
+      payload.shipur = interviewShipurInput;
+      const res = await fetch(`/api/soldier/${soldierId}/interview-note`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error(txt || "שגיאה בשמירת ההערה");
+      }
+      alert("הערות שמרו בהצלחה");
+      // show saved note immediately for the commander
+      setSavedNote({ shimur: payload.shimur, shipur: payload.shipur });
+      // Refresh metadata and notify parent so owner UI can show the note immediately
+      try {
+        const token2 = localStorage.getItem("token");
+        const r2 = await fetch(`/api/soldier/${soldierId}/documents`, {
+          headers: token2 ? { Authorization: `Bearer ${token2}` } : {}
+        });
+        if (r2.ok) {
+          const data = await r2.json();
+          if (data?.interview) {
+            // 'note' is not part of the declared DocEntry type; cast to any to preserve it when notifying parent
+            onUploaded?.("interview", { filename: data.interview.filename, url: data.interview.url, note: data.interview.note } as any);
+          }
+        }
+      } catch (_) {}
+    } catch (err: any) {
+      alert("שגיאה בשמירת ההערה: " + (err?.message ?? ""));
+    } finally {
+      setSavingInterviewNote(false);
+    }
+  };
+
   // determine current signed-in user's role (try localStorage user, then token payload)
   const getCurrentUserRole = (): string | undefined => {
     try {
@@ -114,14 +171,15 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
         gap: 12,
         marginTop: 12,
         textAlign: "right",
-        width: "100%",           // use full available width
-        maxWidth: 900,          // constrain so it doesn't become too wide on very large screens
+        width: "100%",           
+        maxWidth: 700,          
         marginLeft: "auto",
-        marginRight: "auto"
+        marginRight: "auto",
+        boxSizing: "border-box"
       }}
     >
       {/* HOD */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "93%" }}>
+      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "100%", maxWidth: 640, margin: "0 auto", boxSizing: "border-box" }}>
         <div style={{ fontWeight: "bold", marginBottom: 6 }}>חו"ד</div>
 
         {/* upload control / permission line */}
@@ -194,7 +252,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       </div>
 
       {/* Interview */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "93%" }}>
+      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "100%", maxWidth: 640, margin: "0 auto", boxSizing: "border-box" }}>
         <div style={{ fontWeight: "bold", marginBottom: 6 }}>ראיון</div>
 
         {/* upload control / permission line */}
@@ -260,6 +318,81 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           </div>
         )}
 
+        {/* show existing commander note above editor so commander can read before editing */}
+        {(["admin", "soldier", "commander"].includes(viewerRole || "")) && (savedNote ?? (docs.interview as any)?.note) && (
+          (() => {
+            const noteToShow = savedNote ?? (docs.interview as any).note;
+            return (
+              <div style={{ marginTop: 8, color: "#222", background: "#fafafa", padding: 8, borderRadius: 6 }}>
+                <div style={{ fontSize: 13, marginBottom: 6, fontWeight: "bold" }}>הערות מפקד</div>
+                {noteToShow?.shimur ? (
+                  <div style={{ marginBottom: 6 }}>
+                    <div style={{ fontWeight: "bold" }}>שימור</div>
+                    <div style={{ whiteSpace: "pre-wrap" }}>{noteToShow.shimur}</div>
+                  </div>
+                ) : null}
+                {noteToShow?.shipur ? (
+                  <div>
+                    <div style={{ fontWeight: "bold" }}>שיפור</div>
+                    <div style={{ whiteSpace: "pre-wrap" }}>{noteToShow.shipur}</div>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })()
+        )}
+
+        {/* commander: add/edit interview retention note */}
+        {viewerRole === "commander" && (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 13, marginBottom: 6 }}>הערות רלוונטיות</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 13, marginBottom: 4, fontWeight: "bold" }}>שימור</div>
+                <textarea
+                  value={interviewShimurInput}
+                  onChange={e => setInterviewShimurInput(e.target.value)}
+                  rows={2}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: 6,
+                    borderRadius: 6,
+                    border: "1px solid #ccc",
+                    maxHeight: 96,
+                    resize: "vertical",
+                    fontSize: 14
+                  }}
+                  placeholder="כאן ניתן לרשום שימור..."
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, marginBottom: 4, fontWeight: "bold" }}>שיפור</div>
+                <textarea
+                  value={interviewShipurInput}
+                  onChange={e => setInterviewShipurInput(e.target.value)}
+                  rows={2}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: 6,
+                    borderRadius: 6,
+                    border: "1px solid #ccc",
+                    maxHeight: 96,
+                    resize: "vertical",
+                    fontSize: 14
+                  }}
+                  placeholder="כאן ניתן לרשום שיפור..."
+                />
+              </div>
+              <div style={{ marginTop: 6 }}>
+                <button onClick={saveInterviewNote} disabled={savingInterviewNote}>
+                  שמור הערות
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <input
           ref={interviewRef}
           type="file"

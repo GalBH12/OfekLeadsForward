@@ -8,10 +8,54 @@ const SoldierModal: React.FC<{
   onClose: () => void;
   onDocUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
 }> = ({ soldier, onClose, onDocUploaded }) => {
-  if (!soldier) return null;
-
+  // keep a local copy so we can update documents/notes without relying on parent
   const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
-  useEffect(() => setLocalSoldier(soldier), [soldier]);
+
+  const getCurrentUserId = (): string | undefined => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (parsed._id || parsed.id)) return parsed._id ?? parsed.id;
+      }
+    } catch {}
+    const token = localStorage.getItem("token");
+    if (!token) return undefined;
+    try {
+      const payload = token.split(".")[1];
+      const json = decodeURIComponent(
+        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+          .split("")
+          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      const obj = JSON.parse(json);
+      return obj._id ?? obj.sub ?? obj.id ?? obj.userId;
+    } catch {
+      return undefined;
+    }
+  };
+
+  // sync localSoldier when prop changes
+  useEffect(() => { setLocalSoldier(soldier); }, [soldier]);
+
+  // If the current user is the owner, fetch /api/soldier/:id/documents so they see commander notes
+  useEffect(() => {
+    const currentId = getCurrentUserId();
+    const token = localStorage.getItem("token");
+    if (!currentId || String(currentId) !== String(soldier._id)) return;
+    let mounted = true;
+    fetch(`/api/soldier/${soldier._id}/documents`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!mounted || !data) return;
+        setLocalSoldier(prev => ({ ...prev, documents: data }));
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [soldier._id]);
 
   const [showMotivation, setShowMotivation] = useState(false);
   const [showSportResults, setShowSportResults] = useState(false);
@@ -110,9 +154,9 @@ const SoldierModal: React.FC<{
         <div style={{ paddingTop: 8, display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div style={{ width: "100%", maxWidth: 900 }}>
 
-           {soldier.avatar && soldier._id && !modalImgError ? (
+           {localSoldier.avatar && localSoldier._id && !modalImgError ? (
              <img
-               src={`/api/profile/avatar/${soldier._id}`}
+               src={`/api/profile/avatar/${localSoldier._id}`}
                alt="avatar"
                style={{ width: 140, height: 140, borderRadius: "50%", objectFit: "cover", marginBottom: 12 }}
                onError={() => setModalImgError(true)}
@@ -123,14 +167,14 @@ const SoldierModal: React.FC<{
              </div>
            )}
 
-           <h3 style={{ margin: "6px 0 4px" }}>{soldier.displayName}</h3>
-           <div><strong>מייל:</strong> {soldier.email}</div>
-           <div><strong>מסגרת:</strong> {soldier.unitId || ""}</div>
-           <div><strong>מגדר:</strong> {soldier.gender || ""}</div>
-           <div><strong>כמות מבחנים:</strong> {soldier.stats?.testTaken ?? ""}</div>
-           <div><strong>דרגה:</strong> {soldier.rank || ""}</div>
-           <div><strong>שנות שירות:</strong> {soldier.serviceYears || ""}</div>
-           <div><strong>קב"א:</strong> {soldier.kaba || ""}</div>
+           <h3 style={{ margin: "6px 0 4px" }}>{localSoldier.displayName}</h3>
+           <div><strong>מייל:</strong> {localSoldier.email}</div>
+           <div><strong>מסגרת:</strong> {localSoldier.unitId || ""}</div>
+           <div><strong>מגדר:</strong> {localSoldier.gender || ""}</div>
+           <div><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
+           <div><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
+           <div><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
+           <div><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
 
            {/* buttons: make them stretch to the same width as the boxes they open */}
            <div style={{ display: "flex", gap: 8, margin: "16px 0", width: "100%" }}>
@@ -178,9 +222,9 @@ const SoldierModal: React.FC<{
            {showMotivation && (
              <div style={{ marginTop: 12, textAlign: "right", width: "92%", maxHeight: 400, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "12px" }}>
                <h3>תשובות מוטיבציה:</h3>
-               {soldier.motivationForm ? (
+               {localSoldier.motivationForm ? (
                  <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                   {Object.entries(soldier.motivationForm).map(([key, value]) => (
+                   {Object.entries(localSoldier.motivationForm).map(([key, value]) => (
                      <li key={key} style={{ marginBottom: "16px", listStyle: "none" }}>
                        <div style={{ fontWeight: "bold" }}>{motivationQuestions[key] || key}</div>
                        <div>{String(value).split(",").map((part, idx) => <div key={idx}>{part.trim()}</div>)}</div>
@@ -217,17 +261,19 @@ const SoldierModal: React.FC<{
            )}
 
           { (localSoldier._id ?? soldier._id) ? (
-            <DocumentUploader
-               soldierId={localSoldier._id ?? soldier._id!}
-               docs={localSoldier.documents || {}}
-               onUploaded={(type, entry) => {
-                 // update modal immediately
-                 setLocalSoldier(s => ({ ...s, documents: { ...(s.documents||{}), [type]: entry } }));
-                 // propagate to parent page (updates list + selectedSoldier)
-                 onDocUploaded?.(type, entry);
-               }}
-               openViewer={url => setViewingUrl(url)}
-            />
+            <div style={{ marginTop: 12, marginBottom: 35 /* gap from interview box to bottom */ }}>
+              <DocumentUploader
+                 soldierId={localSoldier._id ?? soldier._id!}
+                 docs={localSoldier.documents || {}}
+                 onUploaded={(type, entry) => {
+                   // update modal immediately
+                   setLocalSoldier(s => ({ ...s, documents: { ...(s.documents||{}), [type]: entry } }));
+                   // propagate to parent page (updates list + selectedSoldier)
+                   onDocUploaded?.(type, entry);
+                 }}
+                 openViewer={url => setViewingUrl(url)}
+              />
+            </div>
           ) : null}
 
           </div>{/* end maxWidth wrapper */}
@@ -238,5 +284,4 @@ const SoldierModal: React.FC<{
        </div>
  );
 };
- 
- export default SoldierModal;
+export default SoldierModal;

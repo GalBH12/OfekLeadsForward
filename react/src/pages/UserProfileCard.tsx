@@ -106,12 +106,14 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
 
   // local docs state — start from profile.documents if present, otherwise empty
   const [docs, setDocs] = useState<{ hod?: DocEntry; interview?: DocEntry }>(profile.documents || {});
+  const [loadingDocs, setLoadingDocs] = useState(false);
 
   // Fetch documents metadata for owner (soldier) when viewing their own profile
   React.useEffect(() => {
     if (!isOwner || !isViewerSoldier) return;
     let mounted = true;
     const token = localStorage.getItem("token");
+    setLoadingDocs(true);
     fetch(`/api/soldier/${profile._id}/documents`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
@@ -124,7 +126,8 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       })
       .catch(() => {
         // ignore - no docs or not allowed
-      });
+      })
+      .finally(() => { if (mounted) setLoadingDocs(false); });
     return () => { mounted = false; };
   }, [profile._id, isOwner, isViewerSoldier]);
  
@@ -162,6 +165,24 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
         minHeight: "70vh"
       }}
     >
+      {loadingDocs && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(255,255,255,0.9)",
+          zIndex: 9999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          direction: "rtl"
+        }}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 20, marginBottom: 12 }}>טוען מסמכים...</div>
+            <div style={{ width: 48, height: 48, borderRadius: 24, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
+            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          </div>
+        </div>
+      )}
       {/* User display name */}
       <h2 style={{ marginBottom: 8 }}>{profile.displayName}</h2>
       {/* Avatar component */}
@@ -215,6 +236,25 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
               )}
             </div>
           </div>
+
+          {/* show commander notes (שימור / שיפור) to the owner */}
+          {(docs.interview as any)?.note && (
+            <div style={{ marginTop: 10, background: "#fafafa", padding: 10, borderRadius: 8, textAlign: "right" }}>
+              <div style={{ fontWeight: "bold", marginBottom: 6 }}>הערות מפקד</div>
+              {(docs.interview as any).note.shimur ? (
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ fontWeight: "600" }}>שימור</div>
+                  <div style={{ whiteSpace: "pre-wrap" }}>{(docs.interview as any).note.shimur}</div>
+                </div>
+              ) : null}
+              {(docs.interview as any).note.shipur ? (
+                <div>
+                  <div style={{ fontWeight: "600" }}>שיפור</div>
+                  <div style={{ whiteSpace: "pre-wrap" }}>{(docs.interview as any).note.shipur}</div>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       )}
 

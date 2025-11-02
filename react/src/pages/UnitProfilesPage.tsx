@@ -15,10 +15,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const [commanderImgError, setCommanderImgError] = useState(false);
   const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
   const [loading, setLoading] = useState(true);
+  // loading state while opening a single soldier's profile
+  const [modalLoading, setModalLoading] = useState(false);
 
   // update soldier in-memory + persist small cache to localStorage
   const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
-    console.log("[page] handleDocUploaded", { soldierId, type, entry });
     setSoldiers(prev => {
       const next = prev.map(s => s._id === soldierId ? { ...s, documents: { ...(s.documents || {}), [type]: entry } } : s);
       try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(next)); } catch {}
@@ -206,11 +207,13 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
   // replace in render where you setSelectedSoldier(s) with this helper:
   const openSoldier = async (s: Soldier) => {
+    if (modalLoading) return; // prevent duplicate opens
     // if no id, just open the data we have
     if (!s._id) {
       setSelectedSoldier(s);
       return;
     }
+    setModalLoading(true);
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/soldier/${s._id}/documents`, {
@@ -225,6 +228,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
       }
     } catch (e) {
       setSelectedSoldier(s);
+    } finally {
+      setModalLoading(false);
     }
   };
 
@@ -252,8 +257,26 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
           </div>
         </div>
       )}
+      {modalLoading && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(255,255,255,0.85)",
+          zIndex: 10000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          direction: "rtl"
+        }}>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 18, marginBottom: 10 }}>טוען פרופיל חייל...</div>
+            <div style={{ width: 40, height: 40, borderRadius: 20, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
+            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          </div>
+        </div>
+      )}
        <div>
-         <h2>חיילי היחידה</h2>
+         <h2 style={{ marginTop: 35 /*adjust px as needed*/ }}>חיילי היחידה</h2>
          {/* Search bar for admin */}
          {isAdmin && (
            <input

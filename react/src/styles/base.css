@@ -162,6 +162,12 @@ img {
   margin-bottom: 1em;
 }
 
+/* Extra spacing for the first section title (avoid overlap with top sidebar) */
+.section-title#features-title {
+  margin-top: 2rem; /* adjust as needed (e.g. 1rem / 24px) */
+  padding-top: 0.25rem;
+}
+
 /* Menu button styles */
 .menu-btn {
   float: left;

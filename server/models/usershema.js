@@ -57,7 +57,14 @@ const UserSchema = new Schema({
       data: Buffer,
       contentType: String,
       filename: String,
-      uploadedAt: { type: Date, default: Date.now }
+      uploadedAt: { type: Date, default: Date.now },
+      // commander-entered notes: separate "שימור" and "שיפור"
+      note: {
+        shimur: String,
+        shipur: String,
+        authorId: Types.ObjectId,
+        createdAt: { type: Date }
+      }
     }
   }
 }, { timestamps: true });
