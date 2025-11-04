@@ -53,7 +53,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       const json = decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
-          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
           .join("")
       );
       const obj = JSON.parse(json);
@@ -62,7 +62,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       return undefined;
     }
   };
-
+  
   // determine current signed-in user's role (try localStorage user, then token payload)
   const getCurrentUserRole = (): string | undefined => {
     try {
@@ -79,7 +79,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       const json = decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
-          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
           .join("")
       );
       const obj = JSON.parse(json);

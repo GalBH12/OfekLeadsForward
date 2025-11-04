@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import RegisterForm from "../pages/RegisterForm";
 import MotivationForm from "../pages/MotivationForm";
 import LoginForm from "../pages/LoginForm";
-import ResetPasswordForm from "../pages/ResetPasswordForm"; // Import!
+import ResetPasswordForm from "../pages/ResetPasswordForm";
 
 const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
     const [step, setStep] = useState<"register" | "login" | "motivation" | "done" | "reset">("register");
@@ -35,7 +35,7 @@ const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
                 <LoginForm
                     onLoginSuccess={onLoginSuccess}
                     onGoToRegister={() => setStep("register")}
-                    onForgotPassword={() => setStep("reset")} // <-- Add this!
+                    onForgotPassword={() => setStep("reset")}
                 />
             )}
             {step === "motivation" && (

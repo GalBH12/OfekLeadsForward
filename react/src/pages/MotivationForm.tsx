@@ -50,15 +50,15 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
     const [message, setMessage] = useState("");
 
     const handleChange = (
-        e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+        event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
     ) => {
-        const name = e.target.name as QuestionKey;
-        setAnswers({ ...answers, [name]: e.target.value });
+        const name = event.target.name as QuestionKey;
+        setAnswers({ ...answers, [name]: event.target.value });
     };
 
     // Checkbox handler for multiple-choice questions
-    const handleCheckbox = (question: QuestionKey, value: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-        const checked = e.target.checked;
+    const handleCheckbox = (question: QuestionKey, value: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
+        const checked = event.target.checked;
         setAnswers(prev => {
             const arr = Array.isArray(prev[question]) ? prev[question] as string[] : [];
             if (checked) {
@@ -73,12 +73,12 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
     };
 
     // "Other" input for question10
-    const handleOtherChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setAnswers({ ...answers, question10Other: e.target.value });
+    const handleOtherChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        setAnswers({ ...answers, question10Other: event.target.value });
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
         // Validation: require 1-3 answers for each multiple-choice
         for (const q of ["question5", "question9", "question10"] as QuestionKey[]) {
             const arr = answers[q] as string[];

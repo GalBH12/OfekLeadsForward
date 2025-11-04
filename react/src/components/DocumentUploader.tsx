@@ -3,7 +3,7 @@ import useDocumentUpload from "../hooks/useDocumentUpload";
 import { openDocument } from "../utils/openDocument";
 import addTokenToUrl from "../utils/addTokenToUrl";
 import type { DocumentUploaderProps } from "../types";
-
+import "../styles/DocumentUploader.css";
 
 export default function DocumentUploader({ soldierId, docs = {}, onUploaded, openViewer }: DocumentUploaderProps) {
   const { upload, uploading } = useDocumentUpload();
@@ -23,13 +23,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
   });
 
   const [savingName, setSavingName] = useState<{ hod?: boolean; interview?: boolean }>({});
-  // interview notes: separate שימור and שיפור (commander can add; admin/owner see)
+  // interview notes: separate shimur/shipur (commander can add; admin/owner see)
   const [interviewShimurInput, setInterviewShimurInput] = useState<string>("");
   const [interviewShipurInput, setInterviewShipurInput] = useState<string>("");
   const [savingInterviewNote, setSavingInterviewNote] = useState(false);
   // keep a local copy of the last-saved note so commanders see it immediately
   const [savedNote, setSavedNote] = useState<{ shimur?: string; shipur?: string } | null>(null);
- 
+
    useEffect(() => {
      // keep input names in sync with docs metadata; DO NOT toggle editor visibility here
      setNames({ hod: docs.hod?.filename, interview: docs.interview?.filename });
@@ -165,26 +165,14 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
   const viewerRole = getCurrentUserRole();
 
   return (
-    <div
-      style={{
-        display: "grid",
-        gap: 12,
-        marginTop: 12,
-        textAlign: "right",
-        width: "100%",           
-        maxWidth: 700,          
-        marginLeft: "auto",
-        marginRight: "auto",
-        boxSizing: "border-box"
-      }}
-    >
+    <div className="uploaderContainer">
       {/* HOD */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "100%", maxWidth: 640, margin: "0 auto", boxSizing: "border-box" }}>
-        <div style={{ fontWeight: "bold", marginBottom: 6 }}>חו"ד</div>
+      <div className="docSection">
+        <div className="docTitle">חו"ד</div>
 
         {/* upload control / permission line */}
         {viewerRole === "commander" && (
-          <div style={{ marginBottom: 6 }}>
+          <div className="uploadButtonContainer">
             <button onClick={() => hodRef.current?.click()} disabled={uploading.hod}>
               בחר קובץ
             </button>
@@ -193,13 +181,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
 
         {/* filename / editor appears on its own separate line */}
         {showNameEditor.hod ? (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+          <div className="nameEditorRow">
             <input
               type="text"
               placeholder="שם הקובץ שיופיע בקישור"
               value={names.hod ?? ""}
               onChange={e => setNames(prev => ({ ...prev, hod: e.target.value }))}
-              style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid #ccc" }}
+              className="textInput"
             />
             <button
               onClick={() => {
@@ -208,12 +196,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                 void saveName("hod");
               }}
               disabled={savingName.hod}
+              className="saveButton"
             >
               שמור
             </button>
           </div>
         ) : (
-          <div style={{ marginTop: 6, marginBottom: 8 }}>
+          <div className="filenameLine">
             {docs.hod?.filename ? (
               viewerRole === "admin" || viewerRole === "commander" ? (
                 <a
@@ -229,15 +218,15 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                       void openDocument(url, localStorage.getItem("token") || "");
                     }
                   }}
-                  style={{ display: "block", color: "#1a73e8" }}
+                  className="filenameLink"
                 >
                   {docs.hod.filename}
                 </a>
               ) : (
-                <div style={{ color: "#444", fontSize: 13 }}>{docs.hod.filename} <span style={{ color: "#999", marginLeft: 8 }}>(זמין למנהלים)</span></div>
+                <div className="filenamePrivate">{docs.hod.filename} <span className="privateTag">(זמין למנהלים)</span></div>
               )
             ) : (
-              <div style={{ color: "#666" }}>לא הועלה קובץ</div>
+              <div className="noFile">לא הועלה קובץ</div>
             )}
           </div>
         )}
@@ -246,18 +235,18 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           ref={hodRef}
           type="file"
           accept="application/pdf"
-          style={{ display: "none" }}
+          className="hiddenFileInput"
           onChange={e => handleFile("hod", e.target.files?.[0] ?? undefined)}
         />
       </div>
 
       {/* Interview */}
-      <div style={{ border: "1px solid #eee", padding: 10, borderRadius: 8, width: "100%", maxWidth: 640, margin: "0 auto", boxSizing: "border-box" }}>
-        <div style={{ fontWeight: "bold", marginBottom: 6 }}>ראיון</div>
+      <div className="docSection">
+        <div className="docTitle">ראיון</div>
 
         {/* upload control / permission line */}
         {viewerRole === "commander" && (
-          <div style={{ marginBottom: 6 }}>
+          <div className="uploadButtonContainer">
             <button onClick={() => interviewRef.current?.click()} disabled={uploading.interview}>
               בחר קובץ
             </button>
@@ -266,13 +255,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
 
         {/* filename / editor on its own line */}
         {showNameEditor.interview ? (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+          <div className="nameEditorRow">
             <input
               type="text"
               placeholder="שם הקובץ שיופיע בקישור"
               value={names.interview ?? ""}
               onChange={e => setNames(prev => ({ ...prev, interview: e.target.value }))}
-              style={{ flex: 1, padding: "6px 8px", borderRadius: 6, border: "1px solid #ccc" }}
+              className="textInput"
             />
             <button
               onClick={() => {
@@ -281,15 +270,16 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                 void saveName("interview");
               }}
               disabled={savingName.interview}
+              className="saveButton"
             >
               שמור
             </button>
-            <button onClick={() => { setShowNameEditor(prev => ({ ...prev, interview: false })); setNames(prev => ({ ...prev, interview: docs.interview?.filename })); }}>
+            <button onClick={() => { setShowNameEditor(prev => ({ ...prev, interview: false })); setNames(prev => ({ ...prev, interview: docs.interview?.filename })); }} className="cancelButton">
               ביטול
             </button>
           </div>
         ) : (
-          <div style={{ marginTop: 6, marginBottom: 8 }}>
+          <div className="filenameLine">
             {docs.interview?.filename ? (
               viewerRole === "admin" || viewerRole === "commander" ? (
                 <a
@@ -305,15 +295,15 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                       void openDocument(url, localStorage.getItem("token") || "");
                     }
                   }}
-                  style={{ display: "block", color: "#1a73e8" }}
+                  className="filenameLink"
                 >
                   {docs.interview.filename}
                 </a>
               ) : (
-                <div style={{ color: "#444", fontSize: 13 }}>{docs.interview.filename} <span style={{ color: "#999", marginLeft: 8 }}>(זמין למנהלים)</span></div>
+                <div className="filenamePrivate">{docs.interview.filename} <span className="privateTag">(זמין למנהלים)</span></div>
               )
             ) : (
-              <div style={{ color: "#666" }}>לא הועלה קובץ</div>
+              <div className="noFile">לא הועלה קובץ</div>
             )}
           </div>
         )}
@@ -323,18 +313,18 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           (() => {
             const noteToShow = savedNote ?? (docs.interview as any).note;
             return (
-              <div style={{ marginTop: 8, color: "#222", background: "#fafafa", padding: 8, borderRadius: 6 }}>
-                <div style={{ fontSize: 13, marginBottom: 6, fontWeight: "bold" }}>הערות מפקד</div>
+              <div className="noteBlock">
+                <div className="noteTitle">הערות מפקד</div>
                 {noteToShow?.shimur ? (
-                  <div style={{ marginBottom: 6 }}>
-                    <div style={{ fontWeight: "bold" }}>שימור</div>
-                    <div style={{ whiteSpace: "pre-wrap" }}>{noteToShow.shimur}</div>
+                  <div className="noteSection">
+                    <div className="noteHeading">שימור</div>
+                    <div className="noteText">{noteToShow.shimur}</div>
                   </div>
                 ) : null}
                 {noteToShow?.shipur ? (
-                  <div>
-                    <div style={{ fontWeight: "bold" }}>שיפור</div>
-                    <div style={{ whiteSpace: "pre-wrap" }}>{noteToShow.shipur}</div>
+                  <div className="noteSection">
+                    <div className="noteHeading">שיפור</div>
+                    <div className="noteText">{noteToShow.shipur}</div>
                   </div>
                 ) : null}
               </div>
@@ -344,48 +334,30 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
 
         {/* commander: add/edit interview retention note */}
         {viewerRole === "commander" && (
-          <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 13, marginBottom: 6 }}>הערות רלוונטיות</div>
-            <div style={{ display: "grid", gap: 8 }}>
+          <div className="commanderNotes">
+            <div className="notesHeading">הערות רלוונטיות</div>
+            <div className="notesGrid">
               <div>
-                <div style={{ fontSize: 13, marginBottom: 4, fontWeight: "bold" }}>שימור</div>
+                <div className="fieldHeading">שימור</div>
                 <textarea
                   value={interviewShimurInput}
                   onChange={e => setInterviewShimurInput(e.target.value)}
                   rows={2}
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: 6,
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    maxHeight: 96,
-                    resize: "vertical",
-                    fontSize: 14
-                  }}
+                  className="textarea"
                   placeholder="כאן ניתן לרשום שימור..."
                 />
               </div>
               <div>
-                <div style={{ fontSize: 13, marginBottom: 4, fontWeight: "bold" }}>שיפור</div>
+                <div className="fieldHeading">שיפור</div>
                 <textarea
                   value={interviewShipurInput}
                   onChange={e => setInterviewShipurInput(e.target.value)}
                   rows={2}
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: 6,
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    maxHeight: 96,
-                    resize: "vertical",
-                    fontSize: 14
-                  }}
+                  className="textarea"
                   placeholder="כאן ניתן לרשום שיפור..."
                 />
               </div>
-              <div style={{ marginTop: 6 }}>
+              <div className="saveNotesRow">
                 <button onClick={saveInterviewNote} disabled={savingInterviewNote}>
                   שמור הערות
                 </button>
@@ -397,7 +369,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           ref={interviewRef}
           type="file"
           accept="application/pdf"
-          style={{ display: "none" }}
+          className="hiddenFileInput"
           onChange={e => handleFile("interview", e.target.files?.[0] ?? undefined)}
         />
       </div>

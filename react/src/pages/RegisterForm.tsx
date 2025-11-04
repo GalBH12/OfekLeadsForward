@@ -23,13 +23,13 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
   const [success, setSuccess] = useState("");
 
   // Handle input field changes
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setForm({ ...form, [event.target.name]: event.target.value });
   };
 
   // Handle form submission
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError("");
     setSuccess("");
     // Basic email validation

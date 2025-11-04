@@ -15,8 +15,8 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
   const [success, setSuccess] = useState("");
 
   // Handle form submission
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError("");
     setSuccess("");
     // Basic email validation
@@ -51,7 +51,14 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
     <form onSubmit={handleSubmit} style={{ maxWidth: 400, margin: "auto", direction: "rtl" }}>
       <h2>איפוס סיסמה</h2>
       {/* Email input */}
-      <input name="email" type="email" placeholder="אימייל" value={email} onChange={e => setEmail(e.target.value)} required /><br />
+      <input
+        name="email"
+        type="email"
+        placeholder="אימייל"
+        value={email}
+        onChange={event => setEmail(event.target.value)}
+        required
+      /><br />
       {/* Link to login page */}
       <div style={{ margin: "10px 0" }}>
         <span onClick={onGoToLogin}>

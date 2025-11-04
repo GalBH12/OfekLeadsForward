@@ -1,4 +1,5 @@
 import "../styles/base.css";
+import "../styles/StartPage.css";
 import SportTest from "./SportTest";
 import { useState, useEffect } from "react";
 import { FaRunning, FaBook, FaBroadcastTower } from "react-icons/fa";
@@ -18,8 +19,8 @@ interface StartPageProps {
   onShowProfile: () => void;
   gender: "זכר" | "נקבה";
   isAdmin?: boolean;
-  isCommander?: boolean; // <-- add this
-  onShowUnitProfiles?: () => void; // <-- add this
+  isCommander?: boolean;
+  onShowUnitProfiles?: () => void;
 }
 
 // Main StartPage component
@@ -183,66 +184,58 @@ export default function App({
       <main className="container">
         {/* Features section */}
         <section className="grid" aria-labelledby="features-title">
-          <h2 className="section-title" id="features-title" style={{ gridColumn: "1 / -1" }}>
+          <h2 className="section-title fullWidthTitle" id="features-title">
             כתבות
           </h2>
 
           {/* Two article cards side-by-side (removed the third/bottom card) */}
-          <article style={{ gridColumn: "1 / -1", marginBottom: 16 }}>
+          <article className="articleFull articleSpacing">
             <AlternatingArticles isAdmin={isAdmin} slot={0} />
           </article>
 
-          <article style={{ gridColumn: "1 / -1", marginBottom: 16 }}>
+          <article className="articleFull articleSpacing">
             <AlternatingArticles isAdmin={isAdmin} slot={1} />
           </article>
         </section>
         {/* More features section */}
         <section className="grid2" aria-labelledby="more-features-title">
-          <h2 className="section-title" id="more-features-title" style={{ gridColumn: "1 / -1" }}>מבחנים</h2>
+          <h2 className="section-title fullWidthTitle" id="more-features-title">מבחנים</h2>
           <article>
             <SportCard onClick={() => setShowSportTest(true)} />
           </article>
           <article>
             <Card
               title="מקצועי"
-              icon={<FaBroadcastTower style={{ color: "#3498db" }} />}
+              icon={<FaBroadcastTower className="iconBroadcast" />}
               //onClick={() => setShowProfessionalTest(true)}
             />
           </article>
           <article>
             <Card
               title="עיוני"
-              icon={<FaBook style={{ color: "#e67e22" }} />}
+              icon={<FaBook className="iconBook" />}
               //onClick={() => setShowTheoryTest(true)}
             />
           </article>
         </section>
         {/* Additional features section */}
         <section className="grid3" aria-labelledby="more-features-title-2">
-          <h2 className="section-title" id="more-features-title-2">הודעות חשובות</h2>
+          <h2 className="section-title fullWidthTitle" id="more-features-title-2">הודעות חשובות</h2>
           <article>
             <Card
               title=""
               icon={null}
               children={
                 <>
-                  <p style={{ fontWeight: "bold", color: "#000000ff" }}>
+                  <p className="importantMsgText">
                     {importantMsg && importantMsg.trim() ? importantMsg : "אין כרגע הודעות"}
                   </p>
                   {isAdmin && (
-                    <div style={{ marginTop: 12 }}>
+                    <div className="adminControls">
                       {!isEditingMsg ? (
                         <button
                           onClick={() => setIsEditingMsg(true)}
-                          style={{
-                            background: "#3498db",
-                            color: "#fff",
-                            border: "none",
-                            borderRadius: 6,
-                            padding: "6px 18px",
-                            fontWeight: "bold",
-                            cursor: "pointer"
-                          }}
+                          className="adminBtn edit"
                         >
                           ערוך הודעה
                         </button>
@@ -252,20 +245,12 @@ export default function App({
                             value={editMsg}
                             onChange={e => setEditMsg(e.target.value)}
                             rows={3}
-                            style={{ width: "100%", fontSize: "1em" }}
+                            className="adminTextarea"
                           />
-                          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                          <div className="adminButtons">
                             <button
                               onClick={handleUpdateMsg}
-                              style={{
-                                background: "#2ecc71",
-                                color: "#fff",
-                                border: "none",
-                                borderRadius: 6,
-                                padding: "6px 18px",
-                                fontWeight: "bold",
-                                cursor: "pointer"
-                              }}
+                              className="adminBtn save"
                             >
                               שמור הודעה
                             </button>
@@ -274,15 +259,7 @@ export default function App({
                                 setIsEditingMsg(false);
                                 setEditMsg(importantMsg);
                               }}
-                              style={{
-                                background: "#e74c3c",
-                                color: "#fff",
-                                border: "none",
-                                borderRadius: 6,
-                                padding: "6px 18px",
-                                fontWeight: "bold",
-                                cursor: "pointer"
-                              }}
+                              className="adminBtn cancel"
                             >
                               ביטול
                             </button>
@@ -316,55 +293,25 @@ export default function App({
         </Modal>
       )}
       {!isAdmin && showNotificationsModal && (
-        <div style={{
-          position: "fixed",
-          top: 60,
-          right: 60,
-          background: "#fff",
-          border: "1px solid #e74c3c",
-          borderRadius: "10px",
-          boxShadow: "0 2px 8px #0002",
-          zIndex: 2000,
-          padding: "18px",
-          minWidth: "260px",
-          maxHeight: notifications.length > 2 ? "320px" : "unset",
-          overflowY: notifications.length > 2 ? "auto" : "visible"
-        }}>
-          <h3 style={{ color: "#000000ff", margin: "0 0 12px 0", textAlign: "center"}}>התראות</h3>
+        <div className="notificationsPopup" style={{ maxHeight: notifications.length > 2 ? "320px" : "unset" }}>
+          <h3 className="notificationsTitle">התראות</h3>
 
           {notifications.length === 0 ? (
-            <div style={{ direction: "rtl", textAlign: "right" }}>אין התראות חדשות.</div>
+            <div className="noNotifications">אין התראות חדשות.</div>
           ) : (
             notifications.map((msgObj, idx) => (
               <div
                 key={msgObj._id || idx}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  direction: "rtl",          // message right-to-left
-                  textAlign: "right",
-                  padding: "10px 0",
-                  borderBottom: idx < notifications.length - 1 ? "1px solid #eee" : "none" // light separator
-                }}
+                className="notificationItem"
+                style={{ borderBottom: idx < notifications.length - 1 ? "1px solid #eee" : "none" }}
               >
-                <div style={{ flex: 1, paddingLeft: 12, wordBreak: "break-word", color: "#000", fontWeight: "bold" }}>
+                <div className="notificationMsg">
                   {msgObj.message}
                 </div>
 
                 <button
                   onClick={() => handleSeenNotification(msgObj._id)}
-                  style={{
-                    marginLeft: 8,            // space between message and button (visually on left)
-                    background: "#e74c3c",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 6,
-                    padding: "6px 14px",
-                    fontWeight: "bold",
-                    cursor: "pointer",
-                    whiteSpace: "nowrap"
-                  }}
+                  className="notificationBtn"
                 >
                   ראיתי
                 </button>
@@ -409,28 +356,11 @@ function SportCard({ onClick }: { onClick: () => void }) {
 // Modal component for displaying modals
 function Modal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return (
-    <div style={{
-      position: "fixed",
-      top: 0, left: 0, right: 0, bottom: 0,
-      background: "#0008",
-      zIndex: 999,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center"
-    }}>
-      <div style={{ position: "relative" }}>
+    <div className="modalOverlay">
+      <div className="modalContent">
         <button
           onClick={onClose}
-          style={{
-            position: "absolute",
-            top: 8,
-            left: 8,
-            background: "transparent",
-            border: "none",
-            fontSize: 24,
-            color: "#333",
-            cursor: "pointer"
-          }}
+          className="modalCloseBtn"
           aria-label="סגור"
         >✖</button>
         {children}

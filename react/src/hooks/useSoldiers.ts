@@ -10,9 +10,9 @@ export function useSoldiers(unitId?: string, isAdmin = false) {
     setLoading(true);
     const url = isAdmin ? "/api/all-users" : `/api/unit/${unitId}/soldiers`;
     fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
-      .then(r => r.json())
-      .then(data => { setSoldiers(data); setLoading(false); })
-      .catch(() => { setError("שגיאה בטעינת החיילים"); setLoading(false); });
+      .then(response => response.json())
+      .then(Data => { setSoldiers(Data); setLoading(false); })
+      .catch(fetchError => { console.error("useSoldiers fetch error:", fetchError); setError("שגיאה בטעינת החיילים"); setLoading(false); });
   }, [unitId, isAdmin]);
 
   return { soldiers, loading, error };

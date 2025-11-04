@@ -28,10 +28,10 @@ export default function AlternatingArticles({
   useEffect(() => {
     let mounted = true;
     fetch(`/api/articles?slot=${slot}`)
-      .then(r => r.json())
-      .then((data: ArticleData[]) => {
+      .then(response => response.json())
+      .then((fetchedData: ArticleData[]) => {
         if (!mounted) return;
-        setArticles(Array.isArray(data) ? data : []);
+        setArticles(Array.isArray(fetchedData) ? fetchedData : []);
       })
       .catch(() => {
         if (!mounted) return;
@@ -43,12 +43,12 @@ export default function AlternatingArticles({
   // Carousel auto-advance
   useEffect(() => {
     if (!articles.length) return;
-    const t = setInterval(() => setCurrent(c => (c + 1) % articles.length), 4000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setCurrent(previousCurrentIndex => (previousCurrentIndex + 1) % articles.length), 4000);
+    return () => clearInterval(timer);
   }, [articles.length]);
 
-  const handleUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleUpload = async (event: React.FormEvent) => {
+    event.preventDefault();
     setUploading(true);
     setError(null);
     try {
@@ -61,7 +61,7 @@ export default function AlternatingArticles({
       });
       if (res.ok) {
         // refresh this slot
-        const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
+        const updated = await fetch(`/api/articles?slot=${slot}`).then(response => response.json());
         setArticles(Array.isArray(updated) && updated.length ? updated : []);
         setNewArticle({ title: "", text: "", image: "", link: "", slot });
         setShowUpload(false);
@@ -74,8 +74,8 @@ export default function AlternatingArticles({
     setUploading(false);
   };
 
-  const handleEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!editArticle || editIdx === null) return;
     setSavingEdit(true);
     setError(null);
@@ -107,7 +107,7 @@ export default function AlternatingArticles({
       }
 
       if (res && res.ok) {
-        const updated = await fetch(`/api/articles?slot=${slot}`).then(r => r.json());
+        const updated = await fetch(`/api/articles?slot=${slot}`).then(response => response.json());
         setArticles(Array.isArray(updated) && updated.length ? updated : []);
         setEditIdx(null);
         setEditArticle(null);
@@ -143,7 +143,7 @@ export default function AlternatingArticles({
               <button onClick={() => { setEditIdx(current); setEditArticle(articles[current]); setShowUpload(false); }} style={{ padding: "6px 12px" }}>
                 ערוך
               </button>
-              <button onClick={() => setShowUpload(s => !s)} style={{ padding: "6px 12px" }}>
+              <button onClick={() => setShowUpload(previousShow => !previousShow)} style={{ padding: "6px 12px" }}>
                 {showUpload ? "סגור העלאה" : "העלאת מאמר חדש"}
               </button>
             </div>
@@ -154,15 +154,21 @@ export default function AlternatingArticles({
       )}
 
       <div className="article-dots">
-        {articles.map((_, idx) => <span key={idx} onClick={() => setCurrent(idx)} className={`article-dot${idx === current ? " active" : ""}`} />)}
+        {articles.map((_articleItem, index) => (
+          <span
+            key={index}
+            onClick={() => setCurrent(index)}
+            className={`article-dot${index === current ? " active" : ""}`}
+          />
+        ))}
       </div>
 
       {isAdmin && showUpload && (
         <form onSubmit={handleUpload} style={{ marginTop: 12 }}>
-          <input required placeholder="כותרת" value={newArticle.title} onChange={e => setNewArticle(a => ({ ...a, title: e.target.value }))} />
-          <input placeholder="טקסט" value={newArticle.text} onChange={e => setNewArticle(a => ({ ...a, text: e.target.value }))} />
-          <input required placeholder="קישור לתמונה" value={newArticle.image} onChange={e => setNewArticle(a => ({ ...a, image: e.target.value }))} />
-          <input required placeholder="קישור לכתבה" value={newArticle.link} onChange={e => setNewArticle(a => ({ ...a, link: e.target.value }))} />
+          <input required placeholder="כותרת" value={newArticle.title} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, title: event.target.value }))} />
+          <input placeholder="טקסט" value={newArticle.text} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, text: event.target.value }))} />
+          <input required placeholder="קישור לתמונה" value={newArticle.image} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, image: event.target.value }))} />
+          <input required placeholder="קישור לכתבה" value={newArticle.link} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, link: event.target.value }))} />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button type="submit" disabled={uploading}>{uploading ? "מעלה..." : "העלה מאמר"}</button>
             <button type="button" onClick={() => setShowUpload(false)}>ביטול</button>
@@ -173,10 +179,10 @@ export default function AlternatingArticles({
 
       {isAdmin && editArticle && (
         <form onSubmit={handleEdit} style={{ marginTop: 12 }}>
-          <input required value={editArticle.title} onChange={e => setEditArticle(a => a ? { ...a, title: e.target.value } : null)} />
-          <input value={editArticle.text || ""} onChange={e => setEditArticle(a => a ? { ...a, text: e.target.value } : null)} />
-          <input required value={editArticle.image} onChange={e => setEditArticle(a => a ? { ...a, image: e.target.value } : null)} />
-          <input required value={editArticle.link} onChange={e => setEditArticle(a => a ? { ...a, link: e.target.value } : null)} />
+          <input required value={editArticle.title} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, title: event.target.value } : null)} />
+          <input value={editArticle.text || ""} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, text: event.target.value } : null)} />
+          <input required value={editArticle.image} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, image: event.target.value } : null)} />
+          <input required value={editArticle.link} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, link: event.target.value } : null)} />
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <button type="submit" disabled={savingEdit}>{savingEdit ? "שומר..." : "שמור"}</button>
             <button type="button" onClick={() => { setEditIdx(null); setEditArticle(null); }}>ביטול</button>

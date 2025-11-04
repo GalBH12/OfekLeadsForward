@@ -1,0 +1,307 @@
+/* Overlay */
+.soldierModalOverlay{
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  direction: rtl;
+}
+
+/* Panel */
+.soldierModalPanel{
+  background: #fff;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  overflow: auto;
+  position: relative;
+  box-shadow: none;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+/* Close button */
+.soldierModalClose{
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  z-index: 10;
+  background: transparent;
+  border: none;
+  font-size: 40px;
+  cursor: pointer;
+  padding: 6px;
+  line-height: 1;
+}
+
+/* Center wrapper and inner content */
+.soldierCenterWrapper{
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.soldierInner{
+  width: 100%;
+  max-width: 900px;
+  box-sizing: border-box;
+}
+
+/* Avatar */
+.soldierAvatarImg{
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.soldierAvatarPlaceholder{
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.avatarEmoji{
+  font-size: 80px;
+}
+
+/* Heading and info rows */
+.soldierName{
+  margin: 6px 0 4px;
+}
+
+.soldierInfoRow{
+  margin-bottom: 4px;
+}
+
+/* Action buttons */
+.actionButtons{
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+  width: 100%;
+}
+
+.actionButton{
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.actionButtonBlue{ background: #3498db; }
+.actionButtonGreen{ background: #27ae60; }
+
+/* Boxes for motivation/sport */
+.motivationBox, .sportBox{
+  margin-top: 12px;
+  text-align: right;
+  width: 92%;
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.errorText{ color: red; }
+
+/* Lists */
+.noList{
+  padding-right: 0;
+  margin-right: 0;
+  list-style: none;
+}
+
+.listItem{
+  margin-bottom: 16px;
+}
+
+.listQuestion{
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+/* Results */
+.resultPassed{ color: green; }
+.resultFailed{ color: red; }
+
+/* uploader wrapper spacing from bottom */
+.uploaderWrap{
+  margin-top: 12px;
+  margin-bottom: 35px;
+}
+
+/* Overlay */
+.soldierModalOverlay{
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  direction: rtl;
+}
+
+/* Panel */
+.soldierModalPanel{
+  background: #fff;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  overflow: auto;
+  position: relative;
+  box-shadow: none;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+/* Close button */
+.soldierModalClose{
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  z-index: 10;
+  background: transparent;
+  border: none;
+  font-size: 40px;
+  cursor: pointer;
+  padding: 6px;
+  line-height: 1;
+}
+
+/* Center wrapper and inner content */
+.soldierCenterWrapper{
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.soldierInner{
+  width: 100%;
+  max-width: 900px;
+  box-sizing: border-box;
+}
+
+/* Avatar */
+.soldierAvatarImg{
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.soldierAvatarPlaceholder{
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.avatarEmoji{
+  font-size: 80px;
+}
+
+/* Heading and info rows */
+.soldierName{
+  margin: 6px 0 4px;
+}
+
+.soldierInfoRow{
+  margin-bottom: 4px;
+}
+
+/* Action buttons */
+.actionButtons{
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+  width: 100%;
+}
+
+.actionButton{
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.actionButtonBlue{ background: #3498db; }
+.actionButtonGreen{ background: #27ae60; }
+
+/* Boxes for motivation/sport */
+.motivationBox, .sportBox{
+  margin-top: 12px;
+  text-align: right;
+  width: 92%;
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.errorText{ color: red; }
+
+/* Lists */
+.noList{
+  padding-right: 0;
+  margin-right: 0;
+  list-style: none;
+}
+
+.listItem{
+  margin-bottom: 16px;
+}
+
+.listQuestion{
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+/* Results */
+.resultPassed{ color: green; }
+.resultFailed{ color: red; }
+
+/* uploader wrapper spacing from bottom */
+.uploaderWrap{
+  margin-top: 12px;
+  margin-bottom: 35px;
+}

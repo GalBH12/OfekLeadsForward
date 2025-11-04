@@ -1,0 +1,144 @@
+.uploaderContainer{
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  text-align: right;
+  width: 100%;
+  max-width: 700px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  direction: rtl;
+  padding: 0 8px;
+}
+
+.docSection{
+  border: 1px solid #eee;
+  padding: 10px;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.docTitle{
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.uploadButtonContainer{
+  margin-bottom: 6px;
+}
+
+.filenameLine{
+  margin-top: 6px;
+  margin-bottom: 8px;
+}
+
+.filenameLink{
+  display: block;
+  color: #1a73e8;
+  text-decoration: none;
+}
+
+.filenameLink:hover{
+  text-decoration: underline;
+}
+
+.filenamePrivate{
+  color: #444;
+  font-size: 13px;
+}
+
+.privateTag{
+  color: #999;
+  margin-left: 8px;
+}
+
+.noFile{
+  color: #666;
+}
+
+.nameEditorRow{
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.textInput{
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.hiddenFileInput{
+  display: none;
+}
+
+.noteBlock{
+  margin-top: 8px;
+  color: #222;
+  background: #fafafa;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.noteTitle{
+  font-size: 13px;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.noteSection{
+  margin-bottom: 6px;
+}
+
+.noteHeading{
+  font-weight: bold;
+}
+
+.noteText{
+  white-space: pre-wrap;
+}
+
+.commanderNotes{
+  margin-top: 8px;
+}
+
+.notesHeading{
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.notesGrid{
+  display: grid;
+  gap: 8px;
+}
+
+.fieldHeading{
+  font-size: 13px;
+  margin-bottom: 4px;
+  font-weight: bold;
+}
+
+.textarea{
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  max-height: 96px;
+  resize: vertical;
+  font-size: 14px;
+}
+
+.saveNotesRow{
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-start;
+}

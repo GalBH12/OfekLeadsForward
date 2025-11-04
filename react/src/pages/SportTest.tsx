@@ -12,43 +12,43 @@ interface TestResult {
   time: string;
   pushUps: number;
   date: string;
-  passed?: boolean; // <-- add this
+  passed?: boolean;
 }
 
 const PASS_TIME_MALE = "16:44";
 const PASS_TIME_FEMALE = "21:00";
 
-function formatTime(sec: number) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+function formatTime(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes < 10 ? "0" : ""}${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
 }
 
 // Calculate distance between two GPS points (Haversine formula)
 function calcDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const R = 6371; // km
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+  const earthRadiusKm = 6371; // kilometers
+  const deltaLat = (lat2 - lat1) * Math.PI / 180;
+  const deltaLon = (lon2 - lon1) * Math.PI / 180;
+  const haversineA =
+    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
     Math.cos(lat1 * Math.PI / 180) *
       Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+      Math.sin(deltaLon / 2) *
+      Math.sin(deltaLon / 2);
+  const angularDistance = 2 * Math.atan2(Math.sqrt(haversineA), Math.sqrt(1 - haversineA));
+  return earthRadiusKm * angularDistance;
 }
 
 function didPassTest(gender: "זכר" | "נקבה", distance: number, time: string) {
   // Must run at least 2km
   if (distance < 2) return false;
   // Compare time (format mm:ss)
-  const [min, sec] = time.split(":").map(Number);
-  const totalSec = min * 60 + sec;
-  const passSec = gender === "זכר"
+  const [minutes, seconds] = time.split(":").map(Number);
+  const totalSeconds = minutes * 60 + seconds;
+  const passSeconds = gender === "זכר"
     ? 16 * 60 + 44
     : 21 * 60 + 0;
-  return totalSec <= passSec;
+  return totalSeconds <= passSeconds;
 }
 
 const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
@@ -78,7 +78,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
   // Timer functions
   const startTimer = () => {
     setRunning(true);
-    intervalRef.current = window.setInterval(() => setTimer(t => t + 1), 1000);
+    intervalRef.current = window.setInterval(() => setTimer(previousTime => previousTime + 1), 1000);
   };
   const stopTimer = () => {
     setRunning(false);
@@ -116,13 +116,13 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
       watchIdRef.current = navigator.geolocation.watchPosition(
         pos => {
           const { latitude, longitude } = pos.coords;
-          setPositions(prev => {
-            if (prev.length > 0) {
-              const last = prev[prev.length - 1];
-              const d = calcDistance(last.lat, last.lon, latitude, longitude);
-              setDistance(dist => dist + d);
+          setPositions(previousPositions => {
+            if (previousPositions.length > 0) {
+              const last = previousPositions[previousPositions.length - 1];
+              const increment = calcDistance(last.lat, last.lon, latitude, longitude);
+              setDistance(dist => dist + increment);
             }
-            return [...prev, { lat: latitude, lon: longitude }];
+            return [...previousPositions, { lat: latitude, lon: longitude }];
           });
         },
         err => {
@@ -220,17 +220,17 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     const token = localStorage.getItem("token");
     if (token) {
       try {
-        const res = await fetch("/api/sport-tests/me", {
+        const response = await fetch("/api/sport-tests/me", {
           headers: { Authorization: `Bearer ${token}` },
           credentials: "include"
         });
-        if (res.ok) {
-          const serverResults = await res.json();
-          const mapped: TestResult[] = serverResults.map((r: any) => ({
-            distance: r.distance,
-            time: r.time,
-            pushUps: r.pushUps ?? 0,
-            date: new Date(r.date ?? r.createdAt).toLocaleString("he-IL")
+        if (response.ok) {
+          const serverResults = await response.json();
+          const mapped: TestResult[] = serverResults.map((record: any) => ({
+            distance: record.distance,
+            time: record.time,
+            pushUps: record.pushUps ?? 0,
+            date: new Date(record.date ?? record.createdAt).toLocaleString("he-IL")
           }));
           setResults(mapped);
         }
@@ -291,17 +291,17 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           <h4 style={{ margin: "8px 0" }}>תוצאות אחרונות:</h4>
           {results.length === 0 && <div>אין תוצאות שמורות.</div>}
           <ul className="sport-test-result-list">
-            {results.slice(0).reverse().map((res, idx) => (
+            {results.slice(0).reverse().map((resultItem, idx) => (
               <li key={idx} className="sport-test-result-item">
                 <div>
-                  <strong>מבחן {idx + 1} ({res.date}):</strong>
+                  <strong>מבחן {idx + 1} ({resultItem.date}):</strong>
                 </div>
-                <div>מרחק: {res.distance} ק״מ</div>
-                <div>זמן: {res.time}</div>
-                <div>שכיבות סמיכה: {res.pushUps}</div>
+                <div>מרחק: {resultItem.distance} ק״מ</div>
+                <div>זמן: {resultItem.time}</div>
+                <div>שכיבות סמיכה: {resultItem.pushUps}</div>
                 <div>
                   תוצאה:{" "}
-                  {didPassTest(gender, res.distance, res.time)
+                  {didPassTest(gender, resultItem.distance, resultItem.time)
                     ? <span style={{ color: "green" }}>עברת</span>
                     : <span style={{ color: "red" }}>לא עברת</span>
                   }

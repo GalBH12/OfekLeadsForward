@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import type { Soldier, DocEntry } from "../types";
 import DocumentUploader from "./DocumentUploader";
 import PdfViewer from "../components/PdfViewer";
+import "../styles/SoldierModal.css";
 
 const SoldierModal: React.FC<{
   soldier: Soldier;
@@ -13,10 +14,10 @@ const SoldierModal: React.FC<{
 
   const getCurrentUserId = (): string | undefined => {
     try {
-      const raw = localStorage.getItem("user");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && (parsed._id || parsed.id)) return parsed._id ?? parsed.id;
+      const rawUser = localStorage.getItem("user");
+      if (rawUser) {
+        const parsedUser = JSON.parse(rawUser);
+        if (parsedUser && (parsedUser._id || parsedUser.id)) return parsedUser._id ?? parsedUser.id;
       }
     } catch {}
     const token = localStorage.getItem("token");
@@ -26,7 +27,7 @@ const SoldierModal: React.FC<{
       const json = decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
-          .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
           .join("")
       );
       const obj = JSON.parse(json);
@@ -41,17 +42,17 @@ const SoldierModal: React.FC<{
 
   // If the current user is the owner, fetch /api/soldier/:id/documents so they see commander notes
   useEffect(() => {
-    const currentId = getCurrentUserId();
+    const currentUserId = getCurrentUserId();
     const token = localStorage.getItem("token");
-    if (!currentId || String(currentId) !== String(soldier._id)) return;
+    if (!currentUserId || String(currentUserId) !== String(soldier._id)) return;
     let mounted = true;
     fetch(`/api/soldier/${soldier._id}/documents`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!mounted || !data) return;
-        setLocalSoldier(prev => ({ ...prev, documents: data }));
+      .then(response => response.ok ? response.json() : null)
+      .then(docData => {
+        if (!mounted || !docData) return;
+        setLocalSoldier(previous => ({ ...previous, documents: docData }));
       })
       .catch(() => {});
     return () => { mounted = false; };
@@ -83,11 +84,11 @@ const SoldierModal: React.FC<{
     setLoadingSportResults(true);
     setErrorSportResults(null);
     try {
-      const res = await fetch(`/api/sport-tests/${soldierId}`, {
+      const response = await fetch(`/api/sport-tests/${soldierId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
-      if (res.ok) {
-        const data = await res.json();
+      if (response.ok) {
+        const data = await response.json();
         setSportResults(data);
       } else {
         setErrorSportResults("שגיאה בטעינת תוצאות הספורט");
@@ -100,117 +101,63 @@ const SoldierModal: React.FC<{
 
   return (
     <div
-      // full-screen overlay
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 10000,
-        background: "rgba(0,0,0,0.6)",
-        display: "flex",
-        alignItems: "stretch",   // allow content to fill vertically
-        justifyContent: "center",
-        padding: 0,              // zero padding so inner panel can be edge-to-edge
-      }}
+      className="soldierModalOverlay"
       onClick={onClose}
     >
       <div
-        // full-screen panel
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: "#fff",
-          width: "100%",
-          height: "100%",
-          maxWidth: "100%",
-          maxHeight: "100%",
-          borderRadius: 0,
-          overflow: "auto",
-          position: "relative",
-          boxShadow: "none",
-          padding: 20,
-        }}
+        onClick={(event) => event.stopPropagation()}
+        className="soldierModalPanel"
       >
         {/* close button in top-left */}
         <button
           onClick={onClose}
-          style={{
-            position: "absolute",
-            top: 12,
-            left: 12,
-            right: "auto",
-            zIndex: 10,
-            background: "transparent",
-            border: "none",
-            fontSize: 40,
-            cursor: "pointer",
-            padding: 6,
-            lineHeight: 1
-          }}
+          className="soldierModalClose"
           aria-label="Close"
         >
           ×
         </button>
 
-        {/* center wrapper: keeps buttons centered but makes opened boxes fit the modal width */}
-        <div style={{ paddingTop: 8, display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <div style={{ width: "100%", maxWidth: 900 }}>
+        {/* center wrapper */}
+        <div className="soldierCenterWrapper">
+          <div className="soldierInner">
 
            {localSoldier.avatar && localSoldier._id && !modalImgError ? (
              <img
                src={`/api/profile/avatar/${localSoldier._id}`}
                alt="avatar"
-               style={{ width: 140, height: 140, borderRadius: "50%", objectFit: "cover", marginBottom: 12 }}
+               className="soldierAvatarImg"
                onError={() => setModalImgError(true)}
              />
            ) : (
-             <div style={{ width: 140, height: 140, borderRadius: "50%", background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
-               <span role="img" aria-label="avatar" style={{ fontSize: 80 }}>👤</span>
+             <div className="soldierAvatarPlaceholder">
+               <span role="img" aria-label="avatar" className="avatarEmoji">👤</span>
              </div>
            )}
 
-           <h3 style={{ margin: "6px 0 4px" }}>{localSoldier.displayName}</h3>
-           <div><strong>מייל:</strong> {localSoldier.email}</div>
-           <div><strong>מסגרת:</strong> {localSoldier.unitId || ""}</div>
-           <div><strong>מגדר:</strong> {localSoldier.gender || ""}</div>
-           <div><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
-           <div><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
-           <div><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
-           <div><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
+           <h3 className="soldierName">{localSoldier.displayName}</h3>
+           <div className="soldierInfoRow"><strong>מייל:</strong> {localSoldier.email}</div>
+           <div className="soldierInfoRow"><strong>מסגרת:</strong> {localSoldier.unitId || ""}</div>
+           <div className="soldierInfoRow"><strong>מגדר:</strong> {localSoldier.gender || ""}</div>
+           <div className="soldierInfoRow"><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
+           <div className="soldierInfoRow"><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
+           <div className="soldierInfoRow"><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
+           <div className="soldierInfoRow"><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
 
-           {/* buttons: make them stretch to the same width as the boxes they open */}
-           <div style={{ display: "flex", gap: 8, margin: "16px 0", width: "100%" }}>
+           {/* buttons */}
+           <div className="actionButtons">
              <button
-               style={{
-                 flex: 1,
-                 minWidth: 0,
-                 background: "#3498db",
-                 color: "#fff",
-                 border: "none",
-                 borderRadius: "6px",
-                 padding: "10px 12px",
-                 fontWeight: "bold",
-                 cursor: "pointer"
-               }}
+               className="actionButton actionButtonBlue"
                onClick={() => { setShowMotivation(prev => !prev); setShowSportResults(false); }}
              >
                מוטיבציה
              </button>
 
              <button
-               style={{
-                 flex: 1,
-                 minWidth: 0,
-                 background: "#27ae60",
-                 color: "#fff",
-                 border: "none",
-                 borderRadius: "6px",
-                 padding: "10px 12px",
-                 fontWeight: "bold",
-                 cursor: "pointer"
-               }}
+               className="actionButton actionButtonGreen"
                onClick={() => {
-                 const id = localSoldier._id ?? soldier._id;
-                 if (!id) return;
-                 if (!showSportResults) fetchSportResults(id);
+                 const soldierIdToUse = localSoldier._id ?? soldier._id;
+                 if (!soldierIdToUse) return;
+                 if (!showSportResults) fetchSportResults(soldierIdToUse);
                  setShowSportResults(prev => !prev);
                  setShowMotivation(false);
                }}
@@ -220,14 +167,14 @@ const SoldierModal: React.FC<{
            </div>
 
            {showMotivation && (
-             <div style={{ marginTop: 12, textAlign: "right", width: "92%", maxHeight: 400, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "12px" }}>
+             <div className="motivationBox">
                <h3>תשובות מוטיבציה:</h3>
                {localSoldier.motivationForm ? (
-                 <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                   {Object.entries(localSoldier.motivationForm).map(([key, value]) => (
-                     <li key={key} style={{ marginBottom: "16px", listStyle: "none" }}>
-                       <div style={{ fontWeight: "bold" }}>{motivationQuestions[key] || key}</div>
-                       <div>{String(value).split(",").map((part, idx) => <div key={idx}>{part.trim()}</div>)}</div>
+                 <ul className="noList">
+                   {Object.entries(localSoldier.motivationForm).map(([questionKey, answerValue]) => (
+                     <li key={questionKey} className="listItem">
+                       <div className="listQuestion">{motivationQuestions[questionKey] || questionKey}</div>
+                       <div>{String(answerValue).split(",").map((part, partIndex) => <div key={partIndex}>{part.trim()}</div>)}</div>
                      </li>
                    ))}
                  </ul>
@@ -236,23 +183,23 @@ const SoldierModal: React.FC<{
            )}
 
            {showSportResults && (
-             <div style={{ marginTop: 12, textAlign: "right", width: "100%", maxHeight: 400, overflowY: "auto", border: "1px solid #eee", borderRadius: 8, padding: "12px" }}>
+             <div className="sportBox">
                <h3>תוצאות מבחן ספורט:</h3>
                {loadingSportResults ? (
                  <div>טוען...</div>
                ) : errorSportResults ? (
-                 <div style={{ color: "red" }}>{errorSportResults}</div>
+                 <div className="errorText">{errorSportResults}</div>
                ) : sportResults.length === 0 ? (
                  <div>אין תוצאות שמורות.</div>
                ) : (
-                 <ul style={{ paddingRight: 0, marginRight: 0 }}>
-                   {sportResults.map((res, idx) => (
-                     <li key={idx} style={{ marginBottom: "16px", listStyle: "none" }}>
-                       <div><strong>מבחן {idx + 1} ({new Date(res.date ?? res.createdAt).toLocaleString("he-IL")}):</strong></div>
-                       <div>מרחק: {res.distance} ק״מ</div>
-                       <div>זמן: {res.time}</div>
-                       <div>שכיבות סמיכה: {res.pushUps ?? 0}</div>
-                       <div>תוצאה: {res.passed ? <span style={{ color: "green" }}>עבר</span> : <span style={{ color: "red" }}>לא עבר</span>}</div>
+                 <ul className="noList">
+                   {sportResults.map((resultItem, resultIndex) => (
+                     <li key={resultIndex} className="listItem">
+                       <div><strong>מבחן {resultIndex + 1} ({new Date(resultItem.date ?? resultItem.createdAt).toLocaleString("he-IL")}):</strong></div>
+                       <div>מרחק: {resultItem.distance} ק״מ</div>
+                       <div>זמן: {resultItem.time}</div>
+                       <div>שכיבות סמיכה: {resultItem.pushUps ?? 0}</div>
+                       <div>תוצאה: {resultItem.passed ? <span className="resultPassed">עבר</span> : <span className="resultFailed">לא עבר</span>}</div>
                      </li>
                    ))}
                  </ul>
@@ -261,17 +208,17 @@ const SoldierModal: React.FC<{
            )}
 
           { (localSoldier._id ?? soldier._id) ? (
-            <div style={{ marginTop: 12, marginBottom: 35 /* gap from interview box to bottom */ }}>
+            <div className="uploaderWrap">
               <DocumentUploader
                  soldierId={localSoldier._id ?? soldier._id!}
                  docs={localSoldier.documents || {}}
                  onUploaded={(type, entry) => {
                    // update modal immediately
-                   setLocalSoldier(s => ({ ...s, documents: { ...(s.documents||{}), [type]: entry } }));
+                   setLocalSoldier(previousSoldier => ({ ...previousSoldier, documents: { ...(previousSoldier.documents||{}), [type]: entry } }));
                    // propagate to parent page (updates list + selectedSoldier)
                    onDocUploaded?.(type, entry);
                  }}
-                 openViewer={url => setViewingUrl(url)}
+                 openViewer={viewerUrl => setViewingUrl(viewerUrl)}
               />
             </div>
           ) : null}

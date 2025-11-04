@@ -1,0 +1,253 @@
+/* Titles and full-width elements */
+.fullWidthTitle {
+  grid-column: 1 / -1;
+}
+
+/* article spacing used for the two AlternatingArticles */
+.articleFull {
+  grid-column: 1 / -1;
+}
+.articleSpacing {
+  margin-bottom: 16px;
+}
+
+/* Important message card */
+.importantMsgText {
+  font-weight: bold;
+  color: #000000ff;
+}
+
+/* Admin controls for editing message */
+.adminControls {
+  margin-top: 12px;
+}
+.adminTextarea {
+  width: 100%;
+  font-size: 1em;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+.adminButtons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.adminBtn {
+  background: #3498db;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.adminBtn.save { background: #2ecc71; }
+.adminBtn.cancel { background: #e74c3c; }
+.adminBtn.edit { background: #3498db; }
+
+/* Notifications popup */
+.notificationsPopup {
+  position: fixed;
+  top: 60px;
+  right: 60px;
+  background: #fff;
+  border: 1px solid #e74c3c;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #0002;
+  z-index: 2000;
+  padding: 18px;
+  min-width: 260px;
+  overflow-y: auto;
+  direction: rtl;
+  text-align: right;
+}
+.notificationsTitle {
+  color: #000000ff;
+  margin: 0 0 12px 0;
+  text-align: center;
+}
+.noNotifications {
+  direction: rtl;
+  text-align: right;
+}
+.notificationItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  word-break: break-word;
+}
+.notificationMsg {
+  flex: 1;
+  padding-left: 12px;
+  color: #000;
+  font-weight: bold;
+}
+.notificationBtn {
+  margin-left: 8px;
+  background: #e74c3c;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-weight: bold;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Modal */
+.modalOverlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modalContent {
+  position: relative;
+}
+.modalCloseBtn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  color: #333;
+  cursor: pointer;
+}
+
+/* icon color helpers */
+.iconBroadcast { color: #3498db; }
+.iconBook { color: #e67e22; }
+
+/* Titles and full-width elements */
+.fullWidthTitle {
+  grid-column: 1 / -1;
+}
+
+/* article spacing used for the two AlternatingArticles */
+.articleFull {
+  grid-column: 1 / -1;
+}
+.articleSpacing {
+  margin-bottom: 16px;
+}
+
+/* Important message card */
+.importantMsgText {
+  font-weight: bold;
+  color: #000000ff;
+}
+
+/* Admin controls for editing message */
+.adminControls {
+  margin-top: 12px;
+}
+.adminTextarea {
+  width: 100%;
+  font-size: 1em;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+.adminButtons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.adminBtn {
+  background: #3498db;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.adminBtn.save { background: #2ecc71; }
+.adminBtn.cancel { background: #e74c3c; }
+.adminBtn.edit { background: #3498db; }
+
+/* Notifications popup */
+.notificationsPopup {
+  position: fixed;
+  top: 60px;
+  right: 60px;
+  background: #fff;
+  border: 1px solid #e74c3c;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #0002;
+  z-index: 2000;
+  padding: 18px;
+  min-width: 260px;
+  overflow-y: auto;
+  direction: rtl;
+  text-align: right;
+}
+.notificationsTitle {
+  color: #000000ff;
+  margin: 0 0 12px 0;
+  text-align: center;
+}
+.noNotifications {
+  direction: rtl;
+  text-align: right;
+}
+.notificationItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  word-break: break-word;
+}
+.notificationMsg {
+  flex: 1;
+  padding-left: 12px;
+  color: #000;
+  font-weight: bold;
+}
+.notificationBtn {
+  margin-left: 8px;
+  background: #e74c3c;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-weight: bold;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Modal */
+.modalOverlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modalContent {
+  position: relative;
+}
+.modalCloseBtn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  color: #333;
+  cursor: pointer;
+}
+
+/* icon color helpers */
+.iconBroadcast { color: #3498db; }
+.iconBook { color: #e67e22; }

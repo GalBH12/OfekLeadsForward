@@ -10,9 +10,9 @@ export default function UnitBlock({
   unitName: string;
   soldiers: Soldier[];
   commander?: Soldier;
-  onSelect: (s: Soldier) => void;
+  onSelect: (soldier: Soldier) => void;
 }) {
-  const soldiersWithoutCommander = soldiers.filter(s => s.role !== "commander");
+  const soldiersWithoutCommander = soldiers.filter(soldier => soldier.role !== "commander");
   return (
     <div style={{ marginBottom: 32 }}>
       <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
@@ -26,7 +26,7 @@ export default function UnitBlock({
         </div>
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 16 }}>
-        {soldiersWithoutCommander.map(s => <SoldierCard key={s._id} soldier={s} onClick={onSelect} />)}
+        {soldiersWithoutCommander.map(soldier => <SoldierCard key={soldier._id} soldier={soldier} onClick={onSelect} />)}
       </div>
     </div>
   );

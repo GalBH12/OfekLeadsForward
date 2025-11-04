@@ -33,7 +33,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
       const token = localStorage.getItem("token");
       if (token) {
         const payload = token.split(".")[1] || "";
-        const json = JSON.parse(decodeURIComponent(atob(payload.replace(/-/g, "+").replace(/_/g, "/")).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")));
+        const json = JSON.parse(decodeURIComponent(atob(payload.replace(/-/g, "+").replace(/_/g, "/")).split("").map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2)).join("")));
         return {
           role: (json.role || json.Role || "").toString().toLowerCase() || undefined,
           unitId: (json.unitId || json.unit || json.unit_id || "").toString().trim() || undefined
@@ -52,15 +52,15 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
     let mounted = true;
     (async () => {
       try {
-        const t = localStorage.getItem("token");
-        if (!t) return;
-        const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${t}` } });
+        const token = localStorage.getItem("token");
+        if (!token) return;
+        const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) return;
         const me = await res.json();
         if (!mounted) return;
         setViewerRole((me.role || me.Role || "").toString().toLowerCase() || undefined);
         setViewerUnitId((me.unitId || me.unit || "").toString().trim() || undefined);
-      } catch {}
+      } catch (error) {}
     })();
     return () => { mounted = false; };
   }, []);
@@ -70,14 +70,14 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
   // update soldier in-memory + persist small cache to localStorage
   const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
-    setSoldiers(prev => {
-      const next = prev.map(s => s._id === soldierId ? { ...s, documents: { ...(s.documents || {}), [type]: entry } } : s);
+    setSoldiers(previousSoldiers => {
+      const next = previousSoldiers.map(s => s._id === soldierId ? { ...s, documents: { ...(s.documents || {}), [type]: entry } } : s);
       try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(next)); } catch {}
       return next;
     });
-    setSelectedSoldier(prev => {
-      if (!prev || prev._id !== soldierId) return prev;
-      return { ...prev, documents: { ...(prev.documents || {}), [type]: entry } };
+    setSelectedSoldier(previousSelected => {
+      if (!previousSelected || previousSelected._id !== soldierId) return previousSelected;
+      return { ...previousSelected, documents: { ...(previousSelected.documents || {}), [type]: entry } };
     });
   };
 
@@ -95,20 +95,20 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
       const url = isAdmin ? `/api/all-users` : `/api/unit/${unitId}/soldiers`;
       try {
         const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-        const data = await res.json();
+        const fetchedData = await res.json();
         if (!mounted) return;
-        setSoldiers(data);
-        try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(data)); } catch {}
+        setSoldiers(fetchedData);
+        try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(fetchedData)); } catch {}
 
         // if admin view, derive commanders map from returned users
         if (isAdmin) {
           const commanderMap: Record<string, Soldier> = {};
-          (data || []).forEach((user: Soldier) => {
+          (fetchedData || []).forEach((user: Soldier) => {
             if (user.role === "commander" && user.unitId) commanderMap[user.unitId] = user;
           });
           if (mounted) setCommanders(commanderMap);
         }
-      } catch (e) {
+      } catch (fetchError) {
         // ignore / show fallback
       } finally {
         if (mounted) setLoading(false);
@@ -127,8 +127,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
           src={avatarUrl}
           alt="avatar"
           style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
-          onError={e => {
-            (e.currentTarget as HTMLImageElement).style.display = "none";
+          onError={event => {
+            (event.currentTarget as HTMLImageElement).style.display = "none";
           }}
         />
       );
@@ -147,49 +147,49 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
   // Group soldiers by unitId (for admin, this is all units)
   const groupedSoldiers: Record<string, Soldier[]> = {};
-  soldiers.forEach(soldier => {
-    if (soldier.role === "admin") return;
-    const key = soldier.unitId ?? "לא ידוע";
+  soldiers.forEach(soldierItem => {
+    if (soldierItem.role === "admin") return;
+    const key = soldierItem.unitId ?? "לא ידוע";
     if (!groupedSoldiers[key]) groupedSoldiers[key] = [];
-    groupedSoldiers[key].push(soldier);
+    groupedSoldiers[key].push(soldierItem);
   });
- 
+
   // Filter by search (name or unit)
   const filteredGroupedSoldiers: Record<string, Soldier[]> = {};
   Object.entries(groupedSoldiers).forEach(([unitName, soldiersInUnit]) => {
-    const q = search.toLowerCase();
-    const filtered = soldiersInUnit.filter(s =>
-      (s.displayName || "").toLowerCase().includes(q) ||
-      ((s.unitId || "").toLowerCase().includes(q))
+    const queryLower = search.toLowerCase();
+    const filtered = soldiersInUnit.filter(soldierInUnit =>
+      (soldierInUnit.displayName || "").toLowerCase().includes(queryLower) ||
+      ((soldierInUnit.unitId || "").toLowerCase().includes(queryLower))
     );
-     if (filtered.length > 0) {
-       filteredGroupedSoldiers[unitName] = filtered;
-     }
-   });
- 
-   // after groupedSoldiers is computed
-   const searchTrim = search.trim();
-   const searchLower = searchTrim.toLowerCase();
+    if (filtered.length > 0) {
+      filteredGroupedSoldiers[unitName] = filtered;
+    }
+  });
 
-   // detect if the search refers to a unit (מסגרת) by matching unit names/ids
-   const matchingUnitNames = searchTrim
-     ? Object.keys(groupedSoldiers).filter(u => u.toLowerCase().includes(searchLower))
-     : [];
+  // after groupedSoldiers is computed
+  const searchTrim = search.trim();
+  const searchLower = searchTrim.toLowerCase();
 
-   const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
+  // detect if the search refers to a unit (מסגרת) by matching unit names/ids
+  const matchingUnitNames = searchTrim
+    ? Object.keys(groupedSoldiers).filter(unitName => unitName.toLowerCase().includes(searchLower))
+    : [];
 
-   // soldier search results (exclude admin/commander)
-   const searchResults: Soldier[] = searchTrim
-     ? soldiers.filter(s =>
-         s.role !== "admin" &&
-         s.role !== "commander" &&
-         s.displayName.toLowerCase().includes(searchLower)
-       )
-     : [];
+  const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
+
+  // soldier search results (exclude admin/commander)
+  const searchResults: Soldier[] = searchTrim
+    ? soldiers.filter(soldierItem =>
+        soldierItem.role !== "admin" &&
+        soldierItem.role !== "commander" &&
+        soldierItem.displayName.toLowerCase().includes(searchLower)
+      )
+    : [];
 
   // helper to render a single unit block (reuse existing layout)
   const renderUnitBlock = (unitName: string, soldiersInUnit: Soldier[]) => {
-    const soldiersWithoutCommander = soldiersInUnit.filter(s => s.role !== "commander");
+    const soldiersWithoutCommander = soldiersInUnit.filter(soldierInUnit => soldierInUnit.role !== "commander");
     return (
       <div key={unitName} style={{ marginBottom: 32 }}>
         <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
@@ -247,8 +247,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
             gap: 16,
           }}
         >
-          {soldiersWithoutCommander.map(soldier => (
-            <SoldierCard key={soldier._id} soldier={soldier} onClick={(s) => { openSoldier(s); }} />
+          {soldiersWithoutCommander.map(soldierCard => (
+            <SoldierCard key={soldierCard._id} soldier={soldierCard} onClick={clickedSoldier => openSoldier(clickedSoldier)} />
           ))}
         </div>
       </div>
@@ -256,28 +256,28 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   };
 
   // replace in render where you setSelectedSoldier(s) with this helper:
-  const openSoldier = async (s: Soldier) => {
+  const openSoldier = async (soldierToOpen: Soldier) => {
     if (modalLoading) return; // prevent duplicate opens
     // if no id, just open the data we have
-    if (!s._id) {
-      setSelectedSoldier(s);
+    if (!soldierToOpen._id) {
+      setSelectedSoldier(soldierToOpen);
       return;
     }
     setModalLoading(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${s._id}/documents`, {
+      const res = await fetch(`/api/soldier/${soldierToOpen._id}/documents`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined
       });
       if (res.ok) {
         const docs = await res.json();
-        setSelectedSoldier({ ...s, documents: docs });
+        setSelectedSoldier({ ...soldierToOpen, documents: docs });
       } else {
         // fallback to soldier as-is if metadata not available
-        setSelectedSoldier(s);
+        setSelectedSoldier(soldierToOpen);
       }
-    } catch (e) {
-      setSelectedSoldier(s);
+    } catch (requestError) {
+      setSelectedSoldier(soldierToOpen);
     } finally {
       setModalLoading(false);
     }
@@ -333,7 +333,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
              type="text"
              placeholder="חפש לפי שם או מסגרת"
              value={search}
-             onChange={e => setSearch(e.target.value)}
+             onChange={event => setSearch(event.target.value)}
              style={{
                marginBottom: 16,
                padding: "8px 12px",
@@ -360,9 +360,9 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                  gap: 16,
                  marginBottom: 24
                }}>
-                 {searchResults.map(soldier => (
+                 {searchResults.map(resultSoldier => (
                    <div
-                     key={soldier._id}
+                     key={resultSoldier._id}
                      style={{
                        border: "1px solid #eee",
                        padding: 8,
@@ -370,11 +370,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                        cursor: "pointer",
                        textAlign: "center",
                      }}
-                     onClick={() => openSoldier(soldier)}
+                     onClick={() => openSoldier(resultSoldier)}
                    >
-                     {renderAvatar(soldier)}
-                     <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
-                     <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
+                     {renderAvatar(resultSoldier)}
+                     <div style={{ marginTop: 8 }}><strong>{resultSoldier.displayName}</strong></div>
+                     <div style={{ fontSize: 12, color: "#888" }}>{resultSoldier.unitId}</div>
                    </div>
                  ))}
                </div>

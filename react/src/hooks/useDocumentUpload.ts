@@ -9,7 +9,7 @@ export default function useDocumentUpload() {
     };
 
     const upload = async (soldierId: string, file: File, type: "hod" | "interview", filename?: string) => {
-        setUploading(u => ({ ...u, [type]: true }));
+        setUploading(previousUploading => ({ ...previousUploading, [type]: true }));
         try {
             const token = localStorage.getItem("token") || "";
             const form = new FormData();
@@ -17,23 +17,23 @@ export default function useDocumentUpload() {
             form.append("type", type);
             if (filename) form.append("filename", filename);
 
-            const res = await fetch(`/api/soldier/${soldierId}/documents`, {
+            const response = await fetch(`/api/soldier/${soldierId}/documents`, {
                 method: "POST",
                 headers: token ? { Authorization: `Bearer ${token}` } : undefined,
                 body: form
             });
 
-            if (!res.ok) {
-                const text = await res.text().catch(() => "");
-                throw new Error(`upload failed ${res.status} ${text}`);
+            if (!response.ok) {
+                const text = await response.text().catch(() => "");
+                throw new Error(`upload failed ${response.status} ${text}`);
             }
 
-            const data = await res.json().catch(() => ({}));
-            const url = normalizeUrl(soldierId, data?.url, type);
+            const data = await response.json().catch(() => ({}));
+            const normalizedUrl = normalizeUrl(soldierId, data?.url, type);
             const finalFilename = data?.filename || filename || file.name;
-            return { filename: finalFilename, url };
+            return { filename: finalFilename, url: normalizedUrl };
         } finally {
-            setUploading(u => ({ ...u, [type]: false }));
+            setUploading(previousUploading => ({ ...previousUploading, [type]: false }));
         }
     };
 

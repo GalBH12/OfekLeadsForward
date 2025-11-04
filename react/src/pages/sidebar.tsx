@@ -9,8 +9,8 @@ interface SidebarProps {
   onShowProfile: () => void;    // Callback to show profile page
   onGoHome?: () => void;        // Optional: Callback to go to StartPage
   onShowUnitProfiles?: () => void;
-  onShowNotifications?: () => void; // Add this
-  notificationCount?: number;       // Add this
+  onShowNotifications?: () => void;
+  notificationCount?: number;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ onShowProfile, onGoHome, onShowUnitProfiles, onShowNotifications, notificationCount = 0 }) => {
