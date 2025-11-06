@@ -44,3 +44,19 @@ export interface ProfileAvatarProps {
   avatarUrl?: string;
   onUpload?: (file: File) => void;
 }
+
+//professsional question type
+export type Option = {
+  id: string;
+  text: string;
+  is_correct: boolean;
+};
+
+export type Question = {
+  id: string;
+  lang?: string;
+  type: "single" | "multiple";
+  prompt: string;
+  options: Option[];
+  shuffle_options?: boolean;
+};

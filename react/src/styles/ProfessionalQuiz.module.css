@@ -1,0 +1,247 @@
+.container {
+  direction: rtl;
+  padding: 18px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  max-width: 900px;
+  margin: 36px auto;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(23, 42, 69, 0.08);
+  min-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg,#f5f7fb 0%, #eef6ff 100%);
+  overflow: auto;
+  z-index: 9999;
+  -webkit-overflow-scrolling: touch;
+  padding: 24px;
+}
+
+.fullscreenHeader {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.closeBtn {
+  pointer-events: auto;
+  border: 0;
+  background: rgba(255,255,255,0.9);
+  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(18, 38, 63, 0.08);
+  cursor: pointer;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* center the title */
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* left side wrapper so title and timer stack vertically */
+.headerLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* keep title centered and on one line */
+.title {
+  font-size: 28px;
+  font-weight: 900;
+  color: #0f1724;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.05;
+  text-align: center;
+  width: 100%;
+}
+
+/* timer row sits under title but aligned to the left edge */
+.timerRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start; /* place timer at the left under the centered title */
+  margin-left: 18px; /* small offset from the left edge */
+}
+
+/* timer label + value on same line */
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #475569;
+}
+
+/* smaller style for the label text */
+.timerLabel {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* keep the Timer component value distinct */
+.timerValue {
+  font-weight: 800;
+  color: #1a73e8;
+}
+
+/* right side of header (e.g. close button) */
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.questionArea {
+  margin-top: 8px;
+  flex: 1 1 auto;
+}
+
+.controls {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.controlsUnder {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  width: 100%;
+}
+
+.result {
+  padding: 18px;
+  border-radius: 8px;
+  background: linear-gradient(180deg,#fff 0,#f7fbff 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+}
+
+.reviewItem {
+  border-top: 1px solid #f0f4f8;
+  padding: 14px 0;
+}
+
+.btn {
+  padding: 8px 12px;
+  border: 1px solid #d1d9e6;
+  background: #fff;
+  color: #0f1724;
+  cursor: pointer;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.btn.primary {
+  background: #2563eb;
+  color: #fff;
+  border-color: #1e56c4;
+  box-shadow: 0 6px 18px rgba(37,99,235,0.14);
+}
+
+.btn.positive {
+  background: #059669;
+  color: #fff;
+  border-color: #047857;
+  box-shadow: 0 6px 18px rgba(5,150,105,0.12);
+}
+
+.correct { color: #0f9d58; font-weight: 700; }
+.wrong { color: #d73a49; font-weight: 700; }
+
+/* Progress bar */
+.progressWrap { display:flex; align-items:center; gap:12px; }
+.progressBar {
+  flex: 1;
+  height: 10px;
+  background: #eef2ff;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progressBar > i {
+  display:block; height:100%;
+  background: linear-gradient(90deg,#1a73e8,#6ea8fe);
+  width: 0%;
+  transition: width 300ms ease;
+}
+
+/* Question card */
+.questionCard {
+  background: transparent;
+  padding: 16px;
+  border-radius: 10px;
+}
+
+/* option layout: grid to guarantee consistent RTL, input at right, text at left column but visually right-aligned */
+.optionLabel {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start !important; /* ensure top alignment */
+  gap: 12px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #eee;
+  cursor: pointer;
+  background: transparent;
+  direction: rtl;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: right;
+  white-space: normal;
+}
+
+.optionLabel input {
+  flex: 0 0 auto;
+  margin: 2px 0 0 0;
+  align-self: flex-start !important;
+}
+
+.optionText {
+  flex: 1 1 auto;
+  display: block;
+  text-align: right;
+  color: #0f1724;
+  word-break: break-word;
+  line-height: 1.35;
+  align-self: flex-start !important;
+}
+
+/* keep checked background */
+.optionChecked {
+  background: #f3fbf6;
+}
+
+@media (max-width: 720px) {
+  .container { margin: 12px; min-height: calc(100vh - 80px); padding: 14px; }
+  .title { font-size: 20px; white-space: normal; text-align: center; }
+  .timer { font-size: 13px; }
+  .timerRow { margin-left: 12px; }
+  .closeBtn { width:36px; height:36px; font-size:20px; }
+  .controlsUnder { gap: 8px; margin-top: 10px; }
+}
