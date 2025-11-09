@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import type { DocEntry, Soldier } from "../types";
 import SoldierCard from "../components/SoldierCard";
 import SoldierModal from "../components/SoldierModal";
+import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
+import ReactDOM from "react-dom";
 
 interface UnitProfilesPageProps {
   unitId: string;
@@ -16,6 +18,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
   const [loading, setLoading] = useState(true);
   const [modalLoading, setModalLoading] = useState(false);
+  const [showSoldierTests, setShowSoldierTests] = useState(false); // new
 
   // compute viewer info synchronously (try localStorage.user then token) so UI shows immediately
   const getInitialViewer = () => {
@@ -387,14 +390,51 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
          {/* Soldier details modal/page */}
          {selectedSoldier && (
-           <SoldierModal
-             soldier={selectedSoldier}
-             onClose={() => setSelectedSoldier(null)}
-             onDocUploaded={(type, entry) => {
-               if (!selectedSoldier?._id) return;
-               handleDocUploaded(selectedSoldier._id, type, entry);
-             }}
-           />
+           <>
+             <SoldierModal
+               soldier={selectedSoldier}
+               onClose={() => setSelectedSoldier(null)}
+               onDocUploaded={(type: "hod" | "interview", entry: DocEntry) => {
+                 if (!selectedSoldier?._id) return;
+                 handleDocUploaded(selectedSoldier._id, type, entry);
+               }}
+               extraActions={
+                 <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+                   <button
+                     className="btn primary"
+                     onClick={() => setShowSoldierTests(true)}
+                     aria-label="Open professional tests for soldier"
+                   >
+                     תוצאות מבחנים מקצועיים
+                   </button>
+                 </div>
+               }
+             />
+
+             {/* modal for soldier tests */}
+             {showSoldierTests && selectedSoldier &&
+               ReactDOM.createPortal(
+                <div
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    background: "rgba(0,0,0,0.6)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    zIndex: 30000,
+                    padding: 20,
+                    direction: "rtl",
+                  }}
+                >
+                  <div style={{ width: "min(1100px,96%)", maxHeight: "90vh", overflow: "auto", background: "#fff", borderRadius: 10 }}>
+                    <ProfessionalTestsResultsPage userId={selectedSoldier._id} displayName={selectedSoldier.displayName} onClose={() => setShowSoldierTests(false)} />
+                  </div>
+                </div>,
+                document.body
+              )
+            }
+           </>
          )}
        </div>
     </>

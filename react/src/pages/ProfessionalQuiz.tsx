@@ -1,11 +1,13 @@
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import styles from "../styles/ProfessionalQuiz.module.css";
 
 const ProfessionalQuizImpl = React.lazy(() => import("./ProfessionalQuizImpl"));
+import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
 
 export default function ProfessionalQuiz(props: { onClose?: () => void }) {
   const [showGuide, setShowGuide] = useState(true);
   const [blockMsgVisible] = useState(false);
+  const [showResults, setShowResults] = useState(false);
 
   // keep existing unload/popstate blockers (unchanged)
   useEffect(() => {
@@ -47,21 +49,33 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
       window.removeEventListener("beforeunload", beforeUnload);
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("professionalQuizFinished", onFinished);
-      try { localStorage.removeItem("pq_in_progress"); } catch {}
+      try {
+        localStorage.removeItem("pq_in_progress");
+      } catch {}
     };
   }, []);
 
   // Start pressed on guide -> show quiz
-  function handleStart() {
-    try { localStorage.setItem("professional_quiz_open", "1"); } catch {}
+  const handleStart = useCallback(() => {
+    try {
+      localStorage.setItem("professional_quiz_open", "1");
+    } catch {}
     setShowGuide(false);
-  }
+  }, []);
 
   // Cancel/close guide -> close overlay
-  function handleCancel() {
-    try { localStorage.removeItem("professional_quiz_open"); } catch {}
+  const handleCancel = useCallback(() => {
+    try {
+      localStorage.removeItem("professional_quiz_open");
+    } catch {}
     props.onClose?.();
-  }
+  }, [props]);
+
+  // open results modal
+  const handleOpenResults = useCallback(() => {
+    setShowResults(true);
+  }, []);
+  const handleCloseResults = useCallback(() => setShowResults(false), []);
 
   return (
     <div className={styles.overlay}>
@@ -110,6 +124,7 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+            <button className="btn" onClick={handleOpenResults}>תוצאות מבחנים</button>
             <button className="btn" onClick={handleCancel}>ביטול</button>
             <button className="btn primary" onClick={handleStart}>התחל מבחן</button>
           </div>
@@ -147,6 +162,27 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
           ) : null}
         </>
       )}
+
+      {/* Results modal (opens on guide) */}
+      {showResults ? (
+        // render results as a fullscreen modal so it is always visible above the guide
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 300000,
+            background: "rgba(0,0,0,0.6)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div style={{ width: "min(1100px,96%)", maxHeight: "90vh", overflow: "auto", background: "#fff", borderRadius: 10 }}>
+            <ProfessionalTestsResultsPage showOnlyMine={true} onClose={handleCloseResults} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

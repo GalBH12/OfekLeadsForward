@@ -16,6 +16,10 @@ import multer from "multer";
 const upload = multer({ storage: multer.memoryStorage() });
 import Article from "./models/Article.js";
 import path from "path";
+import fs from "fs";
+import ProfessionalTest from "./models/ProfessionalTest.js";
+import MikrahotTest from "./models/MikrahotTest.js";
+import { fileURLToPath } from "url";
 
 const app = express();
 app.use(express.json());
@@ -778,6 +782,273 @@ app.patch("/api/soldier/:id/interview-note", authMiddleware, async (req, res) =>
     console.error("Failed to save interview note:", err);
     res.status(500).json({ error: "Server error" });
   }
+});
+
+// Save professional test result (requires JWT)
+app.post("/api/professional-tests", authMiddleware, async (req, res) => {
+  try {
+    const { score, percent, correctCount, total, details } = req.body;
+    if (percent == null) return res.status(400).json({ error: "Missing percent" });
+
+    const doc = await ProfessionalTest.create({
+      userId: req.user.userId,
+      score: score ?? null,
+      percent,
+      correctCount: correctCount ?? null,
+      total: total ?? null,
+      details: details ?? null,
+    });
+
+    // update user's quick stats
+    try {
+      const user = await User.findById(req.user.userId);
+      if (user) {
+        user.stats = user.stats || {};
+        user.stats.lastScores = user.stats.lastScores || {};
+        user.stats.lastScores.professional = percent;
+        user.stats.testsTaken = (user.stats.testsTaken || 0) + 1;
+        user.stats.lastTestAt = new Date();
+        await user.save();
+      }
+    } catch (e) {
+      console.warn("Failed to update user stats:", e);
+    }
+
+    res.status(201).json(doc);
+  } catch (err) {
+    console.error("Failed to save professional test:", err);
+    res.status(500).json({ error: "Failed to save professional test" });
+  }
+});
+
+// Get professional test results
+// - ?mine=1 -> return current user's tests (newest first)
+// - ?userId=<id> -> admin-only: return tests for specific user
+// - no query + admin -> return recent tests (newest first, capped)
+app.get("/api/professional-tests", authMiddleware, async (req, res) => {
+  try {
+    const { mine, userId } = req.query;
+
+    // return current user's tests
+    if (mine === "1" || mine === "true") {
+      const tests = await ProfessionalTest.find({ userId: req.user.userId }).sort({ createdAt: -1 });
+      return res.json(tests);
+    }
+
+    // admin request for a specific user's tests
+    if (userId) {
+      if (req.user.role !== "admin") return res.status(403).json({ error: "Unauthorized" });
+      const tests = await ProfessionalTest.find({ userId }).sort({ createdAt: -1 });
+      return res.json(tests);
+    }
+
+    // admin: return recent tests
+    if (req.user.role === "admin") {
+      const tests = await ProfessionalTest.find().sort({ createdAt: -1 }).limit(200);
+      return res.json(tests);
+    }
+
+    return res.status(403).json({ error: "Unauthorized" });
+  } catch (err) {
+    console.error("Failed to load professional tests:", err);
+    res.status(500).json({ error: "Failed to load professional tests" });
+  }
+});
+
+// Get single professional test by id (owner or admin)
+app.get("/api/professional-tests/:id", authMiddleware, async (req, res) => {
+  try {
+    const doc = await ProfessionalTest.findById(req.params.id);
+    if (!doc) return res.status(404).json({ error: "Not found" });
+
+    // allow owner or admin
+    if (String(doc.userId) !== String(req.user.userId) && req.user.role !== "admin") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    res.json(doc);
+  } catch (err) {
+    console.error("Failed to load professional test:", err);
+    res.status(500).json({ error: "Failed to load professional test" });
+  }
+});
+
+// Save mikrahot test (requires JWT) - new endpoint
+app.post("/api/mikrahot-tests", authMiddleware, async (req, res) => {
+  try {
+    const { score = null, percent, correctCount, total, details } = req.body || {};
+    if (typeof percent !== "number" || typeof total !== "number") {
+      return res.status(400).json({ error: "invalid_payload" });
+    }
+
+    const doc = await MikrahotTest.create({
+      userId: req.user.userId,
+      score,
+      percent,
+      correctCount,
+      total,
+      details: details || null
+    });
+
+    return res.status(201).json(doc);
+  } catch (err) {
+    console.error("Save mikrahot test failed:", err);
+    return res.status(500).json({ error: "failed_to_save" });
+  }
+});
+
+// Get mikrahot test results (newest first)
+// - ?mine=1 -> return current user's tests (newest first)
+// - ?userId=<id> -> admin-only: return tests for specific user
+// - no query + admin -> return recent tests (newest first, capped)
+app.get("/api/mikrahot-tests", authMiddleware, async (req, res) => {
+  try {
+    const { mine, userId } = req.query;
+
+    // return current user's tests (newest first)
+    if (mine === "1" || mine === "true") {
+      const tests = await MikrahotTest.find({ userId: req.user.userId }).sort({ createdAt: -1 });
+      return res.json(tests);
+    }
+
+    // admin request for a specific user's tests
+    if (userId) {
+      if (req.user.role !== "admin") return res.status(403).json({ error: "Unauthorized" });
+      const tests = await MikrahotTest.find({ userId }).sort({ createdAt: -1 });
+      return res.json(tests);
+    }
+
+    // admin: return recent tests newest-first
+    if (req.user.role === "admin") {
+      const tests = await MikrahotTest.find().sort({ createdAt: -1 }).limit(200);
+      return res.json(tests);
+    }
+
+    return res.status(403).json({ error: "Unauthorized" });
+  } catch (err) {
+    console.error("Failed to load mikrahot tests:", err);
+    res.status(500).json({ error: "Failed to load mikrahot tests" });
+  }
+});
+
+// compute data folder relative to this file (works regardless of CWD)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.join(__dirname, "..", "react", "src", "data");
+
+// use the already-imported `fs` (ESM import at top). expose its promises as `fsp`
+const fsp = (fs && fs.promises) ? fs.promises : require('fs').promises;
+
+app.get("/api/question-bank/:name", async (req, res) => {
+  const name = req.params.name;
+  const dirCandidates = [
+    path.resolve(__dirname, "..", "react", "src", "data"),
+    path.resolve(process.cwd(), "react", "src", "data"),
+    path.resolve(process.cwd(), "src", "data"),
+  ];
+
+  const candidateFiles = [`${name}.json`, `${name}.jsonl`, `question_bank_${name}.json`, `question_bank_${name}.jsonl`];
+  const tryPaths = [];
+  for (const d of dirCandidates) for (const f of candidateFiles) tryPaths.push(path.join(d, f));
+
+  for (const p of tryPaths) {
+    try {
+      const stat = await fsp.stat(p).catch(() => null);
+      if (!stat) continue;
+
+      const txt = await fsp.readFile(p, "utf8");
+      const content = txt.trim();
+
+      // 1) Try direct JSON.parse (array or object)
+      try {
+        const parsed = JSON.parse(content);
+        return res.json(Array.isArray(parsed) ? parsed : [parsed]);
+      } catch (err) {
+      }
+
+      // 2) If content looks like many objects separated by commas (single-line), normalize and split
+      try {
+        let working = content;
+
+        // Remove surrounding brackets if present (so "[{...},{...},]" becomes {...},{...},)
+        if (working.startsWith("[")) working = working.replace(/^\s*\[/, "");
+        if (working.endsWith("]")) working = working.replace(/\]\s*$/, "");
+
+        // Replace occurrences of "},{", possibly with spaces/newlines, with a clear separator
+        working = working.replace(/}\s*,\s*{/g, "}@@@{");
+
+        // Also replace "},\n{" and similar already handled; now split
+        const parts = working.split("@@@").map(s => s.trim()).filter(Boolean).map(s => {
+          // ensure each part is a valid object string (trim leading/trailing commas/brackets)
+          s = s.replace(/^[,\[\]]+/, "").replace(/[,\[\]]+$/, "").trim();
+          return s;
+        }).filter(Boolean);
+
+        const items = [];
+        for (const part of parts) {
+          try {
+            items.push(JSON.parse(part));
+          } catch (e) {
+            // try to recover by stripping leading/trailing commas/brackets and whitespace then parse
+            const recovered = part.replace(/^[,\[\]\s]+|[,\[\]\s]+$/g, "");
+            try {
+              items.push(JSON.parse(recovered));
+            } catch (ee) {
+              console.warn(`[question-bank] failed to parse part from ${p}:`, ee.message);
+              throw ee;
+            }
+          }
+        }
+
+        if (items.length) {
+          return res.json(items);
+        }
+      } catch (err) {
+        console.warn(`[question-bank] splitting parse failed for ${p}:`, err.message);
+        // continue to next path
+      }
+
+      // 3) Last resort: try to find all {...} occurrences (best-effort)
+      try {
+        const objMatches = [];
+        // manual brace-scanning fallback (no unsupported regex)
+        let buf = "";
+        let depth = 0;
+        for (let i = 0; i < content.length; i++) {
+          const ch = content[i];
+          if (ch === "{") {
+            depth++;
+            buf += ch;
+          } else if (ch === "}") {
+            buf += ch;
+            depth--;
+            if (depth === 0) {
+              objMatches.push(buf);
+              buf = "";
+            }
+          } else {
+            if (depth > 0) buf += ch;
+          }
+        }
+        const items = [];
+        for (const m of objMatches) {
+          try { items.push(JSON.parse(m)); } catch (e) { /* skip unparsable */ }
+        }
+        if (items.length) {
+          return res.json(items);
+        }
+      } catch (err) {
+        console.warn(`[question-bank] recovery parse failed for ${p}:`, err.message);
+      }
+
+    } catch (err) {
+      console.warn(`[question-bank] access error ${p}:`, err.message || err);
+      continue;
+    }
+  }
+
+  console.error("[question-bank] not found / failed to parse. tried:", tryPaths);
+  return res.status(404).json({ error: "question bank not found", tried: tryPaths });
 });
 
 app.listen(3001, () => {

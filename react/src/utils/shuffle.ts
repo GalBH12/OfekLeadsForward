@@ -1,4 +1,4 @@
-export function shuffleArray<T>(arr: T[]): T[] {
+export function shuffleArray<T>(arr: T[], _totalQuestions?: number): T[] {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

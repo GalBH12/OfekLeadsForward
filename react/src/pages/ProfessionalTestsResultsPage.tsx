@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from "react";
+
+type TestResult = {
+  _id?: string;
+  percent: number;
+  score?: number;
+  correctCount?: number;
+  total?: number;
+  details?: any;
+  createdAt?: string;
+  userId?: string;
+  displayName?: string;
+};
+
+export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boolean; userId?: string; displayName?: string; onClose?: () => void }) {
+  const { showOnlyMine, userId, displayName } = props;
+  const [results, setResults] = useState<TestResult[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [openDetailId, setOpenDetailId] = useState<string | null>(null);
+
+  const fetchResults = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("authToken");
+      let qs = "";
+      if (userId) qs = `?userId=${encodeURIComponent(userId)}`;
+      else if (showOnlyMine) qs = "?mine=1";
+      const res = await fetch(`/api/professional-tests${qs}`, {
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const data = (await res.json()) as TestResult[];
+      data.sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      });
+      setResults(data);
+    } catch (e: any) {
+      setError(e?.message ?? "שגיאה בטעינת תוצאות");
+      setResults(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [showOnlyMine, userId]);
+
+  useEffect(() => {
+    fetchResults();
+  }, [fetchResults]);
+
+  function renderDetailsOnlyWrongs(r: TestResult) {
+    const arr = Array.isArray(r.details) ? r.details : [];
+    const wrong = arr.filter((d: any) => {
+      const given = Array.isArray(d.givenIds) ? [...d.givenIds].sort().join("|") : "";
+      const correct = Array.isArray(d.correctIds) ? [...d.correctIds].sort().join("|") : "";
+      return given !== correct;
+    });
+    if (wrong.length === 0) return <div style={{ color: "#2b7a0b", marginTop: 8 }}>כל התשובות נכונות</div>;
+    return (
+      <div style={{ marginTop: 8 }}>
+        {wrong.map((d: any, i: number) => (
+          <div key={d.qid ?? i} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee" }}>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>{d.prompt ?? "שאלה ללא טקסט"}</div>
+            <div style={{ color: "#c62828", marginBottom: 4 }}>
+              <strong>התשובה שלך:</strong>{" "}
+              {Array.isArray(d.givenTexts) && d.givenTexts.length ? d.givenTexts.join(" • ") : <em style={{ color: "#999" }}>לא הוענתה</em>}
+            </div>
+            <div style={{ color: "#2b7a0b" }}>
+              <strong>תשובות נכונות:</strong> {Array.isArray(d.correctTexts) ? d.correctTexts.join(" • ") : "-"}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // layout: column container, make results area scrollable so component fits modal
+  return (
+    <div
+      style={{
+        direction: "rtl",
+        padding: 12,
+        width: "100%",
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        boxSizing: "border-box",
+        minHeight: 0, // important so flex children can shrink and inner scroll works
+        overflowX: "hidden", // prevent horizontal scrolling
+      }}
+    >
+      <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "center", flex: "0 0 auto", width: "100%" }}>
+        {/* centered title */}
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontWeight: 600 }}>{displayName ? `${displayName} — ` : ""}</div>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>תוצאות מבחנים מקצועיים</div>
+        </div>
+      </div>
+
+      {/* results area scrolls inside the modal */}
+      <div style={{ marginTop: 12, flex: "1 1 auto", overflowY: "auto", overflowX: "hidden", paddingRight: 4, minHeight: 0 }}>
+        {loading ? (
+          <div>טוען...</div>
+        ) : error ? (
+          <div style={{ color: "crimson" }}>{error}</div>
+        ) : !results || results.length === 0 ? (
+          <div>לא נמצאו תוצאות.</div>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", // adapt to available width
+              gap: 12,
+              alignItems: "start",
+              justifyContent: "center", // center grid within available width
+              width: "100%",
+              boxSizing: "border-box",
+            }}
+          >
+            {results.map(r => (
+              <article
+                key={r._id}
+                style={{
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
+                  background: "#fff",
+                  border: "1px solid #eee",
+                  boxSizing: "border-box",
+                  width: "100%",
+                  maxWidth: 420, // keep card size reasonable
+                  minWidth: 0, // allow shrinking without overflow
+                }}
+              >
+                <div style={{ padding: 12, background: "#fafafa", borderBottom: "1px solid #eee", display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ fontSize: 13, color: "#666", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.createdAt ? new Date(r.createdAt).toLocaleString() : "תאריך לא ידוע"}</div>
+                  <div style={{ fontSize: 13, color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.displayName ?? ""}</div>
+                </div>
+
+                <div style={{ padding: 12 }}>
+                  <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>{r.percent}%</div>
+                  <div style={{ fontSize: 13, color: "#444", marginTop: 8, textAlign: "center", wordBreak: "break-word", overflowWrap: "anywhere" }}>נקודות: {r.score ?? "-"} • תשובות נכונות: {r.correctCount ?? "-"} / {r.total ?? "-"}</div>
+
+                  <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "center", alignItems: "center" }}>
+                    <button
+                      className="btn"
+                      onClick={() => setOpenDetailId(openDetailId === r._id ? null : (r._id ?? null))}
+                      aria-expanded={openDetailId === r._id}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                    >
+                      <span>פרטים</span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ transform: openDetailId === r._id ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 180ms ease" }} aria-hidden="true">
+                        <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+
+                    {props.onClose ? (
+                      <button
+                        className="btn"
+                        onClick={props.onClose}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                      >
+                        סגור
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {openDetailId === r._id ? renderDetailsOnlyWrongs(r) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,8 @@ import AlternatingArticles from "./AlternatingArticles";
 import Sidebar from "./sidebar";
 // Professional quiz index file
 import ProfessionalQuiz from "./ProfessionalQuiz";
+import MikrahotQuizPage from "./MikrahotQuizPage";
+import MikrahotIndexPage from "./MikrahotIndexPage";
 
 interface ImportantMessage {
   _id: string;
@@ -43,6 +45,7 @@ export default function StartPage({
     []
   );
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [openMikrahot, setOpenMikrahot] = useState(false);
 
   useEffect(() => {
     fetch("/api/important-message")
@@ -217,7 +220,7 @@ export default function StartPage({
           </article>
 
           <article>
-            <Card title="עיוני" icon={<FaBook className="iconBook" />} />
+            <Card title="מקראות" icon={<FaBook className="iconBook" />} onClick={() => setOpenMikrahot(true)} />
           </article>
         </section>
 
@@ -297,7 +300,7 @@ export default function StartPage({
 
       {showTheoryTest && (
         <Modal onClose={() => setShowTheoryTest(false)}>
-          <div>עיוני</div>
+          <MikrahotQuizPage />
         </Modal>
       )}
 
@@ -333,6 +336,14 @@ export default function StartPage({
               );
             })
           )}
+        </div>
+      )}
+
+      {openMikrahot && (
+        <div style={{ position: "fixed", inset: 0, background: "#fff", zIndex: 9999, overflow: "auto" }}>
+          <div style={{ maxWidth: 1200, margin: "12px auto", padding: 12 }}>
+            <MikrahotIndexPage onClose={() => setOpenMikrahot(false)} />
+          </div>
         </div>
       )}
     </div>

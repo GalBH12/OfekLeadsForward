@@ -6,7 +6,7 @@ import useTimer from "../hooks/useTimer";
 import Timer from "../components/Timer";
 import { gradeAnswers } from "../utils/grading";
 
-const TOTAL_SECONDS = 60;
+const TOTAL_SECONDS = 3600;
 const PASS_PERCENT = 70;
 const STORAGE_KEY = "pq_state_v1";
 const OPEN_FLAG = "professional_quiz_open";
@@ -209,10 +209,52 @@ export default function ProfessionalQuizImpl(props: { onClose?: () => void }) {
   }
 
   function handleSubmit() {
+    // reveal answers in UI
     setSubmitted(true);
     const reveal: Record<string, boolean> = {};
     questions?.forEach(q => (reveal[q.id] = true));
     setShowCorrectFor(reveal);
+
+    // build detailed per-question info: prompt, given answer texts, correct answer texts
+    const details = (questions ?? []).map(q => {
+      const givenIds = answers[q.id] ?? [];
+      const givenTexts = givenIds.map(id => q.options.find(o => o.id === id)?.text ?? id);
+      const correctOptions = q.options.filter(o => o.is_correct);
+      const correctIds = correctOptions.map(o => o.id);
+      const correctTexts = correctOptions.map(o => o.text);
+      return {
+        qid: q.id,
+        prompt: q.prompt,
+        givenIds,
+        givenTexts,
+        correctIds,
+        correctTexts,
+      };
+    });
+
+    // send result to server (non-blocking)
+    (async () => {
+      try {
+        const token = localStorage.getItem("token") || localStorage.getItem("authToken");
+        const payload = {
+          score: result.score,
+          percent: result.percent,
+          correctCount: result.correctCount,
+          total: result.total,
+          details,
+        };
+        await fetch("/api/professional-tests", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+      } catch (e) {
+        console.warn("Failed to send test result", e);
+      }
+    })();
   }
 
   // when submitted allow exit and clear open flag

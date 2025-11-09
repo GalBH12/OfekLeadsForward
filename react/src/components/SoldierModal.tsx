@@ -1,70 +1,47 @@
-import React, { useEffect, useState } from "react";
-import type { Soldier, DocEntry } from "../types";
+import { useEffect, useState } from "react";
+import ReactDOM from "react-dom";
+import type { Soldier } from "../types";
 import DocumentUploader from "./DocumentUploader";
 import PdfViewer from "../components/PdfViewer";
+import ProfessionalTestsResultsPage from "../pages/ProfessionalTestsResultsPage";
 import "../styles/SoldierModal.css";
 
-const SoldierModal: React.FC<{
-  soldier: Soldier;
-  onClose: () => void;
-  onDocUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
-}> = ({ soldier, onClose, onDocUploaded }) => {
-  // keep a local copy so we can update documents/notes without relying on parent
-  const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
+export default function SoldierModal(props: any) {
+  const { soldier, onClose, onDocUploaded } = props;
 
-  const getCurrentUserId = (): string | undefined => {
-    try {
-      const rawUser = localStorage.getItem("user");
-      if (rawUser) {
-        const parsedUser = JSON.parse(rawUser);
-        if (parsedUser && (parsedUser._id || parsedUser.id)) return parsedUser._id ?? parsedUser.id;
-      }
-    } catch {}
-    const token = localStorage.getItem("token");
-    if (!token) return undefined;
-    try {
-      const payload = token.split(".")[1];
-      const json = decodeURIComponent(
-        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
-          .split("")
-          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
-      );
-      const obj = JSON.parse(json);
-      return obj._id ?? obj.sub ?? obj.id ?? obj.userId;
-    } catch {
-      return undefined;
-    }
-  };
-
-  // sync localSoldier when prop changes
-  useEffect(() => { setLocalSoldier(soldier); }, [soldier]);
-
-  // If the current user is the owner, fetch /api/soldier/:id/documents so they see commander notes
   useEffect(() => {
-    const currentUserId = getCurrentUserId();
-    const token = localStorage.getItem("token");
-    if (!currentUserId || String(currentUserId) !== String(soldier._id)) return;
-    let mounted = true;
-    fetch(`/api/soldier/${soldier._id}/documents`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    })
-      .then(response => response.ok ? response.json() : null)
-      .then(docData => {
-        if (!mounted || !docData) return;
-        setLocalSoldier(previous => ({ ...previous, documents: docData }));
-      })
-      .catch(() => {});
-    return () => { mounted = false; };
-  }, [soldier._id]);
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose?.();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
+  const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
   const [showMotivation, setShowMotivation] = useState(false);
   const [showSportResults, setShowSportResults] = useState(false);
+  const [showProfessionalResults, setShowProfessionalResults] = useState(false); // fixed: keep both getter + setter
   const [sportResults, setSportResults] = useState<any[]>([]);
   const [loadingSportResults, setLoadingSportResults] = useState(false);
   const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
   const [modalImgError, setModalImgError] = useState(false);
   const [viewingUrl, setViewingUrl] = useState<string | null>(null);
+
+  // shared smaller action button style (same width)
+  const actionBtnBase: any = {
+    flex: "1 1 0",
+    minWidth: 0,
+    padding: "6px 10px",
+    height: 34,
+    borderRadius: 6,
+    border: "none",
+    cursor: "pointer",
+    fontSize: 13,
+    color: "#fff",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+  };
 
   const motivationQuestions: Record<string, string> = {
     question1: "למה בחרת להגיע למפקדה?",
@@ -99,136 +76,281 @@ const SoldierModal: React.FC<{
     setLoadingSportResults(false);
   };
 
-  return (
+  useEffect(() => {
+    setLocalSoldier(soldier);
+    setModalImgError(false);
+  }, [soldier]);
+
+  if (!soldier) return null;
+
+  const modalContent = (
     <div
-      className="soldierModalOverlay"
-      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 40000,
+        background: "rgba(0,0,0,0.6)",
+        display: "flex",
+        alignItems: "stretch",
+        justifyContent: "center",
+        direction: "rtl",
+        padding: 0,
+      }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     >
       <div
-        onClick={(event) => event.stopPropagation()}
-        className="soldierModalPanel"
+        role="dialog"
+        aria-modal="true"
+        style={{
+          width: "100%",
+          height: "100%",
+          overflow: "auto",
+          background: "#fff",
+          borderRadius: 0,
+          boxShadow: "none",
+          padding: 32,
+          boxSizing: "border-box",
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
       >
-        {/* close button in top-left */}
+        {/* close X top-left */}
         <button
-          onClick={onClose}
-          className="soldierModalClose"
+          onClick={() => onClose?.()}
           aria-label="Close"
+          style={{
+            position: "absolute",
+            left: 16,
+            top: 16,
+            zIndex: 20,
+            background: "transparent",
+            border: "none",
+            fontSize: 26,
+            cursor: "pointer",
+            lineHeight: 1,
+            padding: 6,
+          }}
         >
-          ×
+          ✕
         </button>
 
-        {/* center wrapper */}
-        <div className="soldierCenterWrapper">
-          <div className="soldierInner">
+        {/* centered avatar + name + profile text */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, marginTop: 12 }}>
+          {localSoldier.avatar && localSoldier._id && !modalImgError ? (
+            <img
+              src={`/api/profile/avatar/${localSoldier._id}`}
+              alt="avatar"
+              style={{ width: 140, height: 140, borderRadius: 999, objectFit: "cover", border: "4px solid #fff", boxShadow: "0 6px 20px rgba(0,0,0,0.12)" }}
+              onError={() => setModalImgError(true)}
+            />
+          ) : (
+            <div style={{ width: 140, height: 140, borderRadius: 999, background: "#f0f0f0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
+              👤
+            </div>
+          )}
 
-           {localSoldier.avatar && localSoldier._id && !modalImgError ? (
-             <img
-               src={`/api/profile/avatar/${localSoldier._id}`}
-               alt="avatar"
-               className="soldierAvatarImg"
-               onError={() => setModalImgError(true)}
-             />
-           ) : (
-             <div className="soldierAvatarPlaceholder">
-               <span role="img" aria-label="avatar" className="avatarEmoji">👤</span>
-             </div>
-           )}
+          <div style={{ textAlign: "center" }}>
+            <h2 style={{ margin: 0 }}>{localSoldier.displayName}</h2>
+            <div style={{ color: "#000000ff", marginTop: 6 }}>
+              <div><strong>מייל:</strong> {localSoldier.email}</div>
+              <div><strong>מסגרת:</strong> {localSoldier.unitId || ""}</div>
+              <div><strong>מגדר:</strong> {localSoldier.gender || ""}</div>
+              <div><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
+              <div><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
+              <div><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
+              <div><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
+            </div>
+          </div>
+        </div>
 
-           <h3 className="soldierName">{localSoldier.displayName}</h3>
-           <div className="soldierInfoRow"><strong>מייל:</strong> {localSoldier.email}</div>
-           <div className="soldierInfoRow"><strong>מסגרת:</strong> {localSoldier.unitId || ""}</div>
-           <div className="soldierInfoRow"><strong>מגדר:</strong> {localSoldier.gender || ""}</div>
-           <div className="soldierInfoRow"><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
-           <div className="soldierInfoRow"><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
-           <div className="soldierInfoRow"><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
-           <div className="soldierInfoRow"><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
+        {/* action buttons: two buttons on one line (equal width, responsive) */}
+        <div
+          style={{
+            marginTop: 20,
+            display: "flex",
+            gap: 6,
+            justifyContent: "center",
+            width: "100%",
+            maxWidth: 840,
+            paddingInline: 12,
+            boxSizing: "border-box",
+            flexWrap: "nowrap",
+          }}
+        >
+          <button
+            onClick={() => {
+              setShowMotivation(prev => !prev);
+              setShowSportResults(false);
+              setShowProfessionalResults(false);
+            }}
+            style={{ ...actionBtnBase, background: "#da4c33ff" }}
+          >
+            מוטיבציה
+          </button>
 
-           {/* buttons */}
-           <div className="actionButtons">
-             <button
-               className="actionButton actionButtonBlue"
-               onClick={() => { setShowMotivation(prev => !prev); setShowSportResults(false); }}
-             >
-               מוטיבציה
-             </button>
+          <button
+            onClick={() => {
+              setShowProfessionalResults(prev => !prev);
+              setShowSportResults(false);
+              setShowMotivation(false);
+            }}
+            style={{ ...actionBtnBase, background: "#1976d2" }}
+          >
+            תוצאות מבחנים מקצועיים
+          </button>
+        </div>
 
-             <button
-               className="actionButton actionButtonGreen"
-               onClick={() => {
-                 const soldierIdToUse = localSoldier._id ?? soldier._id;
-                 if (!soldierIdToUse) return;
-                 if (!showSportResults) fetchSportResults(soldierIdToUse);
-                 setShowSportResults(prev => !prev);
-                 setShowMotivation(false);
-               }}
-             >
-               תוצאות מבחני הספורט
-             </button>
-           </div>
+        {/* sport results button takes its own column and fits the page */}
+        <div style={{ width: "100%", maxWidth: 420, marginTop: 8, display: "flex", gap: 8 }}>
+          <button
+            onClick={() => {
+              const soldierIdToUse = localSoldier._id ?? soldier._id;
+              if (!soldierIdToUse) return;
+              if (!showSportResults) fetchSportResults(soldierIdToUse);
+              setShowSportResults(prev => !prev);
+              setShowMotivation(false);
+              setShowProfessionalResults(false);
+            }}
+            style={{ ...actionBtnBase, background: "#4caf50" }}
+          >
+            תוצאות מבחני הספורט
+          </button>
 
-           {showMotivation && (
-             <div className="motivationBox">
-               <h3>תשובות מוטיבציה:</h3>
-               {localSoldier.motivationForm ? (
-                 <ul className="noList">
-                   {Object.entries(localSoldier.motivationForm).map(([questionKey, answerValue]) => (
-                     <li key={questionKey} className="listItem">
-                       <div className="listQuestion">{motivationQuestions[questionKey] || questionKey}</div>
-                       <div>{String(answerValue).split(",").map((part, partIndex) => <div key={partIndex}>{part.trim()}</div>)}</div>
-                     </li>
-                   ))}
-                 </ul>
-               ) : <div>לא מולא</div>}
-             </div>
-           )}
+          <button
+            onClick={() => {
+              setShowProfessionalResults(prev => !prev);
+              setShowSportResults(false);
+              setShowMotivation(false);
+            }}
+            style={{ ...actionBtnBase, background: "#1976d2" }}
+          >
+            תוצאות מבחני מקראות
+          </button>
+        </div>
 
-           {showSportResults && (
-             <div className="sportBox">
-               <h3>תוצאות מבחן ספורט:</h3>
-               {loadingSportResults ? (
-                 <div>טוען...</div>
-               ) : errorSportResults ? (
-                 <div className="errorText">{errorSportResults}</div>
-               ) : sportResults.length === 0 ? (
-                 <div>אין תוצאות שמורות.</div>
-               ) : (
-                 <ul className="noList">
-                   {sportResults.map((resultItem, resultIndex) => (
-                     <li key={resultIndex} className="listItem">
-                       <div><strong>מבחן {resultIndex + 1} ({new Date(resultItem.date ?? resultItem.createdAt).toLocaleString("he-IL")}):</strong></div>
-                       <div>מרחק: {resultItem.distance} ק״מ</div>
-                       <div>זמן: {resultItem.time}</div>
-                       <div>שכיבות סמיכה: {resultItem.pushUps ?? 0}</div>
-                       <div>תוצאה: {resultItem.passed ? <span className="resultPassed">עבר</span> : <span className="resultFailed">לא עבר</span>}</div>
-                     </li>
-                   ))}
-                 </ul>
-               )}
-             </div>
-           )}
+        {/* body content: motivation / sport results / uploader */}
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 980,
+            marginTop: 20,
+            padding: "0 18px",
+            boxSizing: "border-box",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          {/* each panel is its own scrollable box */}
+          {showMotivation && (
+            <div
+              style={{
+                background: "#fafafa",
+                borderRadius: 8,
+                padding: 14,
+                maxHeight: "55vh",
+                overflowY: "auto",
+                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+              }}
+            >
+              <h3 style={{ marginTop: 0 }}>תשובות מוטיבציה:</h3>
+              {localSoldier.motivationForm ? (
+                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                  {Object.entries(localSoldier.motivationForm).map(([questionKey, answerValue]) => (
+                    <li key={questionKey} style={{ marginBottom: 8 }}>
+                      <div style={{ fontWeight: 700 }}>{motivationQuestions[questionKey] || questionKey}</div>
+                      <div>{String(answerValue).split(",").map((part, partIndex) => <div key={partIndex}>{part.trim()}</div>)}</div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div>לא מולא</div>
+              )}
+            </div>
+          )}
 
-          { (localSoldier._id ?? soldier._id) ? (
-            <div className="uploaderWrap">
-              <DocumentUploader
-                 soldierId={localSoldier._id ?? soldier._id!}
-                 docs={localSoldier.documents || {}}
-                 onUploaded={(type, entry) => {
-                   // update modal immediately
-                   setLocalSoldier(previousSoldier => ({ ...previousSoldier, documents: { ...(previousSoldier.documents||{}), [type]: entry } }));
-                   // propagate to parent page (updates list + selectedSoldier)
-                   onDocUploaded?.(type, entry);
-                 }}
-                 openViewer={viewerUrl => setViewingUrl(viewerUrl)}
+          {showSportResults && (
+            <div
+              style={{
+                background: "#fafafa",
+                borderRadius: 8,
+                padding: 14,
+                maxHeight: "55vh",
+                overflowY: "auto",
+                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+              }}
+            >
+              <h3 style={{ marginTop: 0 }}>תוצאות מבחן ספורט:</h3>
+              {loadingSportResults ? (
+                <div>טוען...</div>
+              ) : errorSportResults ? (
+                <div style={{ color: "crimson" }}>{errorSportResults}</div>
+              ) : sportResults.length === 0 ? (
+                <div>אין תוצאות שמורות.</div>
+              ) : (
+                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                  {sportResults.map((resultItem, resultIndex) => (
+                    <li key={resultIndex} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee" }}>
+                      <div><strong>מבחן {resultIndex + 1} ({new Date(resultItem.date ?? resultItem.createdAt).toLocaleString("he-IL")}):</strong></div>
+                      <div>מרחק: {resultItem.distance} ק״מ</div>
+                      <div>זמן: {resultItem.time}</div>
+                      <div>שכיבות סמיכה: {resultItem.pushUps ?? 0}</div>
+                      <div>תוצאה: {resultItem.passed ? <span style={{ color: "#1b9b1b" }}>עבר</span> : <span style={{ color: "#c62828" }}>לא עבר</span>}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {showProfessionalResults && (
+            <div
+              style={{
+                background: "#fafafa",
+                borderRadius: 8,
+                padding: 14,
+                maxHeight: "55vh",
+                overflowY: "auto",
+                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+              }}
+            >
+              <ProfessionalTestsResultsPage
+                userId={localSoldier._id ?? soldier._id}
+                onClose={() => setShowProfessionalResults(false)}
               />
             </div>
-          ) : null}
+          )}
 
-          </div>{/* end maxWidth wrapper */}
-        </div>{/* end center wrapper */}
+          {/* Document uploader stays below; make it a scrollable box too if needed */}
+          <div
+            style={{
+              marginTop: 0,
+              background: "#fff",
+              borderRadius: 8,
+              padding: 10,
+              boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+            }}
+          >
+            {(localSoldier._id ?? soldier._id) ? (
+              <DocumentUploader
+                soldierId={localSoldier._id ?? soldier._id!}
+                docs={localSoldier.documents || {}}
+                onUploaded={(type, entry) => {
+                  setLocalSoldier(previousSoldier => ({ ...previousSoldier, documents: { ...(previousSoldier.documents||{}), [type]: entry } }));
+                  onDocUploaded?.(type, entry);
+                }}
+                openViewer={viewerUrl => setViewingUrl(viewerUrl)}
+              />
+            ) : null}
+          </div>
+        </div>
 
-           {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
-         </div>
-       </div>
- );
+        {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
+      </div>
+    </div>
+  );
+
+  return ReactDOM.createPortal(modalContent, document.body);
 };
-export default SoldierModal;
