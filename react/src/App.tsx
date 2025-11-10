@@ -15,9 +15,8 @@ type UserProfile = {
   email: string;
   role: string;
   motivationCompleted?: boolean;
-  unitId?: string; // Add unitId for user’s unit information
-  gender?: string; // Add gender property for user’s gender information
-  // Add other fields as needed
+  unitId?: string;
+  gender?: string;
 };
 
 // HomeHeader component displays the app logo and welcome message
@@ -27,7 +26,7 @@ const HomeHeader = () => (
     <img
       src="/logo.png"
       alt="לוגו האפליקציה"
-      style={{ width: 120, marginBottom: 24, display: "block", marginLeft: "auto", marginRight: "auto" }}
+      style={{ width: 512, marginBottom: 0, display: "block", marginLeft: "auto", marginRight: "auto" }}
     />
     {/* Welcome title */}
     <h1>ברוכים הבאים למפק"ד!</h1>

@@ -280,49 +280,43 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                           {(q.options ?? []).map((opt: any) => {
                               const selected = (answers[q.id] ?? []).includes(String(opt.id));
 
-                            // shared handler so both the label and the text area respond to clicks
-                            const onSelect = () => {
-                                if (isMulti) {
-                                    const cur = answers[q.id] ?? [];
-                                    const s = new Set(cur);
-                                    if (s.has(String(opt.id))) s.delete(String(opt.id)); else s.add(String(opt.id));
-                                    updateAnswer(q.id, Array.from(s));
-                                } else {
-                                    updateAnswer(q.id, [String(opt.id)]);
-                                    setTimeout(() => { if (idx < total - 1) setIdx(i => i + 1); }, 200);
-                                }
-                            };
-
                               return (
                                   <label
                                       key={opt.id}
-                                      onClick={onSelect}
                                       style={{
                                           ...optionStyle,
-                                         display: "flex",
-                                         width: "100%",
+                                          display: "flex",
+                                          width: "100%",
+                                          flexDirection: "row-reverse", // <- makes the input render on the right
+                                          alignItems: "center",
                                           border: selected ? "2px solid #1976d2" : optionStyle.border,
                                           background: selected ? "#e8f0ff" : optionStyle.background,
-                                          direction: "rtl",
                                           cursor: "pointer",
-                                          userSelect: "none"
+                                          userSelect: "none",
                                       }}
                                   >
-                                      {/* input on the right - input itself handles changes (stops propagation to avoid double toggle) */}
-                                      <div style={{ width: 28, height: 28, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                      {/* text on the left side of the visual (but aligned RTL) */}
+                                      <div style={{ textAlign: "right", flex: 1, marginRight: 12 }}>
+                                          {opt.text}
+                                      </div>
+
+                                      {/* input on the right because of row-reverse */}
+                                      <div style={{ width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                           <input
                                               type={isMulti ? "checkbox" : "radio"}
                                               checked={selected}
-                                              onChange={(e) => { e.stopPropagation(); onSelect(); }}
-                                              onClick={(e) => e.stopPropagation()}
+                                              onChange={() => {
+                                                  if (isMulti) {
+                                                      const cur = answers[q.id] ?? [];
+                                                      const s = new Set(cur);
+                                                      if (s.has(String(opt.id))) s.delete(String(opt.id)); else s.add(String(opt.id));
+                                                      updateAnswer(q.id, Array.from(s));
+                                                  } else {
+                                                      updateAnswer(q.id, [String(opt.id)]);
+                                                      setTimeout(() => { if (idx < total - 1) setIdx(i => i + 1); }, 200);
+                                                  }
+                                              }}
                                           />
-                                      </div>
-                                      {/* text to the left of the input - explicitly handle clicks */}
-                                      <div
-                                          onClick={(e) => { e.stopPropagation(); onSelect(); }}
-                                          style={{ textAlign: "right", flex: 1, marginRight: 12, cursor: "pointer" }}
-                                      >
-                                          {opt.text}
                                       </div>
                                   </label>
                               );
