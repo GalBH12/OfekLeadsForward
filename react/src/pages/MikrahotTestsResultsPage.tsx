@@ -85,7 +85,7 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
     return (
       <div style={{ marginTop: 8 }}>
         {wrong.map((d: any, i: number) => (
-          <div key={d.qid ?? i} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee" }}>
+          <div key={d.qid ?? i} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee", width: "100%" }}>
             <div style={{ fontWeight: 700, marginBottom: 6 }}>{d.prompt ?? `שאלה: ${d.qid ?? i}`}</div>
             <div style={{ color: "#c62828", marginBottom: 4 }}>
               <strong>התשובה שלך:</strong>{" "}
@@ -105,11 +105,11 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
     <div
       style={{
         direction: "rtl",
-        padding: 12,
+        padding: 5,
         width: "100%",
         display: "flex",
         flexDirection: "column",
-        height: "100%",
+        flex: "0 1 auto",
         boxSizing: "border-box",
         minHeight: 0,
         overflowX: "hidden",
@@ -122,7 +122,17 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
         </div>
       </div>
 
-      <div style={{ marginTop: 12, flex: "1 1 auto", overflowY: "auto", overflowX: "hidden", paddingRight: 4, minHeight: 0 }}>
+      <div
+        style={{
+          marginTop: 12,
+          flex: "1 1 auto",
+          // גלילה אנכית פנימית טובה בלי לגרום לגלילה אופקית
+          overflowY: "auto",
+          overflowX: "hidden",
+          paddingRight: 8,
+          minHeight: 0,
+        }}
+      >
         {loading ? (
           <div>טוען...</div>
         ) : error ? (
@@ -132,9 +142,10 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
         ) : (
           <div
             style={{
+              // עמודה יחידה — כל כרטיס ימלא את רוחב המכולה הפנימית
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))",
-              gap: 12,
+              gridTemplateColumns: "1fr",
+              gap: 20,
               alignItems: "start",
               justifyContent: "center",
               width: "100%",
@@ -151,21 +162,27 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
                   background: "#fff",
                   border: "1px solid #eee",
                   boxSizing: "border-box",
+                  // כעת הכרטיס ימלא את רוחב המכולה בלי לגרום לגלילה אופקית
                   width: "100%",
-                  maxWidth: 420,
+                  maxWidth: "100%",
+                  margin: "0 auto",
                   minWidth: 0,
                 }}
               >
                 <div style={{ padding: 12, background: "#fafafa", borderBottom: "1px solid #eee", display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <div style={{ fontSize: 13, color: "#666", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.createdAt ? new Date(r.createdAt).toLocaleString("he-IL") : "תאריך לא ידוע"}</div>
+                  <div style={{ fontSize: 13, color: "#666", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {r.createdAt ? new Date(r.createdAt).toLocaleString("he-IL") : "תאריך לא ידוע"}
+                  </div>
                   <div style={{ fontSize: 13, color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.displayName ?? ""}</div>
                 </div>
 
-                <div style={{ padding: 12 }}>
+                <div style={{ padding: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8 }}>
                   <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>תוצאת המבחן {r.percent} נקודות</div>
-                  <div style={{ fontSize: 13, color: "#444", marginTop: 8, textAlign: "center", wordBreak: "break-word", overflowWrap: "anywhere" }}>נקודות: {r.score ?? "-"} • תשובות נכונות: {r.correctCount ?? "-"} / {r.total ?? "-"}</div>
+                  <div style={{ fontSize: 13, color: "#444", marginTop: 8, textAlign: "center", wordBreak: "break-word", overflowWrap: "anywhere" }}>
+                    נקודות: {r.score ?? "-"} • תשובות נכונות: {r.correctCount ?? "-"} / {r.total ?? "-"}
+                  </div>
 
-                  <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "center", alignItems: "center" }}>
+                  <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
                     <button
                       className="btn"
                       onClick={() => setOpenDetailId(openDetailId === r._id ? null : (r._id ?? null))}
@@ -189,7 +206,11 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
                     ) : null}
                   </div>
 
-                  {openDetailId === r._id ? renderDetailsOnlyWrongs(r) : null}
+                  {openDetailId === r._id ? (
+                    <div style={{ width: "100%" }}>
+                      {renderDetailsOnlyWrongs(r)}
+                    </div>
+                  ) : null}
                 </div>
               </article>
             ))}

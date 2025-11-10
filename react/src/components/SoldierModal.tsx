@@ -4,6 +4,7 @@ import type { Soldier } from "../types";
 import DocumentUploader from "./DocumentUploader";
 import PdfViewer from "../components/PdfViewer";
 import ProfessionalTestsResultsPage from "../pages/ProfessionalTestsResultsPage";
+import MikrahotTestsResultsPage from "../pages/MikrahotTestsResultsPage";
 import "../styles/SoldierModal.css";
 
 export default function SoldierModal(props: any) {
@@ -20,27 +21,57 @@ export default function SoldierModal(props: any) {
   const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
   const [showMotivation, setShowMotivation] = useState(false);
   const [showSportResults, setShowSportResults] = useState(false);
-  const [showProfessionalResults, setShowProfessionalResults] = useState(false); // fixed: keep both getter + setter
+  const [showProfessionalResults, setShowProfessionalResults] = useState(false); // professional tests (ProfessionalTestsResultsPage)
+  const [showMikrahotResults, setShowMikrahotResults] = useState(false); // mikrahot tests (MikrahotTestsResultsPage)
   const [sportResults, setSportResults] = useState<any[]>([]);
   const [loadingSportResults, setLoadingSportResults] = useState(false);
   const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
   const [modalImgError, setModalImgError] = useState(false);
   const [viewingUrl, setViewingUrl] = useState<string | null>(null);
 
-  // shared smaller action button style (same width)
   const actionBtnBase: any = {
-    flex: "1 1 0",
-    minWidth: 0,
-    padding: "6px 10px",
-    height: 34,
+    padding: "10px 14px",
     borderRadius: 6,
     border: "none",
-    cursor: "pointer",
-    fontSize: 13,
     color: "#fff",
+    cursor: "pointer",
+    // ensure equal sizing: allow grow/shrink, don't force extra minimum that breaks equality
+    flex: "1 1 0",
+    minWidth: 0,
+    fontSize: 13,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
+  };
+
+  // toggle helper: open requested panel and close the rest; if same panel clicked -> close all
+  const togglePanel = (panel: "motivation" | "sport" | "professional" | "mikrahot") => {
+    const isOpen =
+      (panel === "motivation" && showMotivation) ||
+      (panel === "sport" && showSportResults) ||
+      (panel === "professional" && showProfessionalResults) ||
+      (panel === "mikrahot" && showMikrahotResults);
+
+    if (isOpen) {
+      // close everything
+      setShowMotivation(false);
+      setShowSportResults(false);
+      setShowProfessionalResults(false);
+      setShowMikrahotResults(false);
+      return;
+    }
+
+    // open requested, close others
+    setShowMotivation(panel === "motivation");
+    setShowSportResults(panel === "sport");
+    setShowProfessionalResults(panel === "professional");
+    setShowMikrahotResults(panel === "mikrahot");
+
+    // fetch sport results only when opening sport panel
+    if (panel === "sport") {
+      const soldierIdToUse = localSoldier._id ?? soldier._id;
+      if (soldierIdToUse) fetchSportResults(soldierIdToUse);
+    }
   };
 
   const motivationQuestions: Record<string, string> = {
@@ -113,7 +144,7 @@ export default function SoldierModal(props: any) {
           position: "relative",
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
+          alignItems: "stretch", // allow children to expand to available width
         }}
       >
         {/* close X top-left */}
@@ -173,29 +204,21 @@ export default function SoldierModal(props: any) {
             gap: 6,
             justifyContent: "center",
             width: "100%",
-            maxWidth: 840,
+            maxWidth: 1160,
             paddingInline: 12,
             boxSizing: "border-box",
             flexWrap: "nowrap",
           }}
         >
           <button
-            onClick={() => {
-              setShowMotivation(prev => !prev);
-              setShowSportResults(false);
-              setShowProfessionalResults(false);
-            }}
+            onClick={() => togglePanel("motivation")}
             style={{ ...actionBtnBase, background: "#da4c33ff" }}
           >
             מוטיבציה
           </button>
 
           <button
-            onClick={() => {
-              setShowProfessionalResults(prev => !prev);
-              setShowSportResults(false);
-              setShowMotivation(false);
-            }}
+            onClick={() => togglePanel("professional")}
             style={{ ...actionBtnBase, background: "#1976d2" }}
           >
             תוצאות מבחנים מקצועיים
@@ -203,28 +226,29 @@ export default function SoldierModal(props: any) {
         </div>
 
         {/* sport results button takes its own column and fits the page */}
-        <div style={{ width: "100%", maxWidth: 420, marginTop: 8, display: "flex", gap: 8 }}>
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 1160,
+            marginTop: 8,
+            display: "flex",
+            gap: 8,
+            paddingInline: 12,
+            boxSizing: "border-box",
+            justifyContent: "center",
+            flexWrap: "nowrap",
+          }}
+        >
           <button
-            onClick={() => {
-              const soldierIdToUse = localSoldier._id ?? soldier._id;
-              if (!soldierIdToUse) return;
-              if (!showSportResults) fetchSportResults(soldierIdToUse);
-              setShowSportResults(prev => !prev);
-              setShowMotivation(false);
-              setShowProfessionalResults(false);
-            }}
+            onClick={() => togglePanel("sport")}
             style={{ ...actionBtnBase, background: "#4caf50" }}
           >
             תוצאות מבחני הספורט
           </button>
 
           <button
-            onClick={() => {
-              setShowProfessionalResults(prev => !prev);
-              setShowSportResults(false);
-              setShowMotivation(false);
-            }}
-            style={{ ...actionBtnBase, background: "#1976d2" }}
+            onClick={() => togglePanel("mikrahot")}
+            style={{ ...actionBtnBase, background: "#ed7300ff" }}
           >
             תוצאות מבחני מקראות
           </button>
@@ -234,25 +258,26 @@ export default function SoldierModal(props: any) {
         <div
           style={{
             width: "100%",
-            maxWidth: 980,
-            marginTop: 20,
-            padding: "0 18px",
+            maxWidth: 1160,
+            margin: "12px auto",
             boxSizing: "border-box",
             display: "flex",
             flexDirection: "column",
             gap: 12,
+            alignItems: "stretch",
           }}
         >
-          {/* each panel is its own scrollable box */}
           {showMotivation && (
             <div
               style={{
+                width: "100%",
                 background: "#fafafa",
                 borderRadius: 8,
                 padding: 14,
                 maxHeight: "55vh",
                 overflowY: "auto",
                 boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+                boxSizing: "border-box",
               }}
             >
               <h3 style={{ marginTop: 0 }}>תשובות מוטיבציה:</h3>
@@ -274,12 +299,14 @@ export default function SoldierModal(props: any) {
           {showSportResults && (
             <div
               style={{
+                width: "100%",
                 background: "#fafafa",
                 borderRadius: 8,
                 padding: 14,
                 maxHeight: "55vh",
                 overflowY: "auto",
                 boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+                boxSizing: "border-box",
               }}
             >
               <h3 style={{ marginTop: 0 }}>תוצאות מבחן ספורט:</h3>
@@ -308,12 +335,14 @@ export default function SoldierModal(props: any) {
           {showProfessionalResults && (
             <div
               style={{
+                width: "100%",
                 background: "#fafafa",
                 borderRadius: 8,
                 padding: 14,
                 maxHeight: "55vh",
                 overflowY: "auto",
                 boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+                boxSizing: "border-box",
               }}
             >
               <ProfessionalTestsResultsPage
@@ -323,7 +352,27 @@ export default function SoldierModal(props: any) {
             </div>
           )}
 
-          {/* Document uploader stays below; make it a scrollable box too if needed */}
+          {showMikrahotResults && (
+            <div
+              style={{
+                width: "100%",
+                background: "#fafafa",
+                borderRadius: 8,
+                padding: 14,
+                maxHeight: "55vh",
+                overflowY: "auto",
+                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+                boxSizing: "border-box",
+              }}
+            >
+              <MikrahotTestsResultsPage
+                userId={localSoldier._id ?? soldier._id}
+                onClose={() => setShowMikrahotResults(false)}
+              />
+            </div>
+          )}
+
+          {/* Document uploader stays below; keep PDF viewer as before */}
           <div
             style={{
               marginTop: 0,
@@ -331,6 +380,8 @@ export default function SoldierModal(props: any) {
               borderRadius: 8,
               padding: 10,
               boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
+              width: "100%",
+              boxSizing: "border-box",
             }}
           >
             {(localSoldier._id ?? soldier._id) ? (
@@ -345,9 +396,9 @@ export default function SoldierModal(props: any) {
               />
             ) : null}
           </div>
-        </div>
 
-        {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
+          {viewingUrl && <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
+        </div>
       </div>
     </div>
   );

@@ -346,6 +346,17 @@ export default function StartPage({
           </div>
         </div>
       )}
+
+      {/* Logout button fixed at the bottom */}
+      <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 12000 }}>
+        <button
+          className="btn"
+          onClick={onLogout}
+          aria-label="התנתק"
+        >
+          התנתק
+        </button>
+      </div>
     </div>
   );
 }

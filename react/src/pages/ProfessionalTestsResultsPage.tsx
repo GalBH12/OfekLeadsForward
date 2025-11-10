@@ -142,8 +142,8 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
                   <div style={{ fontSize: 13, color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.displayName ?? ""}</div>
                 </div>
 
-                <div style={{ padding: 12 }}>
-                  <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>{r.percent}%</div>
+                <div style={{ padding: 8 }}>
+                  <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>תוצאה המבחן {r.percent} נקודות</div>
                   <div style={{ fontSize: 13, color: "#444", marginTop: 8, textAlign: "center", wordBreak: "break-word", overflowWrap: "anywhere" }}>נקודות: {r.score ?? "-"} • תשובות נכונות: {r.correctCount ?? "-"} / {r.total ?? "-"}</div>
 
                   <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "center", alignItems: "center" }}>
