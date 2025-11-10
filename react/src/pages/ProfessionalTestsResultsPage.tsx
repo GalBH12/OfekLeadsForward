@@ -109,7 +109,18 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
         ) : error ? (
           <div style={{ color: "crimson" }}>{error}</div>
         ) : !results || results.length === 0 ? (
-          <div>לא נמצאו תוצאות.</div>
+          <div style={{ textAlign: "center", marginTop: 24 }}>
+            <div style={{ marginBottom: 12 }}>לא נמצאו תוצאות.</div>
+            {props.onClose && (
+              <button
+                className="btn"
+                onClick={props.onClose}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                סגור
+              </button>
+            )}
+          </div>
         ) : (
           <div
             style={{
