@@ -86,7 +86,7 @@ export default function ProfessionalQuizImpl(props: { onClose?: () => void }) {
     (async () => {
       try {
         const base = import.meta.env.BASE_URL || "/";
-        const resp = await fetch(`${base}data/question_bank_miktzohi.json`);
+        const resp = await fetch(`${base}data/question_bank_miktzohi.json?t=${Date.now()}`);
         if (!resp.ok) throw new Error(`Failed to fetch question bank: ${resp.status}`);
         const data = (await resp.json()) as Question[];
 
