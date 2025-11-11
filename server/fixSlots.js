@@ -13,17 +13,13 @@ async function fixSlots() {
     slot: { $in: ["0", "1"] } 
   });
   
-  console.log(`Found ${articlesWithStringSlots.length} articles with string slots`);
-  
   for (const article of articlesWithStringSlots) {
     const newSlot = Number(article.slot);
     article.slot = newSlot;
     await article.save();
-    console.log(`✓ Fixed article ${article._id}: "${article.slot}" → ${newSlot}`);
   }
   
   await mongoose.disconnect();
-  console.log("✅ Done!");
 }
 
 fixSlots().catch(console.error);

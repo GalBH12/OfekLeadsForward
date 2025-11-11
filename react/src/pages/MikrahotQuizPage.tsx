@@ -12,8 +12,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
   const { questions, loading, error, reportSetResults, resetPool } = useMikrahotQuestionPool();
   const { onClose } = _props;
 
-  console.log('questions from pool:', questions?.length);
-
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [showResult, setShowResult] = useState(false);

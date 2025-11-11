@@ -130,6 +130,50 @@ export default function AlternatingArticles({
     }
   };
 
+  const handleDelete = async () => {
+    if (!editArticle || editIdx === null) return;
+    
+    if (!window.confirm("האם אתה בטוח שברצונך למחוק את המאמר?")) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("token");
+      const id = articles[editIdx]?._id;
+
+      if (!id) {
+        setError("לא ניתן למחוק מאמר ללא ID");
+        return;
+      }
+
+      const res = await fetch(`/api/articles/${id}`, {
+        method: "DELETE",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "ngrok-skip-browser-warning": "true"
+        }
+      });
+
+      if (res.ok) {
+        // רענן את הכתבות
+        const updated = await fetch(`/api/articles?slot=${slot}&_t=${Date.now()}`, {
+          headers: { "ngrok-skip-browser-warning": "true" }
+        }).then(response => response.json());
+        setArticles(Array.isArray(updated) && updated.length ? updated : []);
+        setEditIdx(null);
+        setEditArticle(null);
+        setError(null);
+      } else {
+        const errorData = await res.json();
+        console.error("Delete failed:", res.status, errorData);
+        setError(errorData.error || "מחיקת המאמר נכשלה");
+      }
+    } catch (err) {
+      console.error("handleDelete error:", err);
+      setError("שגיאה במחיקת המאמר");
+    }
+  };
+
   const article = articles[current] || null;
 
   return (
@@ -183,17 +227,154 @@ export default function AlternatingArticles({
         </form>
       )}
 
-      {canEdit && editArticle && (
-        <form onSubmit={handleEdit} style={{ marginTop: 12 }}>
-          <input required value={editArticle.title} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, title: event.target.value } : null)} />
-          <input value={editArticle.text || ""} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, text: event.target.value } : null)} />
-          <input required value={editArticle.image} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, image: event.target.value } : null)} />
-          <input required value={editArticle.link} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, link: event.target.value } : null)} />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button type="submit" disabled={savingEdit}>{savingEdit ? "שומר..." : "שמור"}</button>
-            <button type="button" onClick={() => { setEditIdx(null); setEditArticle(null); }}>ביטול</button>
+      {editIdx !== null && editArticle && (
+        <div className="modal-overlay" onClick={() => { setEditIdx(null); setEditArticle(null); setError(null); }}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginBottom: 20, textAlign: 'center' }}>ערוך מאמר</h2>
+            {error && <div style={{ color: 'red', marginBottom: 15, padding: 10, backgroundColor: '#fee', borderRadius: 4 }}>{error}</div>}
+            <form onSubmit={handleEdit} className="edit-form">
+              <div style={{ marginBottom: 15 }}>
+                <label style={{ display: 'block', marginBottom: 5, fontWeight: 'bold' }}>
+                  כותרת:
+                </label>
+                <input
+                  type="text"
+                  value={editArticle.title}
+                  onChange={(e) => setEditArticle({ ...editArticle, title: e.target.value })}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    fontSize: '14px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: 15 }}>
+                <label style={{ display: 'block', marginBottom: 5, fontWeight: 'bold' }}>
+                  תיאור (אופציונלי):
+                </label>
+                <textarea
+                  value={editArticle.text}
+                  onChange={(e) => setEditArticle({ ...editArticle, text: e.target.value })}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    fontSize: '14px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    minHeight: '80px',
+                    boxSizing: 'border-box',
+                    resize: 'vertical'
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: 15 }}>
+                <label style={{ display: 'block', marginBottom: 5, fontWeight: 'bold' }}>
+                  תמונה (URL):
+                </label>
+                <input
+                  type="url"
+                  value={editArticle.image}
+                  onChange={(e) => setEditArticle({ ...editArticle, image: e.target.value })}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    fontSize: '14px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    boxSizing: 'border-box',
+                    direction: 'ltr',
+                    textAlign: 'left'
+                  }}
+                  placeholder="https://example.com/image.jpg"
+                />
+              </div>
+
+              <div style={{ marginBottom: 20 }}>
+                <label style={{ display: 'block', marginBottom: 5, fontWeight: 'bold' }}>
+                  קישור (URL):
+                </label>
+                <input
+                  type="url"
+                  value={editArticle.link}
+                  onChange={(e) => setEditArticle({ ...editArticle, link: e.target.value })}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    fontSize: '14px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    boxSizing: 'border-box',
+                    direction: 'ltr',
+                    textAlign: 'left'
+                  }}
+                  placeholder="https://www.idf.il/..."
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button 
+                    type="submit" 
+                    disabled={savingEdit}
+                    style={{
+                      backgroundColor: '#28a745',
+                      color: 'white',
+                      border: 'none',
+                      padding: '10px 24px',
+                      borderRadius: '4px',
+                      cursor: savingEdit ? 'not-allowed' : 'pointer',
+                      fontSize: '14px',
+                      fontWeight: 'bold',
+                      opacity: savingEdit ? 0.6 : 1
+                    }}
+                  >
+                    {savingEdit ? "שומר..." : "💾 שמור"}
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={() => { setEditIdx(null); setEditArticle(null); setError(null); }}
+                    style={{
+                      backgroundColor: '#6c757d',
+                      color: 'white',
+                      border: 'none',
+                      padding: '10px 24px',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    ❌ ביטול
+                  </button>
+                </div>
+                <button 
+                  type="button" 
+                  onClick={handleDelete}
+                  style={{
+                    backgroundColor: '#dc3545',
+                    color: 'white',
+                    border: 'none',
+                    padding: '10px 24px',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  🗑️ מחק
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

@@ -466,13 +466,21 @@ app.post("/api/articles", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
+    // 👇 מצא את המספר הבא הגלובלי (לא לפי slot!)
+    const allArticles = await Article.find().sort({ createdAt: 1 });
+    const existingGroupIds = allArticles
+      .map(a => a.articleGroupId)
+      .filter(id => id && id.startsWith('article_'))
+      .map(id => parseInt(id.replace('article_', '')))
+      .filter(num => !isNaN(num));
+    
+    const nextIndex = existingGroupIds.length > 0 
+      ? Math.max(...existingGroupIds) + 1 
+      : 0;
+    const articleGroupId = `article_${nextIndex}`;
+
     // בדיקת הרשאות
     if (user.role === 'admin') {
-      // מצא את המספר הבא ל-articleGroupId
-      const existingArticles = await Article.find({ slot }).sort({ createdAt: 1 });
-      const nextIndex = existingArticles.length;
-      const articleGroupId = `article_${nextIndex}`;  // 👈 הוסף articleGroupId!
-
       // Admin מוסיף כתבה ל-slot הנוכחי
       const article = new Article({ title, text, image, link, slot, articleGroupId });
       await article.save();
@@ -481,16 +489,16 @@ app.post("/api/articles", authMiddleware, async (req, res) => {
       if (slot === 0 || slot === 1) {
         const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
         const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
-        
+                
         for (const unitId of uniqueUnits) {
           const unitSlot = slot === 0 ? unitId : `${unitId}_1`;
           
           // בדוק אם כבר קיים
           const exists = await Article.findOne({ articleGroupId, slot: unitSlot });
           if (!exists) {
-            await Article.create({ title, text, image, link, slot: unitSlot, articleGroupId });  // 👈 הוסף articleGroupId!
+            await Article.create({ title, text, image, link, slot: unitSlot, articleGroupId });
           }
-        }  
+        }
       }
 
       return res.status(201).json({ success: true, article });
@@ -508,11 +516,6 @@ app.post("/api/articles", authMiddleware, async (req, res) => {
       if (slotStr !== commanderUnit && !slotStr.startsWith(commanderUnit + "_")) {
         return res.status(403).json({ error: 'אין הרשאה להוסיף כתבה ליחידה זו' });
       }
-
-      // מצא את המספר הבא
-      const existingArticles = await Article.find({ slot }).sort({ createdAt: 1 });
-      const nextIndex = existingArticles.length;
-      const articleGroupId = `article_${nextIndex}`;
 
       const article = new Article({ title, text, image, link, slot, articleGroupId });
       await article.save();
@@ -643,6 +646,70 @@ app.put("/api/articles/:id", authMiddleware, async (req, res) => {
   } catch (err) {
     console.error("Failed to update article:", err);
     res.status(500).json({ error: "Failed to update article" });
+  }
+});
+
+// DELETE /api/articles/:id - מחיקת כתבה
+app.delete("/api/articles/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = req.user;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid article ID' });
+    }
+
+    const article = await Article.findById(id);
+    if (!article) {
+      return res.status(404).json({ error: 'Article not found' });
+    }
+
+    const articleGroupId = article.articleGroupId;
+    const originalSlot = article.slot;
+
+    if (user.role === 'admin') {
+      // מחק את הכתבה המקורית
+      await Article.findByIdAndDelete(id);
+
+      // אם זה slot כללי (0 או 1) ויש articleGroupId, מחק גם מכל היחידות
+      if ((originalSlot === 0 || originalSlot === 1) && articleGroupId) {
+        const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+        const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+                
+        for (const unitId of uniqueUnits) {
+          const unitSlot = originalSlot === 0 ? unitId : `${unitId}_1`;
+          
+          const deleteResult = await Article.deleteMany({ 
+            articleGroupId, 
+            slot: unitSlot 
+          });
+        }        
+      }
+
+      return res.json({ success: true, message: 'Article deleted successfully' });
+
+    } else if (user.role === 'commander') {
+      const commander = await User.findById(user.userId);
+      if (!commander || !commander.unitId) {
+        return res.status(403).json({ error: 'אין הרשאה - unitId לא נמצא' });
+      }
+      
+      const articleSlotStr = String(article.slot);
+      const commanderUnit = String(commander.unitId);
+      
+      if (articleSlotStr !== commanderUnit && !articleSlotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: 'אין הרשאה למחוק כתבה זו' });
+      }
+
+      await Article.findByIdAndDelete(id);
+      return res.json({ success: true, message: 'Article deleted successfully' });
+
+    } else {
+      return res.status(403).json({ error: 'אין הרשאה' });
+    }
+  } catch (err) {
+    console.error("Failed to delete article:", err);
+    res.status(500).json({ error: "Failed to delete article" });
   }
 });
 
