@@ -1,27 +1,19 @@
-import { useMemo, useState, useEffect, useRef } from "react";
-import useQuestionBank from "../hooks/useQuestionBank";
+import { useState, useEffect, useRef, useMemo } from "react";
+import useMikrahotQuestionPool from "../hooks/useMikrahotQuestionPool";
 import styles from "../styles/ProfessionalQuiz.module.css";
 import Timer from "../components/Timer";
 
-function shuffle<T>(arr: T[]) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}
-
-// Professional constants
 const TOTAL_SECONDS = 3600;
 const PASS_PERCENT = 75;
 const STORAGE_KEY = "pq_state_v1";
 const OPEN_FLAG = "professional_quiz_open";
 
 export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; onClose?: () => void }) {
-  const { items: rawQuestions, loading, error } = useQuestionBank("question_bank_mikrahot", 0);
+  const { questions, loading, error, reportSetResults, resetPool } = useMikrahotQuestionPool();
   const { onClose } = _props;
-  console.log('rawQuestions:', rawQuestions?.length, rawQuestions && rawQuestions.slice?.(0,3));
+
+  console.log('questions from pool:', questions?.length);
+
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [showResult, setShowResult] = useState(false);
@@ -29,25 +21,10 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
   const [savingResult, setSavingResult] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [, setSavedTestId] = useState<string | null>(null);
-  const [seed] = useState(0);
-
   const DEFAULT_DURATION = TOTAL_SECONDS;
   const [remaining, setRemaining] = useState<number>(DEFAULT_DURATION);
   const startedAtRef = useRef<number | null>(null);
-  const MAX_QUESTIONS = 50;
 
-  const questions = useMemo(() => {
-      if (!Array.isArray(rawQuestions)) return [];
-      const qcopy = rawQuestions.map((q: any) => {
-          const copy = { ...q };
-          if (copy.shuffle_options && Array.isArray(copy.options)) copy.options = shuffle(copy.options);
-          return copy;
-      });
-      const shuffled = shuffle(qcopy);
-      return shuffled.slice(0, MAX_QUESTIONS);
-  }, [rawQuestions, seed]);
-
-  // Ensure idx stays within bounds when question list changes
   useEffect(() => {
     if (!questions.length) {
       setIdx(0);
@@ -56,16 +33,11 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
     if (idx >= questions.length || idx < 0) {
       setIdx(0);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questions]);
+  }, [questions, idx]);
 
-  // after memo:
-  console.log('questions (post-shuffle):', questions.length);
-
-  // restore/save basic state (index / answers / timer)
+  // restore/save basic state
   useEffect(() => {
       try {
-         // Force start fresh by removing any previously stored state
          try { localStorage.removeItem(STORAGE_KEY); } catch {}
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
@@ -101,8 +73,7 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
           window.removeEventListener("beforeunload", onBefore);
           try { localStorage.removeItem(OPEN_FLAG); } catch {}
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [showResult]);
 
   useEffect(() => {
       const persist = () => {
@@ -113,10 +84,10 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
       };
       const t = window.setTimeout(persist, 200);
       return () => window.clearTimeout(t);
-  }, [answers, idx, showResult, remaining]);
+  }, [answers, idx, showResult]);
 
   useEffect(() => {
-      if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) {
+      if (!questions || questions.length === 0) {
           setRemaining(DEFAULT_DURATION);
           return;
       }
@@ -124,7 +95,7 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
           startedAtRef.current = Date.now();
           setRemaining(DEFAULT_DURATION);
       }
-  }, [rawQuestions]);
+  }, [questions]);
 
   useEffect(() => {
       if (showResult) return;
@@ -154,68 +125,74 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
       return { correct, total, percent: Math.round((correct / total) * 100) };
   }, [questions, answers]);
 
-  // submit result to server (saves like ProfessionalTest)
   async function submitResult() {
-  if (savingResult) return;
-  setSavingResult(true);
-  setSaveError(null);
+    if (savingResult) return;
+    setSavingResult(true);
+    setSaveError(null);
 
-  // build detailed per-question report so the results page can show given vs correct
-  const detailsArray = (questions || []).map((q: any) => {
-    const correctIds = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => String(o.id));
-    const correctTexts = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.text);
-    const givenIds = (answers[q.id] ?? []).map(String);
-    const givenTexts = (q.options ?? []).filter((o: any) => givenIds.includes(String(o.id))).map((o: any) => o.text);
-    return {
-      qid: q.id,
-      prompt: q.prompt,
-      givenIds,
-      correctIds,
-      givenTexts,
-      correctTexts,
-    };
-  });
+    // דווח תוצאות למערכת ניהול השאלות
+    const results: Record<string, boolean> = {};
+    for (const q of questions) {
+      const given = (answers[q.id] ?? []).slice().sort().join("|");
+      const correctOpts = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.id).sort().join("|");
+      results[String(q.id)] = given === correctOpts;
+    }
+    reportSetResults(results);
 
-  const payload: any = {
-    score: score.percent,
-    percent: score.percent,
-    correctCount: score.correct,
-    total: score.total,
-    details: detailsArray, // <-- detailed array
-  };
-
-  try {
-    const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("jwt");
-    const headers: Record<string,string> = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const res = await fetch("/api/mikrahot-tests", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload)
+    const detailsArray = (questions || []).map((q: any) => {
+      const correctIds = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => String(o.id));
+      const correctTexts = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.text);
+      const givenIds = (answers[q.id] ?? []).map(String);
+      const givenTexts = (q.options ?? []).filter((o: any) => givenIds.includes(String(o.id))).map((o: any) => o.text);
+      return {
+        qid: q.id,
+        prompt: q.prompt,
+        givenIds,
+        correctIds,
+        givenTexts,
+        correctTexts,
+      };
     });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: "failed" }));
-      throw new Error(err?.error || res.statusText || "Failed to save");
-    }
+    const payload: any = {
+      score: score.percent,
+      percent: score.percent,
+      correctCount: score.correct,
+      total: score.total,
+      details: detailsArray,
+    };
 
-    const json = await res.json();
-    setSavedTestId(json._id || (json && json.id) || null);
-  } catch (err: any) {
-    console.error("Save mikrahot test failed:", err);
-    setSaveError(err?.message || "שגיאה בשמירה");
-  } finally {
-    setSavingResult(false);
-    setShowResultModal(true);
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("jwt");
+      const headers: Record<string,string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch("/api/mikrahot-tests?t=" + Date.now(), {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "failed" }));
+        throw new Error(err?.error || res.statusText || "Failed to save");
+      }
+
+      const json = await res.json();
+      setSavedTestId(json._id || (json && json.id) || null);
+    } catch (err: any) {
+      console.error("Save mikrahot test failed:", err);
+      setSaveError(err?.message || "שגיאה בששמירה");
+    } finally {
+      setSavingResult(false);
+      setShowResultModal(true);
+    }
   }
-}
 
   if (loading) return <div style={{ padding: 20 }}>טוען שאלות…</div>;
   if (error) return <div style={{ padding: 20, color: "crimson" }}>שגיאה: {error}</div>;
   if (!questions || questions.length === 0) return <div style={{ padding: 20 }}>אין שאלות</div>;
 
-  // Defensive q handling so component doesn't crash if idx is out of range
   const q = questions[idx] ?? { id: "__noq", prompt: "", options: [] };
   const correctCountForQ = (q.options ?? []).filter((o: any) => o.is_correct).length;
   const isMulti = (q.type === "multiple" || q.type === "multi") || correctCountForQ > 1;
@@ -227,11 +204,8 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
   const total = questions.length;
   const progressPercent = Math.round(((idx + 1) / total) * 100);
 
-  // small helper styles (match phone mock)
   const outerCenter: React.CSSProperties = { display: "flex", justifyContent: "center", padding: "36px 12px" };
-  // wide frame for tablet/desktop that still shrinks on small screens
   const frameStyle: React.CSSProperties = {
-    // made wider and responsive: up to 1200px, otherwise use 98% of viewport width
     width: "min(1200px, 98vw)",
     maxWidth: "1200px",
     background: "linear-gradient(180deg,#fff,#fbfdff)",
@@ -255,13 +229,11 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
     background: "#fff",
     cursor: "pointer"
   };
-  // nav button styling moved to CSS (.navButton)
 
   return (
       <div className={styles.overlay} style={{ padding: 0 }}>
           <div style={outerCenter}>
               <div style={frameStyle}>
-                  {/* header */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                       <div style={{ textAlign: "right" }}>
                         <div style={{ fontStyle: "bold",fontSize: 20, fontWeight: 800, color: "#111" }}>מבחן מקראות — שאלה <span>{idx + 1}</span> מתוך <span>{total}</span></div>
@@ -272,7 +244,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                       </div>
                   </div>
 
-                  {/* question card */}
                   <div style={cardStyle}>
                       <div style={{ textAlign: "center", fontWeight: 800, fontSize: 20, marginBottom: 14 }}>{q.prompt}</div>
 
@@ -287,7 +258,7 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                                           ...optionStyle,
                                           display: "flex",
                                           width: "100%",
-                                          flexDirection: "row-reverse", // <- makes the input render on the right
+                                          flexDirection: "row-reverse",
                                           alignItems: "center",
                                           border: selected ? "2px solid #1976d2" : optionStyle.border,
                                           background: selected ? "#e8f0ff" : optionStyle.background,
@@ -295,12 +266,10 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                                           userSelect: "none",
                                       }}
                                   >
-                                      {/* text on the left side of the visual (but aligned RTL) */}
                                       <div style={{ textAlign: "right", flex: 1, marginRight: 12 }}>
                                           {opt.text}
                                       </div>
 
-                                      {/* input on the right because of row-reverse */}
                                       <div style={{ width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                           <input
                                               type={isMulti ? "checkbox" : "radio"}
@@ -323,7 +292,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                           })}
                       </div>
 
-                      {/* progress bar small - numbers moved to the right */}
                       <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
                           <div style={{fontSize: 13, color: "#666", minWidth: 56, textAlign: "right" }}>{idx + 1}/{total}</div>
                           <div style={{flex: 1, height: 8, background: "#f0f3f8", borderRadius: 8, overflow: "hidden", marginRight: 2 }}>
@@ -331,7 +299,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                           </div>
                       </div>
 
-                      {/* nav buttons (professional look) */}
                       <div style={{ display: "flex", gap: 12, justifyContent: "center", alignItems: "center", marginTop: 16 }}>
                           <button
                               className="btn navButton"
@@ -351,7 +318,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                               הבא
                           </button>
 
-                          {/* מביא לכפתור שמירת ושליחה לצד הניווט בעמוד האחרון */}
                           {idx === total - 1 && (
                             <button
                               className="btn primary navButton"
@@ -366,7 +332,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                       </div>
                   </div>
 
-                    {/* Result modal (full-screen) */}
                     {showResultModal && (
                         <div style={{
                             position: "fixed",
@@ -403,29 +368,46 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                                     <button
                                         className="btn"
                                         onClick={() => {
-                                            // סגור את המודל ללא הודעת אישור ואל תנווט — רק נקה מצב
                                             try { localStorage.removeItem(STORAGE_KEY); } catch {}
                                             try { localStorage.removeItem(OPEN_FLAG); } catch {}
-                                            // סמן שהמבחן נסגר כדי למנוע beforeunload dialog, סגור את המודל
                                             setShowResult(true);
                                             setShowResultModal(false);
-                                            // אם הועבר onClose מהורה — סגור את מבחן/אוורליי עצמו בלי הצגת התראות
                                             onClose?.();
                                         }}
                                     >
                                         סגור
                                     </button>
-
                                     <button
                                         className="btn positive"
                                         onClick={() => {
-                                            // נסה שוב: איפוס תשובות והחזרת אינדקס לאפס + סגירת מודל
+                                            // נסה שוב: אל תאפס את המאגר — המערכת תיתן סט חדש
                                             setAnswers({});
                                             setIdx(0);
                                             setShowResultModal(false);
+                                            setShowResult(false);
+                                            startedAtRef.current = Date.now();
+                                            setRemaining(DEFAULT_DURATION);
                                         }}
                                     >
                                         נסה שוב
+                                    </button>
+
+                                    <button
+                                        className="btn"
+                                        onClick={() => {
+                                            if (window.confirm("האם לאפס את כל ההיסטוריה ולהתחיל מהתחלה?")) {
+                                                resetPool();
+                                                setAnswers({});
+                                                setIdx(0);
+                                                setShowResultModal(false);
+                                                setShowResult(false);
+                                                startedAtRef.current = Date.now();
+                                                setRemaining(DEFAULT_DURATION);
+                                            }
+                                        }}
+                                        style={{ background: "#f57c00", color: "#fff" }}
+                                    >
+                                        אפס הכל
                                     </button>
                                 </div>
                             </div>

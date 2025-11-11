@@ -873,7 +873,7 @@ app.get("/api/professional-tests/:id", authMiddleware, async (req, res) => {
   }
 });
 
-// Save mikrahot test (requires JWT) - new endpoint
+// Save mikrahot test result (requires JWT) - new endpoint
 app.post("/api/mikrahot-tests", authMiddleware, async (req, res) => {
   try {
     const { score = null, percent, correctCount, total, details } = req.body || {};
@@ -1049,6 +1049,14 @@ app.get("/api/question-bank/:name", async (req, res) => {
 
   console.error("[question-bank] not found / failed to parse. tried:", tryPaths);
   return res.status(404).json({ error: "question bank not found", tried: tryPaths });
+});
+
+// Add this new endpoint before the existing /api/question-bank/:name route
+app.get("/api/mikrahot-questions", async (req, res) => {
+  // Delegate to the question-bank endpoint
+  req.params.name = "question_bank_mikrahot";
+  // Call the existing handler or redirect
+  return res.redirect(`/api/question-bank/question_bank_mikrahot?t=${Date.now()}`);
 });
 
 app.listen(3001, () => {
