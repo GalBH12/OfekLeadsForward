@@ -5,7 +5,8 @@ import addTokenToUrl from "../utils/addTokenToUrl";
 
 // User profile interface
 interface UserProfile {
-  _id: string;
+  _id?: string;      // 👈 עשה אופציונלי
+  userId?: string;   // 👈 הוסף userId
   displayName: string;
   email: string;
   avatar?: {
@@ -18,7 +19,7 @@ interface UserProfile {
   kaba?: number;
   gender?: string;
   stats?: any;
-  documents?: { hod?: DocEntry; interview?: DocEntry }; // <-- added
+  documents?: { hod?: DocEntry; interview?: DocEntry };
 }
 
 // Props for the UserProfileCard component
@@ -30,10 +31,13 @@ interface UserProfileCardProps {
 
 // UserProfileCard component displays user profile info
 const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) => {
+  // ⭐ קבל את ה-ID הנכון - או _id או userId
+  const profileId = profile._id || profile.userId;
+  
   // State for avatar image URL
   const [avatarUrl, setAvatarUrl] = useState(
     profile.avatar && profile.avatar.data
-      ? `/api/profile/avatar/${profile._id}`
+      ? `/api/profile/avatar/${profileId}`  // 👈 השתמש ב-profileId
       : undefined
   );
 
@@ -64,38 +68,9 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   };
   
   // determine current signed-in user's role (try localStorage user, then token payload)
-  const getCurrentUserRole = (): string | undefined => {
-    try {
-      const raw = localStorage.getItem("user");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.role) return parsed.role;
-      }
-    } catch {}
-    const token = localStorage.getItem("token");
-    if (!token) return undefined;
-    try {
-      const payload = token.split(".")[1];
-      const json = decodeURIComponent(
-        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
-          .split("")
-          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
-      );
-      const obj = JSON.parse(json);
-      // common fields: role (string) or roles (array)
-      if (typeof obj.role === "string") return obj.role;
-      if (Array.isArray(obj.roles) && obj.roles.length > 0) return obj.roles[0];
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  };
 
   const currentUserId = getCurrentUserId();
-  const viewerRole = getCurrentUserRole();
-  const isOwner = !!currentUserId && currentUserId === profile._id;
-  const isViewerSoldier = viewerRole === "soldier";
+  const isOwner = !!currentUserId && currentUserId === profileId;  // 👈 השתמש ב-profileId
   
   const makeDocUrl = (url?: string) => {
     if (!url) return undefined;
@@ -110,27 +85,43 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
 
   // Fetch documents metadata for owner (soldier) when viewing their own profile
   React.useEffect(() => {
-    if (!isOwner || !isViewerSoldier) return;
-    let mounted = true;
-    const token = localStorage.getItem("token");
+
+    
+    if (!profileId) {  // 👈 בדוק profileId במקום profile._id
+      return;
+    }
+    
+    
     setLoadingDocs(true);
-    fetch(`/api/soldier/${profile._id}/documents`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    const token = localStorage.getItem("token");
+    
+    fetch(`/api/soldier/${profileId}/documents`, {  // 👈 השתמש ב-profileId
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "ngrok-skip-browser-warning": "true"
+      }
     })
-      .then(res => {
-        if (!res.ok) throw new Error("no-docs");
+      .then((res) => {
+        if (!res.ok) {
+          return res.text().then(text => {
+            console.error("❌ Error response:", text);
+            return null;
+          });
+        }
         return res.json();
       })
-      .then(data => {
-        if (mounted && data && Object.keys(data).length) setDocs(data);
+      .then((data) => {
+        if (data) {
+          setDocs(data);
+        } else {
+        }
       })
-      .catch(() => {
-        // ignore - no docs or not allowed
-      })
-      .finally(() => { if (mounted) setLoadingDocs(false); });
-    return () => { mounted = false; };
-  }, [profile._id, isOwner, isViewerSoldier]);
- 
+      .catch((err) => console.error("❌ Fetch error:", err))
+      .finally(() => {
+        setLoadingDocs(false);
+      });
+  }, [profileId, isOwner]);  // 👈 שינוי dependency ל-profileId
+
   // Handles avatar image upload
   const handleAvatarUpload = (file: File) => {
     const formData = new FormData();
@@ -146,7 +137,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       .then(res => res.json())
       .then(() => {
         // Update avatarUrl to force re-render after upload
-        setAvatarUrl(`/api/profile/avatar/${profile._id}?${Date.now()}`);
+        setAvatarUrl(`/api/profile/avatar/${profileId}?${Date.now()}`);  // 👈 השתמש ב-profileId
       });
   };
 
@@ -168,6 +159,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
         minHeight: "70vh"
       }}
     >
+
       {loadingDocs && (
         <div style={{
           position: "fixed",
@@ -205,57 +197,94 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* Kaba score */}
       <div>קב"א: {profile.kaba || ""}</div>
 
-      {/* Documents: show just titles and links to their PDF (only to the owner with role "soldier") */}
-      {isOwner && isViewerSoldier && (
-        <div style={{ textAlign: "right", marginTop: 12 }}>
-          <div style={{ fontWeight: "bold", marginBottom: 6 }}>קישורי מסמכים</div>
-          <div style={{ display: "grid", gap: 6 }}>
-            <div>
-              <strong>חו"ד:</strong>{" "}
-              {docs?.hod?.filename && docs?.hod?.url ? (
-                <a
-                  href={makeDocUrl(docs.hod.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {docs.hod.filename}
-                </a>
-              ) : (
-                <span style={{ color: "#666" }}>לא הועלה</span>
-              )}
-            </div>
-            <div>
-              <strong>ראיון:</strong>{" "}
-              {docs?.interview?.filename && docs?.interview?.url ? (
-                <a
-                  href={makeDocUrl(docs.interview.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {docs.interview.filename}
-                </a>
-              ) : (
-                <span style={{ color: "#666" }}>לא הועלה</span>
-              )}
-            </div>
+      {/* Documents section - show to owner */}
+      {isOwner && (
+        <div style={{ 
+          marginTop: 20, 
+          textAlign: "right",
+          borderTop: "1px solid #eee",
+          paddingTop: 16
+        }}>
+          <div style={{ fontWeight: "bold", marginBottom: 12 }}>📄 מסמכים</div>
+          
+          {/* HOD */}
+          <div style={{ marginBottom: 12 }}>
+            <strong>חו"ד:</strong>{" "}
+            {docs?.hod?.url ? (
+              <a
+                href={makeDocUrl(docs.hod.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#007bff", textDecoration: "underline" }}
+              >
+               {docs.hod.filename || "צפה במסמך"}
+              </a>
+            ) : (
+              <span style={{ color: "#999" }}>לא הועלה</span>
+            )}
           </div>
 
-          {/* show commander notes (שימור / שיפור) to the owner */}
-          {(docs.interview as any)?.note && (
-            <div style={{ marginTop: 10, background: "#fafafa", padding: 10, borderRadius: 8, textAlign: "right" }}>
-              <div style={{ fontWeight: "bold", marginBottom: 6 }}>הערות מפקד</div>
-              {(docs.interview as any).note.shimur ? (
+          {/* Interview */}
+          <div style={{ marginBottom: 12 }}>
+            <strong>ראיון:</strong>{" "}
+            {docs?.interview?.url ? (
+              <a
+                href={makeDocUrl(docs.interview.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#007bff", textDecoration: "underline" }}
+              >
+                {docs.interview.filename || "צפה במסמך"}
+              </a>
+            ) : (
+              <span style={{ color: "#999" }}>לא הועלה</span>
+            )}
+          </div>
+
+          {/* Commander notes (shimur/shipur) */}
+          {docs?.interview?.note && (docs.interview.note.shimur || docs.interview.note.shipur) && (
+            <div style={{ 
+              marginTop: 16, 
+              background: "#f0f8ff", 
+              padding: 12, 
+              borderRadius: 8,
+              border: "1px solid #cce7ff"
+            }}>
+              <div style={{ fontWeight: "bold", marginBottom: 10 }}>💬 הערות מפקד</div>
+              
+              {docs.interview.note.shimur && (
                 <div style={{ marginBottom: 8 }}>
-                  <div style={{ fontWeight: "600" }}>שימור</div>
-                  <div style={{ whiteSpace: "pre-wrap" }}>{(docs.interview as any).note.shimur}</div>
+                  <strong style={{ color: "#28a745" }}>✅ שימור:</strong>
+                  <div style={{ 
+                    marginTop: 4, 
+                    whiteSpace: "pre-wrap",
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    background: "white",
+                    padding: 8,
+                    borderRadius: 4
+                  }}>
+                    {docs.interview.note.shimur}
+                  </div>
                 </div>
-              ) : null}
-              {(docs.interview as any).note.shipur ? (
+              )}
+              
+              {docs.interview.note.shipur && (
                 <div>
-                  <div style={{ fontWeight: "600" }}>שיפור</div>
-                  <div style={{ whiteSpace: "pre-wrap" }}>{(docs.interview as any).note.shipur}</div>
+                  <strong style={{ color: "#ffc107" }}>⚠️ שיפור:</strong>
+                  <div style={{ 
+                    marginTop: 4, 
+                    whiteSpace: "pre-wrap",
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    background: "white",
+                    padding: 8,
+                    borderRadius: 4
+                  }}>
+                    {docs.interview.note.shipur}
+                  </div>
                 </div>
-              ) : null}
+              )}
             </div>
           )}
         </div>

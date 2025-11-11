@@ -125,18 +125,6 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
       return () => clearInterval(t);
   }, [questions, showResult]);
 
-  const score = useMemo(() => {
-      if (!questions.length) return { correct: 0, total: 0, percent: 0 };
-      let correct = 0;
-      const total = questions.length;
-      for (const question of questions) {
-          const given = (answers[question.id] ?? []).slice().sort().join("|");
-          const correctOpts = (question.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.id).sort().join("|");
-          if (given && given === correctOpts) correct++;
-      }
-      return { correct, total, percent: Math.round((correct / total) * 100) };
-  }, [questions, answers]);
-
   async function submitResult() {
     if (savingResult) return;
     setSavingResult(true);
@@ -149,7 +137,13 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
       const correctOpts = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.id).sort().join("|");
       results[String(q.id)] = given === correctOpts;
     }
-    reportSetResults(results);
+    
+    // 👇 חשב את הציון לפני reportSetResults (כי זה ישנה את questions!)
+    const currentScore = {
+      correct: Object.values(results).filter(Boolean).length,
+      total: questions.length,
+      percent: Math.round((Object.values(results).filter(Boolean).length / questions.length) * 100)
+    };
 
     const detailsArray = (questions || []).map((q: any) => {
       const correctIds = (q.options ?? []).filter((o: any) => o.is_correct).map((o: any) => String(o.id));
@@ -167,10 +161,10 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
     });
 
     const payload: any = {
-      score: score.percent,
-      percent: score.percent,
-      correctCount: score.correct,
-      total: score.total,
+      score: currentScore.percent,
+      percent: currentScore.percent,
+      correctCount: currentScore.correct,
+      total: currentScore.total,
       details: detailsArray,
     };
 
@@ -192,6 +186,13 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
 
       const json = await res.json();
       setSavedTestId(json._id || (json && json.id) || null);
+      
+      // 👇 שמור את הציון הנוכחי ל-state לפני שה-questions משתנים
+      setFinalScore(currentScore);
+      
+      // 👇 רק עכשיו דווח תוצאות (זה יביא שאלות חדשות)
+      reportSetResults(results);
+      
     } catch (err: any) {
       console.error("Save mikrahot test failed:", err);
       setSaveError(err?.message || "שגיאה בששמירה");
@@ -200,6 +201,24 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
       setShowResultModal(true);
     }
   }
+
+  // 👇 הוסף state לציון הסופי
+  const [finalScore, setFinalScore] = useState<{ correct: number; total: number; percent: number } | null>(null);
+
+  const score = useMemo(() => {
+      // 👇 אם יש ציון סופי, השתמש בו (זה הציון האמיתי)
+      if (finalScore) return finalScore;
+      
+      if (!questions.length) return { correct: 0, total: 0, percent: 0 };
+      let correct = 0;
+      const total = questions.length;
+      for (const question of questions) {
+          const given = (answers[question.id] ?? []).slice().sort().join("|");
+          const correctOpts = (question.options ?? []).filter((o: any) => o.is_correct).map((o: any) => o.id).sort().join("|");
+          if (given && given === correctOpts) correct++;
+      }
+      return { correct, total, percent: Math.round((correct / total) * 100) };
+  }, [questions, answers, finalScore]);
 
   if (loading) return <div style={{ padding: 20 }}>טוען שאלות…</div>;
   if (error) return <div style={{ padding: 20, color: "crimson" }}>שגיאה: {error}</div>;
@@ -392,13 +411,15 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                                     <button
                                         className="btn positive"
                                         onClick={() => {
-                                            // נסה שוב: אל תאפס את המאגר — המערכת תיתן סט חדש
+                                            // נסה שוב: אפס הכל כולל הציון הסופי
                                             setAnswers({});
                                             setIdx(0);
                                             setShowResultModal(false);
                                             setShowResult(false);
+                                            setFinalScore(null); // 👈 אפס את הציון הסופי
                                             startedAtRef.current = Date.now();
                                             setRemaining(DEFAULT_DURATION);
+                                            try { localStorage.removeItem(STORAGE_KEY); } catch {}
                                         }}
                                     >
                                         נסה שוב
@@ -413,8 +434,10 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
                                                 setIdx(0);
                                                 setShowResultModal(false);
                                                 setShowResult(false);
+                                                setFinalScore(null); // 👈 אפס את הציון הסופי
                                                 startedAtRef.current = Date.now();
                                                 setRemaining(DEFAULT_DURATION);
+                                                try { localStorage.removeItem(STORAGE_KEY); } catch {}
                                             }
                                         }}
                                         style={{ background: "#f57c00", color: "#fff" }}

@@ -47,7 +47,10 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       const res = await upload(soldierId, file, type, file.name);
       const urlWithTs = res.url + (res.url.includes("?") ? "&" : "?") + "t=" + Date.now();
       // notify parent
-      onUploaded?.(type, { filename: res.filename, url: urlWithTs });
+      onUploaded?.(type, {
+        filename: res.filename, url: urlWithTs,
+        note: undefined
+      });
 
       // open name editor and prefill name so user can immediately change it
       setNames(prev => ({ ...prev, [type]: res.filename }));
@@ -79,7 +82,10 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       // update parent with saved metadata (add cache-buster)
       const returnedUrl = data?.url ?? docs[type]?.url ?? `/api/soldier/${soldierId}/documents/${type}`;
       const urlWithTs2 = returnedUrl + (returnedUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
-      onUploaded?.(type, { filename: data?.filename ?? newName, url: urlWithTs2 });
+      onUploaded?.(type, {
+        filename: data?.filename ?? newName, url: urlWithTs2,
+        note: undefined
+      });
       // optionally close editor after save:
       setShowNameEditor(prev => ({ ...prev, [type]: false }));
     } catch (err: any) {

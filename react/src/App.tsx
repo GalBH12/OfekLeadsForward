@@ -2,11 +2,11 @@ import React, { useState, useEffect } from "react";
 import StartPage from "./pages/StartPage";
 import AuthFlow from "./lib/AuthFlow";
 import MotivationForm from "./pages/MotivationForm";
-import UserProfileCard from "./pages/UserProfileCard";
 import SidebarOriginal from "./pages/sidebar";
 const Sidebar: any = SidebarOriginal;
 import UnitProfilesPage from "./pages/UnitProfilesPage";
 import ArticlesManagement from "./pages/ArticlesManagement";
+import UserProfileCard from "./pages/UserProfileCard";
 
 // MotivationalMessage component (inlined to avoid missing module)
 

@@ -1,4 +1,6 @@
 export interface DocEntry {
+  [x: string]: any;
+  note: any;
   url?: string;
   filename?: string;
   size?: number;

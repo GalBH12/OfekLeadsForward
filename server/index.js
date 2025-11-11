@@ -166,13 +166,14 @@ app.get("/api/protected", authMiddleware, (req, res) => {
   res.json({ message: "This is a protected route!", user: req.user });
 });
 
-// GET /api/me - קבלת פרטי המשתמש המחובר
+// GET /api/me - מידע על המשתמש המחובר
 app.get("/api/me", authMiddleware, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select('-passwordHash');
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
+    
     res.json({
       userId: user._id,
       email: user.email,
@@ -182,7 +183,11 @@ app.get("/api/me", authMiddleware, async (req, res) => {
       gender: user.gender,
       role: user.role,
       motivationalMessage: user.motivationalMessage,
-      motivationCompleted: user.motivationCompleted || false  // וודא שזה מוחזר
+      motivationCompleted: user.motivationCompleted || false,
+      // 👇 הוסף את השדות שחסרים!
+      shiper: user.shiper || "",
+      shimur: user.shimur || "",
+      documents: user.documents || []
     });
   } catch (err) {
     console.error("Error fetching user:", err);
@@ -853,45 +858,62 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
   try {
     const targetId = req.params.id;
     const requester = req.user;
-    const allowed = await canManageOrViewDocs(requester, targetId);
-    if (!allowed) return res.status(403).json({ error: "Unauthorized" });
 
     const user = await User.findById(targetId);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const isOwner = String(requester.userId) === String(targetId);
+    const isAdmin = requester.role === "admin";
+    const isCommander = requester.role === "commander";
+
+    // בדיקת הרשאות - חייל רואה את המסמכים שלו!
+    if (!isOwner && !isAdmin && !isCommander) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // אם זה מפקד, ודא שהוא מאותה יחידה
+    if (isCommander && !isOwner) {
+      const commander = await User.findById(requester.userId);
+      if (!commander.unitId || commander.unitId !== user.unitId) {
+        return res.status(403).json({ error: "Unauthorized - different unit" });
+      }
+    }
 
     const tokenHeader = req.headers.authorization;
     const token = tokenHeader && tokenHeader.split(" ")[1] ? tokenHeader.split(" ")[1] : undefined;
 
     const out = {};
-    if (user.documents && user.documents.hod) {
+
+    // HOD document
+    if (user.documents?.hod) {
       out.hod = {
         filename: user.documents.hod.filename,
         url: `/api/soldier/${targetId}/documents/hod${token ? `?token=${token}` : ""}`
       };
     }
-    if (user.documents && user.documents.interview) {
+
+    // Interview document + notes
+    if (user.documents?.interview) {
       out.interview = {
         filename: user.documents.interview.filename,
         url: `/api/soldier/${targetId}/documents/interview${token ? `?token=${token}` : ""}`
       };
 
-      // include commander note object for admin OR for the owner (soldier) themself
+      // ⭐ חייל רואה את ההערות שלו! (shimur/shipur)
       if (user.documents.interview.note) {
-        const isOwner = requester && String(requester.userId) === String(targetId);
-        const isAdmin = requester && requester.role === "admin";
-        const isCommander = requester && requester.role === "commander";
-        // canManageOrViewDocs already ensured 'commander' here is same-unit when allowed
-        if (isAdmin || isOwner || isCommander) {
-          out.interview.note = {
-            shimur: user.documents.interview.note.shimur ?? undefined,
-            shipur: user.documents.interview.note.shipur ?? undefined
-          };
-        }
+        out.interview.note = {
+          shimur: user.documents.interview.note.shimur || "",
+          shipur: user.documents.interview.note.shipur || ""
+        };
+      } else {
       }
     }
 
     res.json(out);
   } catch (err) {
+    console.error("❌ Error fetching documents:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -1008,20 +1030,24 @@ app.patch("/api/soldier/:id/documents/:type", authMiddleware, async (req, res) =
   }
 });
 
-// Save / update interview note (commander from same unit only)
+// PATCH /api/soldier/:id/interview-note - Save/update interview note
 app.patch("/api/soldier/:id/interview-note", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
-    const { shimur, shipur } = req.body;
-    // at least one of shimur/shipur required
-    if (shimur == null && shipur == null) return res.status(400).json({ error: "Missing note fields" });
+    const { shimur, shipur } = req.body;  // ⭐ ודא שזה shipur ולא shipur
+    
+    if (shimur == null && shipur == null) {
+      return res.status(400).json({ error: "Missing note fields" });
+    }
 
-    // requester must be commander and belong to same unit as target
     const requester = req.user;
-    if (requester.role !== "commander") return res.status(403).json({ error: "Only commanders can add interview notes" });
+    if (requester.role !== "commander") {
+      return res.status(403).json({ error: "Only commanders can add interview notes" });
+    }
 
     const commander = await User.findById(requester.userId).lean();
     const target = await User.findById(id).lean();
+    
     if (!commander || !target || !commander.unitId || commander.unitId !== target.unitId) {
       return res.status(403).json({ error: "Unauthorized" });
     }
@@ -1030,13 +1056,22 @@ app.patch("/api/soldier/:id/interview-note", authMiddleware, async (req, res) =>
     user.documents = user.documents || {};
     user.documents.interview = user.documents.interview || {};
     user.documents.interview.note = user.documents.interview.note || {};
+    
     if (typeof shimur === "string") user.documents.interview.note.shimur = shimur;
-    if (typeof shipur === "string") user.documents.interview.note.shipur = shipur;
+    if (typeof shipur === "string") user.documents.interview.note.shipur = shipur;  // ⭐
+    
     user.documents.interview.note.authorId = requester.userId;
     user.documents.interview.note.createdAt = new Date();
+    
     await user.save();
-
-    res.json({ success: true, note: { shimur: user.documents.interview.note.shimur, shipur: user.documents.interview.note.shipur } });
+    
+    res.json({ 
+      success: true, 
+      note: { 
+        shimur: user.documents.interview.note.shimur, 
+        shipur: user.documents.interview.note.shipur 
+      } 
+    });
   } catch (err) {
     console.error("Failed to save interview note:", err);
     res.status(500).json({ error: "Server error" });
@@ -1218,27 +1253,54 @@ app.get("/api/question-bank/:name", async (req, res) => {
       const txt = await fsp.readFile(p, "utf8");
       const content = txt.trim();
 
-      // 1) Try direct JSON.parse (array or object)
+      // 👇 NEW: Check if it's a JSONL file first (line-by-line JSON)
+      if (p.endsWith('.jsonl')) {
+        try {
+          const lines = content
+            .split('\n')
+            .map(line => line.trim())
+            .filter(line => line && !line.startsWith('//'));  // Skip empty lines and comments
+          
+          const items = [];
+          for (const line of lines) {
+            try {
+              const obj = JSON.parse(line);
+              items.push(obj);
+            } catch (err) {
+              console.warn(`[question-bank] Failed to parse JSONL line:`, line.substring(0, 80));
+            }
+          }
+          
+          if (items.length > 0) {
+            console.log(`[question-bank] ✅ Loaded ${items.length} items from JSONL: ${p}`);
+            return res.json(items);
+          }
+        } catch (err) {
+          console.warn(`[question-bank] JSONL parse failed for ${p}:`, err.message);
+          continue;
+        }
+      }
+
+      // 1) Try direct JSON.parse (array or object) for .json files
       try {
         const parsed = JSON.parse(content);
         return res.json(Array.isArray(parsed) ? parsed : [parsed]);
       } catch (err) {
+        // Not valid JSON, continue to fallback methods
       }
 
       // 2) If content looks like many objects separated by commas (single-line), normalize and split
       try {
         let working = content;
 
-        // Remove surrounding brackets if present (so "[{...},{...},]" becomes {...},{...},)
+        // Remove surrounding brackets if present
         if (working.startsWith("[")) working = working.replace(/^\s*\[/, "");
         if (working.endsWith("]")) working = working.replace(/\]\s*$/, "");
 
-        // Replace occurrences of "},{", possibly with spaces/newlines, with a clear separator
+        // Replace occurrences of "},{" with separator
         working = working.replace(/}\s*,\s*{/g, "}@@@{");
 
-        // Also replace "},\n{" and similar already handled; now split
         const parts = working.split("@@@").map(s => s.trim()).filter(Boolean).map(s => {
-          // ensure each part is a valid object string (trim leading/trailing commas/brackets)
           s = s.replace(/^[,\[\]]+/, "").replace(/[,\[\]]+$/, "").trim();
           return s;
         }).filter(Boolean);
@@ -1248,7 +1310,6 @@ app.get("/api/question-bank/:name", async (req, res) => {
           try {
             items.push(JSON.parse(part));
           } catch (e) {
-            // try to recover by stripping leading/trailing commas/brackets and whitespace then parse
             const recovered = part.replace(/^[,\[\]\s]+|[,\[\]\s]+$/g, "");
             try {
               items.push(JSON.parse(recovered));
@@ -1264,13 +1325,11 @@ app.get("/api/question-bank/:name", async (req, res) => {
         }
       } catch (err) {
         console.warn(`[question-bank] splitting parse failed for ${p}:`, err.message);
-        // continue to next path
       }
 
-      // 3) Last resort: try to find all {...} occurrences (best-effort)
+      // 3) Last resort: try to find all {...} occurrences
       try {
         const objMatches = [];
-        // manual brace-scanning fallback (no unsupported regex)
         let buf = "";
         let depth = 0;
         for (let i = 0; i < content.length; i++) {
@@ -1310,12 +1369,212 @@ app.get("/api/question-bank/:name", async (req, res) => {
   return res.status(404).json({ error: "question bank not found", tried: tryPaths });
 });
 
-// Add this new endpoint before the existing /api/question-bank/:name route
-app.get("/api/mikrahot-questions", async (req, res) => {
-  // Delegate to the question-bank endpoint
-  req.params.name = "question_bank_mikrahot";
-  // Call the existing handler or redirect
-  return res.redirect(`/api/question-bank/question_bank_mikrahot?t=${Date.now()}`);
+// Replace the /api/mikrahot-questions endpoint (around line 1244)
+app.get("/api/mikrahot-questions", authMiddleware, async (req, res) => {
+  // Forward to /api/quiz instead of redirecting to non-existent /api/data/...
+  try {
+    const userId = req.user.userId;
+    
+    // Load questions from JSONL
+    const jsonlPath = path.join(__dirname, "..", "react", "src", "data", "question_bank_mikrahot.jsonl");
+    const fileContent = await fsp.readFile(jsonlPath, "utf8");
+    
+    const lines = fileContent
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line && !line.startsWith('//'));
+    
+    const allQuestions = [];
+    for (const line of lines) {
+      try {
+        allQuestions.push(JSON.parse(line));
+      } catch (err) {
+        console.warn(`Failed to parse line:`, line.substring(0, 80));
+      }
+    }
+
+    // Get user's test history
+    const userTests = await MikrahotTest.find({ userId }).select('details').lean();
+    
+    const answeredQuestionIds = new Set();
+    const wrongQuestionIds = new Set();
+    
+    userTests.forEach((test) => {
+      if (test.details && Array.isArray(test.details)) {
+        test.details.forEach(d => {
+          if (!d.qid) return;
+          const qid = String(d.qid);
+          answeredQuestionIds.add(qid);
+          
+          const givenIds = (d.givenIds || []).map(String).sort();
+          const correctIds = (d.correctIds || []).map(String).sort();
+          
+          const isCorrect = 
+            givenIds.length === correctIds.length &&
+            givenIds.every((id, idx) => id === correctIds[idx]);
+          
+          if (!isCorrect) {
+            wrongQuestionIds.add(qid);
+          }
+        });
+      }
+    });
+
+    // Prioritize: new questions first
+    const newQuestions = allQuestions.filter(q => !answeredQuestionIds.has(String(q.id)));
+    let finalQuestions = [...newQuestions].slice(0, 50);
+
+    // Fill with wrong answers
+    if (finalQuestions.length < 50 && wrongQuestionIds.size > 0) {
+      const needed = 50 - finalQuestions.length;
+      let wrongQuestions = allQuestions.filter(q => wrongQuestionIds.has(String(q.id)));
+      wrongQuestions = wrongQuestions.sort(() => Math.random() - 0.5);
+      finalQuestions = [...finalQuestions, ...wrongQuestions.slice(0, needed)];
+    }
+
+    // Fill with random if still needed
+    if (finalQuestions.length < 50) {
+      const stillNeeded = 50 - finalQuestions.length;
+      const alreadyIncludedIds = new Set(finalQuestions.map(q => String(q.id)));
+      let remainingQuestions = allQuestions.filter(q => !alreadyIncludedIds.has(String(q.id)));
+      remainingQuestions = remainingQuestions.sort(() => Math.random() - 0.5);
+      finalQuestions = [...finalQuestions, ...remainingQuestions.slice(0, stillNeeded)];
+    }
+
+    // Shuffle
+    const shuffled = finalQuestions.sort(() => Math.random() - 0.5);
+    
+    console.log(`✅ Returning ${shuffled.length} questions (${wrongQuestionIds.size} were wrong)`);
+    res.json(shuffled);
+
+  } catch (err) {
+    console.error("❌ Error in /api/mikrahot-questions:", err);
+    res.status(500).json({ error: "Failed to fetch questions" });
+  }
+});
+
+// GET /api/quiz - מחזיר 50 שאלות לחידון
+app.get("/api/quiz", authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    
+    console.log(`\n📝 GET /api/quiz - User: ${userId}`);
+    
+    // 1. טען את כל השאלות מה-JSONL
+    const jsonlPath = path.join(__dirname, "..", "react", "src", "data", "question_bank_mikrahot.jsonl");
+    let allQuestionsFromFile = [];
+    
+    try {
+      console.log(`   📂 Loading from: ${jsonlPath}`);
+      const fileContent = await fsp.readFile(jsonlPath, "utf8");
+      
+      const lines = fileContent
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line && !line.startsWith('//'));
+      
+      console.log(`   📊 Found ${lines.length} non-empty lines`);
+      
+      for (const line of lines) {
+        try {
+          const question = JSON.parse(line);
+          allQuestionsFromFile.push(question);
+        } catch (err) {
+          console.error(`   ⚠️  Failed to parse line:`, line.substring(0, 80), err.message);
+        }
+      }
+      
+      console.log(`   📚 Loaded ${allQuestionsFromFile.length} questions from JSONL file`);
+    } catch (err) {
+      console.error("   ❌ Failed to load questions file:", err.message);
+      return res.status(500).json({ error: "Failed to load questions" });
+    }
+
+    // 2. מצא שאלות שהמשתמש כבר ענה עליהן + שאלות שטעה בהן
+    const userTests = await MikrahotTest.find({ userId }).select('details').lean();
+    console.log(`   📊 Found ${userTests.length} tests for user`);
+    
+    const answeredQuestionIds = new Set();
+    const wrongQuestionIds = new Set();
+    
+    userTests.forEach((test) => {
+      if (test.details && Array.isArray(test.details)) {
+        test.details.forEach(d => {
+          if (!d.qid) return;
+          
+          const qid = String(d.qid);
+          answeredQuestionIds.add(qid);
+          
+          // 👇 בדוק אם התשובה שגויה - תמיכה ב-single ו-multiple
+          const givenIds = (d.givenIds || []).map(String).sort();
+          const correctIds = (d.correctIds || []).map(String).sort();
+          
+          console.log(`      Q ${qid}: given=[${givenIds}], correct=[${correctIds}]`);
+          
+          // השווה arrays
+          const isCorrect = 
+            givenIds.length === correctIds.length &&
+            givenIds.every((id, idx) => id === correctIds[idx]);
+          
+          if (!isCorrect) {
+            wrongQuestionIds.add(qid);
+            console.log(`      ❌ Wrong answer for Q ${qid}`);
+          }
+        });
+      }
+    });
+    
+    console.log(`   📊 Total answered: ${answeredQuestionIds.size} questions`);
+    console.log(`   ❌ Total wrong: ${wrongQuestionIds.size} questions`);
+    console.log(`   ❌ Wrong IDs:`, Array.from(wrongQuestionIds));
+
+    // 3. מצא שאלות חדשות
+    const newQuestions = allQuestionsFromFile.filter(q => !answeredQuestionIds.has(String(q.id)));
+    console.log(`   ✨ Found ${newQuestions.length} new (unanswered) questions`);
+
+    let finalQuestions = [...newQuestions].slice(0, 50);
+    console.log(`   📝 Starting with ${finalQuestions.length} new questions`);
+
+    // 4. השלם משאלות שטעה בהן
+    if (finalQuestions.length < 50 && wrongQuestionIds.size > 0) {
+      const needed = 50 - finalQuestions.length;
+      console.log(`   ⚠️  Need ${needed} more questions - adding from wrong answers`);
+
+      let wrongQuestions = allQuestionsFromFile.filter(q => wrongQuestionIds.has(String(q.id)));
+      console.log(`   🔍 Found ${wrongQuestions.length} questions with wrong answers`);
+      
+      wrongQuestions = wrongQuestions.sort(() => Math.random() - 0.5);
+      const toAdd = wrongQuestions.slice(0, needed);
+      finalQuestions = [...finalQuestions, ...toAdd];
+      console.log(`   ✅ Added ${toAdd.length} questions from wrong answers`);
+      console.log(`   📝 Now have ${finalQuestions.length} questions total`);
+    }
+
+    // 5. השלם מהמאגר (אם עדיין חסר)
+    if (finalQuestions.length < 50) {
+      const stillNeeded = 50 - finalQuestions.length;
+      console.log(`   ⚠️  Still need ${stillNeeded} more - adding random`);
+
+      const alreadyIncludedIds = new Set(finalQuestions.map(q => String(q.id)));
+      let remainingQuestions = allQuestionsFromFile.filter(q => !alreadyIncludedIds.has(String(q.id)));
+      console.log(`   🔍 Found ${remainingQuestions.length} remaining questions`);
+      
+      remainingQuestions = remainingQuestions.sort(() => Math.random() - 0.5);
+      const toAdd = remainingQuestions.slice(0, stillNeeded);
+      finalQuestions = [...finalQuestions, ...toAdd];
+      console.log(`   ✅ Added ${toAdd.length} random questions`);
+    }
+
+    // 6. ערבב
+    const shuffled = finalQuestions.sort(() => Math.random() - 0.5);
+
+    console.log(`   🎯 Returning ${shuffled.length} questions\n`);
+    res.json(shuffled);
+
+  } catch (err) {
+    console.error("❌ Error fetching quiz questions:", err);
+    res.status(500).json({ error: "Failed to fetch quiz questions" });
+  }
 });
 
 app.listen(3001, () => {
