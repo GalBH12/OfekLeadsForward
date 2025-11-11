@@ -60,17 +60,31 @@ export default function MikrahotQuizPage(_props: { onOpenResults?: () => void; o
           startedAtRef.current = Date.now();
       }
       try { localStorage.setItem(OPEN_FLAG, "1"); } catch {}
+      
+      // beforeunload warning
       const onBefore = (e: BeforeUnloadEvent) => {
           if (!showResult) {
-              const msg = "יש מבחן פעיל — האם אתה בטוח שברצונך לצאת?";
+              const msg = "יש מבחן פעיל — שינויים במבחן לא ישמרו!";
               e.returnValue = msg;
               return msg;
           }
           return undefined;
       };
       window.addEventListener("beforeunload", onBefore);
+      
+      // F5 warning
+      const onKeyDown = (e: KeyboardEvent) => {
+          if (e.key === "F5" || (e.ctrlKey && e.key === "r")) {
+              if (!showResult && !window.confirm("רענון יאבד את המבחן הנוכחי. האם להמשיך?")) {
+                  e.preventDefault();
+              }
+          }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      
       return () => {
           window.removeEventListener("beforeunload", onBefore);
+          window.removeEventListener("keydown", onKeyDown);
           try { localStorage.removeItem(OPEN_FLAG); } catch {}
       };
   }, [showResult]);

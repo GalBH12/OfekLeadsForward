@@ -21,21 +21,46 @@ export default function ProfessionalQuizImpl(props: { onClose?: () => void }) {
   const [index, setIndex] = useState(0);
   const startedAtRef = useRef<number | null>(null);
 
-  // mark quiz in-progress so outer wrapper can block exit
+  // mark quiz in-progress
   useEffect(() => {
     try {
       localStorage.setItem("pq_in_progress", "1");
       localStorage.removeItem("pq_allow_exit");
       localStorage.removeItem(OPEN_FLAG);
     } catch {}
+
+    // beforeunload warning
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (!submitted) {
+        const msg = "יש מבחן פעיל — שינויים במבחן לא ישמרו!";
+        e.returnValue = msg;
+        return msg;
+      }
+      return undefined;
+    };
+    window.addEventListener("beforeunload", onBefore);
+
+    // F5 warning
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F5" || (e.ctrlKey && e.key === "r")) {
+        if (!submitted && !window.confirm("רענון יאבד את את המבחן הנוכחי. האם להמשיך?")) {
+          e.preventDefault();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
+      window.removeEventListener("beforeunload", onBefore);
+      window.removeEventListener("keydown", onKeyDown);
       try {
         localStorage.removeItem("pq_in_progress");
         localStorage.removeItem("pq_allow_exit");
         localStorage.removeItem(OPEN_FLAG);
       } catch {}
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitted]);
 
   // restore basic state (answers/index) from storage
   useEffect(() => {
