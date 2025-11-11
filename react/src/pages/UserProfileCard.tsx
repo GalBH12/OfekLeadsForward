@@ -68,10 +68,38 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   };
   
   // determine current signed-in user's role (try localStorage user, then token payload)
+  const getCurrentUserRole = (): string | undefined => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.role) return parsed.role;
+      }
+    } catch {}
+    const token = localStorage.getItem("token");
+    if (!token) return undefined;
+    try {
+      const payload = token.split(".")[1];
+      const json = decodeURIComponent(
+        atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+          .split("")
+          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      const obj = JSON.parse(json);
+      return obj.role;
+    } catch {
+      return undefined;
+    }
+  };
 
   const currentUserId = getCurrentUserId();
-  const isOwner = !!currentUserId && currentUserId === profileId;  // 👈 השתמש ב-profileId
+  const currentUserRole = getCurrentUserRole();
+  const isOwner = !!currentUserId && currentUserId === profileId;
   
+  // 👇 Check if user is admin or commander
+  const isAdminOrCommander = currentUserRole === "admin" || currentUserRole === "commander";
+
   const makeDocUrl = (url?: string) => {
     if (!url) return undefined;
     const withToken = addTokenToUrl(url);
@@ -85,17 +113,19 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
 
   // Fetch documents metadata for owner (soldier) when viewing their own profile
   React.useEffect(() => {
-
-    
-    if (!profileId) {  // 👈 בדוק profileId במקום profile._id
+    // 👇 Don't fetch documents if user is admin or commander
+    if (!isOwner || isAdminOrCommander) {
       return;
     }
     
+    if (!profileId) {
+      return;
+    }
     
     setLoadingDocs(true);
     const token = localStorage.getItem("token");
     
-    fetch(`/api/soldier/${profileId}/documents`, {  // 👈 השתמש ב-profileId
+    fetch(`/api/soldier/${profileId}/documents`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "ngrok-skip-browser-warning": "true"
@@ -113,14 +143,13 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       .then((data) => {
         if (data) {
           setDocs(data);
-        } else {
         }
       })
       .catch((err) => console.error("❌ Fetch error:", err))
       .finally(() => {
         setLoadingDocs(false);
       });
-  }, [profileId, isOwner]);  // 👈 שינוי dependency ל-profileId
+  }, [profileId, isOwner, isAdminOrCommander]);
 
   // Handles avatar image upload
   const handleAvatarUpload = (file: File) => {
@@ -197,8 +226,8 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* Kaba score */}
       <div>קב"א: {profile.kaba || ""}</div>
 
-      {/* Documents section - show to owner */}
-      {isOwner && (
+      {/* Documents section - show only to soldiers (not admin/commander) */}
+      {isOwner && !isAdminOrCommander && (
         <div style={{ 
           marginTop: 20, 
           textAlign: "right",

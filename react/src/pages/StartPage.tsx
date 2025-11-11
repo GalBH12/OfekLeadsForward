@@ -223,27 +223,29 @@ export default function StartPage({
           </article>
         </section>
 
-        <section className="grid2" aria-labelledby="more-features-title">
-          <h2 className="section-title fullWidthTitle" id="more-features-title">
-            מבחנים
-          </h2>
+        {!isAdmin && !isCommander && (
+          <section className="grid2" aria-labelledby="more-features-title">
+            <h2 className="section-title fullWidthTitle" id="more-features-title">
+              מבחנים
+            </h2>
 
-          <article>
-            <SportCard onClick={() => setShowSportTest(true)} />
-          </article>
+            <article>
+              <SportCard onClick={() => setShowSportTest(true)} />
+            </article>
 
-          <article>
-            <Card
-              title="מקצועי"
-              icon={<FaBroadcastTower className="iconBroadcast" />}
-              onClick={() => setShowProfessionalTest(true)}
-            />
-          </article>
+            <article>
+              <Card
+                title="מקצועי"
+                icon={<FaBroadcastTower className="iconBroadcast" />}
+                onClick={() => setShowProfessionalTest(true)}
+              />
+            </article>
 
-          <article>
-            <Card title="מקראות" icon={<FaBook className="iconBook" />} onClick={() => setOpenMikrahot(true)} />
-          </article>
-        </section>
+            <article>
+              <Card title="מקראות" icon={<FaBook className="iconBook" />} onClick={() => setOpenMikrahot(true)} />
+            </article>
+          </section>
+        )}
 
         <section className="grid3" aria-labelledby="more-features-title-2">
           <h2 className="section-title fullWidthTitle" id="more-features-title-2">
