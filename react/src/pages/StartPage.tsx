@@ -35,6 +35,19 @@ export default function StartPage({
   isCommander = false,
   onShowUnitProfiles,
 }: StartPageProps) {
+  const [userUnitId, setUserUnitId] = useState<string | number | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    fetch("/api/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        setUserUnitId(data.unitId);
+      });
+  }, []);
+
   const [showSportTest, setShowSportTest] = useState(false);
   const [showProfessionalTest, setShowProfessionalTest] = useState(false);
   const [showTheoryTest, setShowTheoryTest] = useState(false);
@@ -194,11 +207,19 @@ export default function StartPage({
           </h2>
 
           <article className="articleFull articleSpacing">
-            <AlternatingArticles isAdmin={isAdmin} slot={0} />
+            <AlternatingArticles 
+              isAdmin={isAdmin} 
+              isCommander={isCommander} 
+              slot={isAdmin ? 0 : (userUnitId || 0)}
+            />
           </article>
 
           <article className="articleFull articleSpacing">
-            <AlternatingArticles isAdmin={isAdmin} slot={1} />
+            <AlternatingArticles 
+              isAdmin={isAdmin} 
+              isCommander={isCommander} 
+              slot={isAdmin ? 1 : (userUnitId ? `${userUnitId}_1` : 1)}  // 👈 הוסף _1!
+            />
           </article>
         </section>
 

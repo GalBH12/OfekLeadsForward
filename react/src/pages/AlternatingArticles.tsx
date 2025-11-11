@@ -3,7 +3,7 @@ import "../styles/AlternatingArticles.css";
 
 interface ArticleData {
   _id?: string;
-  slot?: number;
+  slot?: number | string;
   title: string;
   text?: string;
   image?: string;
@@ -12,8 +12,9 @@ interface ArticleData {
 
 export default function AlternatingArticles({
   isAdmin = false,
+  isCommander = false,
   slot = 0
-}: { isAdmin?: boolean; slot?: number }) {
+}: { isAdmin?: boolean; isCommander?: boolean; slot?: number | string }) {
   const [articles, setArticles] = useState<ArticleData[]>([]);
   const [current, setCurrent] = useState(0);
   const [newArticle, setNewArticle] = useState<ArticleData>({ title: "", text: "", image: "", link: "", slot });
@@ -24,20 +25,22 @@ export default function AlternatingArticles({
   const [editArticle, setEditArticle] = useState<ArticleData | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const canEdit = isAdmin || isCommander;
+
   // Load slot-specific articles; no client-side defaults
   useEffect(() => {
-    let mounted = true;
-    fetch(`/api/articles?slot=${slot}`)
-      .then(response => response.json())
-      .then((fetchedData: ArticleData[]) => {
-        if (!mounted) return;
-        setArticles(Array.isArray(fetchedData) ? fetchedData : []);
+    fetch(`/api/articles?slot=${slot}`, {
+      headers: { "ngrok-skip-browser-warning": "true" }  // 👈 הוסף את זה!
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        setArticles(Array.isArray(data) && data.length ? data : []);
       })
-      .catch(() => {
-        if (!mounted) return;
+      .catch((err) => {
+        console.error("Error loading articles:", err);
         setArticles([]);
       });
-    return () => { mounted = false; };
+    return () => { };
   }, [slot]);
 
   // Carousel auto-advance
@@ -85,7 +88,6 @@ export default function AlternatingArticles({
       let res: Response | undefined;
 
       if (id) {
-        // update existing article
         res = await fetch(`/api/articles/${id}`, {
           method: "PUT",
           headers: {
@@ -95,7 +97,6 @@ export default function AlternatingArticles({
           body: JSON.stringify({ ...editArticle, slot })
         });
       } else {
-        // create new article for this slot
         res = await fetch("/api/articles", {
           method: "POST",
           headers: {
@@ -107,14 +108,19 @@ export default function AlternatingArticles({
       }
 
       if (res && res.ok) {
-        const updated = await fetch(`/api/articles?slot=${slot}`).then(response => response.json());
+        // ⭐ המפתח: רענן את הכתבות אחרי עריכה מוצלחת
+        // הוסף קצת דיליי כדי לתת לשרת לסיים לעדכן את כל היחידות
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        const updated = await fetch(`/api/articles?slot=${slot}&_t=${Date.now()}`).then(response => response.json());
         setArticles(Array.isArray(updated) && updated.length ? updated : []);
         setEditIdx(null);
         setEditArticle(null);
+        setError(null);
       } else {
-        const text = res ? await res.text() : "no response";
-        console.error("Save failed:", res?.status, text);
-        setError("שמירת המאמר נכשלה");
+        const errorData = res ? await res.json() : { error: "Unknown error" };
+        console.error("Save failed:", res?.status, errorData);
+        setError(errorData.error || "שמירת המאמר נכשלה");
       }
     } catch (err) {
       console.error("handleEdit error:", err);
@@ -138,7 +144,7 @@ export default function AlternatingArticles({
             </div>
           </a>
 
-          {isAdmin && (
+          {canEdit && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginLeft: 12 }}>
               <button onClick={() => { setEditIdx(current); setEditArticle(articles[current]); setShowUpload(false); }} style={{ padding: "6px 12px" }}>
                 ערוך
@@ -163,7 +169,7 @@ export default function AlternatingArticles({
         ))}
       </div>
 
-      {isAdmin && showUpload && (
+      {canEdit && showUpload && (
         <form onSubmit={handleUpload} style={{ marginTop: 12 }}>
           <input required placeholder="כותרת" value={newArticle.title} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, title: event.target.value }))} />
           <input placeholder="טקסט" value={newArticle.text} onChange={event => setNewArticle(previousArticle => ({ ...previousArticle, text: event.target.value }))} />
@@ -177,7 +183,7 @@ export default function AlternatingArticles({
         </form>
       )}
 
-      {isAdmin && editArticle && (
+      {canEdit && editArticle && (
         <form onSubmit={handleEdit} style={{ marginTop: 12 }}>
           <input required value={editArticle.title} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, title: event.target.value } : null)} />
           <input value={editArticle.text || ""} onChange={event => setEditArticle(previousEdit => previousEdit ? { ...previousEdit, text: event.target.value } : null)} />

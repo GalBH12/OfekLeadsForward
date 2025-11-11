@@ -150,6 +150,9 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       });
   };
 
+  // Safely access testTaken with default value
+  const testCount = profile.stats?.testTaken || 0;
+
   return (
     <div
       style={{
@@ -194,7 +197,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* Gender */}
       <div>מגדר: {profile.gender}</div>
       {/* Number of tests taken */}
-      <div>כמות מבחנים: {profile.stats.testTaken}</div>
+      <div>כמות מבחנים: {testCount}</div>
       {/* Rank */}
       <div>דרגה: {profile.rank || ""}</div>
       {/* Service years */}

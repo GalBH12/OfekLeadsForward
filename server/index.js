@@ -166,33 +166,27 @@ app.get("/api/protected", authMiddleware, (req, res) => {
   res.json({ message: "This is a protected route!", user: req.user });
 });
 
+// GET /api/me - קבלת פרטי המשתמש המחובר
 app.get("/api/me", authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await User.findById(req.user.userId).select('-passwordHash');
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
     res.json({
-      _id: user._id,
-      displayName: user.displayName,
+      userId: user._id,
       email: user.email,
-      avatar: user.avatar && user.avatar.data
-        ? {
-            data: Buffer.isBuffer(user.avatar.data)
-              ? user.avatar.data.toString("base64")
-              : user.avatar.data,
-            contentType: user.avatar.contentType
-          }
-        : undefined,
-      unitId: user.unitId || "",
-      rank: user.rank || "",
-      serviceYears: user.serviceYears || "",
-      kaba: user.kaba || "",
-      gender: user.gender || "",
+      username: user.username,
+      displayName: user.displayName,
+      unitId: user.unitId,
+      gender: user.gender,
       role: user.role,
-      motivationCompleted: user.motivationCompleted || false,
-      stats: user.stats || { testTaken: 0 },
+      motivationalMessage: user.motivationalMessage,
+      motivationCompleted: user.motivationCompleted || false  // וודא שזה מוחזר
     });
   } catch (err) {
-    res.status(500).json({ error: "Server error" });
+    console.error("Error fetching user:", err);
+    res.status(500).json({ error: "Failed to fetch user" });
   }
 });
 
@@ -247,16 +241,54 @@ app.get("/api/profile/avatar/:userId", async (req, res) => {
   }
 });
 
+// POST /api/profile/motivation - שמירת טופס מוטיבציה
 app.post("/api/profile/motivation", authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
-    user.motivationQuestions = req.body;
-    user.motivationCompleted = true;
-    await user.save();
-    res.json({ success: true });
+    const answers = req.body;
+    const userId = req.user.userId;
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { 
+        motivationQuestions: answers,
+        motivationCompleted: true  // חשוב! עדכן את השדה
+      },
+      { new: true }
+    ).select('-passwordHash');
+
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json({ success: true, user });
   } catch (err) {
-    res.status(500).json({ error: "Server error" });
+    console.error("Error saving motivation:", err);
+    res.status(500).json({ error: "Failed to save motivation" });
+  }
+});
+
+app.post("/api/user/motivational-message", authMiddleware, async (req, res) => {
+  try {
+    const { motivationQuestions } = req.body;
+    const userId = req.user.userId;
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { 
+        motivationQuestions, 
+        motivationCompleted: true  // סמן שהשלים
+      },
+      { new: true }
+    ).select('-passwordHash');
+
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json({ success: true, user });
+  } catch (err) {
+    console.error("Error saving motivational questions:", err);
+    res.status(500).json({ error: "Failed to save motivational questions" });
   }
 });
 
@@ -424,44 +456,190 @@ app.post("/api/important-message/seen", authMiddleware, async (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/articles", authMiddleware, isAdmin, async (req, res) => {
+// POST /api/articles - יצירת כתבה חדשה
+app.post("/api/articles", authMiddleware, async (req, res) => {
   try {
     const { title, text, image, link, slot = 0 } = req.body;
+    const user = req.user;
+
     if (!title || !image || !link) {
       return res.status(400).json({ error: "Missing required fields" });
     }
-    const article = new Article({ title, text, image, link, slot });
-    await article.save();
-    res.status(201).json({ success: true, article });
+
+    // בדיקת הרשאות
+    if (user.role === 'admin') {
+      // מצא את המספר הבא ל-articleGroupId
+      const existingArticles = await Article.find({ slot }).sort({ createdAt: 1 });
+      const nextIndex = existingArticles.length;
+      const articleGroupId = `article_${nextIndex}`;  // 👈 הוסף articleGroupId!
+
+      // Admin מוסיף כתבה ל-slot הנוכחי
+      const article = new Article({ title, text, image, link, slot, articleGroupId });
+      await article.save();
+
+      // אם זה slot כללי (0 או 1), הוסף גם לכל היחידות
+      if (slot === 0 || slot === 1) {
+        const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+        const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+        
+        for (const unitId of uniqueUnits) {
+          const unitSlot = slot === 0 ? unitId : `${unitId}_1`;
+          
+          // בדוק אם כבר קיים
+          const exists = await Article.findOne({ articleGroupId, slot: unitSlot });
+          if (!exists) {
+            await Article.create({ title, text, image, link, slot: unitSlot, articleGroupId });  // 👈 הוסף articleGroupId!
+          }
+        }  
+      }
+
+      return res.status(201).json({ success: true, article });
+
+    } else if (user.role === 'commander') {
+      // Commander רק ל-slot של היחידה שלו
+      const commander = await User.findById(user.userId);
+      if (!commander || !commander.unitId) {
+        return res.status(403).json({ error: 'אין הרשאה - unitId לא נמצא' });
+      }
+      
+      const slotStr = String(slot);
+      const commanderUnit = String(commander.unitId);
+      
+      if (slotStr !== commanderUnit && !slotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: 'אין הרשאה להוסיף כתבה ליחידה זו' });
+      }
+
+      // מצא את המספר הבא
+      const existingArticles = await Article.find({ slot }).sort({ createdAt: 1 });
+      const nextIndex = existingArticles.length;
+      const articleGroupId = `article_${nextIndex}`;
+
+      const article = new Article({ title, text, image, link, slot, articleGroupId });
+      await article.save();
+      return res.status(201).json({ success: true, article });
+
+    } else {
+      return res.status(403).json({ error: 'אין הרשאה' });
+    }
   } catch (err) {
     console.error("Failed to upload article:", err);
     res.status(500).json({ error: "Failed to upload article" });
   }
 });
 
+// GET /api/articles - with optional slot filter
 app.get("/api/articles", async (req, res) => {
   try {
-    const slot = req.query.slot != null ? Number(req.query.slot) : null;
-    const filter = slot != null ? { slot } : {};
-    const articles = await Article.find(filter).sort({ createdAt: -1 });
+    let { slot } = req.query;
+    ("📥 Fetching articles with slot:", slot, "Type:", typeof slot);
+    
+    // המר slot למספר אם זה נראה כמו מספר
+    if (slot !== undefined) {
+      const parsedSlot = Number(slot);
+      // אם זה מספר תקין, השתמש בו. אחרת השאר string
+      if (!isNaN(parsedSlot) && String(parsedSlot) === slot) {
+        slot = parsedSlot;
+      }
+    }   
+    const query = slot !== undefined ? { slot } : {};    
+    const articles = await Article.find(query).sort({ createdAt: 1 });
+    
+    
+    // הדפס את כל ה-slots שנמצאו
+    if (articles.length > 0) {
+      ("📊 Articles slots:", articles.map(a => ({ 
+        id: a._id, 
+        slot: a.slot, 
+        slotType: typeof a.slot,
+        groupId: a.articleGroupId,
+        title: a.title.substring(0, 30) 
+      })));
+    }
+    
     res.json(articles);
   } catch (err) {
-    console.error("Failed to fetch articles:", err);
+    console.error("❌ Error fetching articles:", err);
     res.status(500).json({ error: "Failed to fetch articles" });
   }
 });
 
-app.put("/api/articles/:id", authMiddleware, isAdmin, async (req, res) => {
+// PUT /api/articles/:id - עריכת כתבה
+app.put("/api/articles/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     const { title, text, image, link, slot } = req.body;
-    const updated = await Article.findByIdAndUpdate(
-      id,
-      { title, text, image, link, slot },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ error: "Article not found" });
-    res.json({ success: true, article: updated });
+    const user = req.user;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid article ID' });
+    }
+
+    const article = await Article.findById(id);
+    if (!article) {
+      return res.status(404).json({ error: 'Article not found' });
+    }
+
+    const articleGroupId = article.articleGroupId;
+    const originalSlot = article.slot;
+    
+    // בדיקת הרשאות
+    if (user.role === 'admin') {
+      // אדמין עורך כתבה ב-slot 0 או 1
+      if ((originalSlot === 0 || originalSlot === 1) && articleGroupId) {
+        const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+        const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+                
+        // עדכן רק את ה-slot המתאים: 0→unitId, 1→unitId_1
+        for (const unitId of uniqueUnits) {
+          const unitSlot = originalSlot === 0 ? unitId : `${unitId}_1`;
+          
+          const updateResult = await Article.updateMany(
+            { 
+              articleGroupId: articleGroupId,
+              slot: unitSlot 
+            },
+            { $set: { title, text, image, link } }
+          );
+        }
+      }
+      
+      // עדכן את הכתבה המקורית
+      article.title = title;
+      article.text = text;
+      article.image = image;
+      article.link = link;
+      await article.save();
+
+      return res.json({ success: true, article });
+
+    } else if (user.role === 'commander') {
+      const commander = await User.findById(user.userId);
+      if (!commander || !commander.unitId) {
+        return res.status(403).json({ error: 'אין הרשאה - unitId לא נמצא' });
+      }
+      
+      const articleSlotStr = String(article.slot);
+      const commanderUnit = String(commander.unitId);
+      
+      // מפקד יכול לערוך רק את ה-slots של היחידה שלו
+      if (articleSlotStr !== commanderUnit && !articleSlotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: 'אין הרשאה לערוך כתבה זו' });
+      }
+
+      // ⭐ מפקד עורך רק את ה-slot הספציפי, לא גם את השני!
+      article.title = title;
+      article.text = text;
+      article.image = image;
+      article.link = link;
+      // אל תשנה את slot!
+      
+      await article.save();
+      return res.json({ success: true, article });
+
+    } else {
+      return res.status(403).json({ error: 'אין הרשאה' });
+    }
+
   } catch (err) {
     console.error("Failed to update article:", err);
     res.status(500).json({ error: "Failed to update article" });
@@ -524,6 +702,20 @@ app.get("/api/all-users", authMiddleware, isAdmin, async (req, res) => {
     }));
   } catch (err) {
     res.status(500).json({ error: "Server error" });
+  }
+});
+
+// GET /api/all-units - קבלת כל היחידות (admin only)
+app.get("/api/all-units", authMiddleware, isAdmin, async (req, res) => {
+  try {
+    const units = await User.distinct("unitId");
+    const result = units
+      .filter(u => u != null && u !== "")
+      .map(unitId => ({ unitId, unitName: unitId }));
+    res.json(result);
+  } catch (err) {
+    console.error("Error fetching units:", err);
+    res.status(500).json({ error: "Failed to fetch units" });
   }
 });
 

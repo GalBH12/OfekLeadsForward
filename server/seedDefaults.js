@@ -6,6 +6,22 @@ import ImportantMessage from "./models/ImportantMessage.js";
 
 const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/map-app";
 
+// Define User schema inline if model doesn't exist
+const UserSchema = new mongoose.Schema({
+  email: String,
+  username: String,
+  passwordHash: String,
+  displayName: String,
+  unitId: mongoose.Schema.Types.Mixed,
+  gender: String,
+  role: String,
+  motivationalMessage: String,
+  avatar: Buffer,
+  avatarContentType: String
+}, { timestamps: true });
+
+const User = mongoose.models.User || mongoose.model("User", UserSchema);
+
 const baseArticles = [
   {
     title: "לאור ההתפתחויות - הרמטכל כינס הערכת מצב מיוחדת.",
@@ -27,37 +43,64 @@ const baseArticles = [
   }
 ];
 
-const slotsToSeed = [0, 1]; // add any other slot ids you want seeded
-
 async function seed() {
   console.log("Using MONGO_URI =", MONGO_URI);
   await mongoose.connect(MONGO_URI);
 
+  // שלב 1: מצא את כל היחידות הייחודיות מכל המשתמשים (חיילים, מפקדים, אדמינים)
+  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  
+  console.log(`\nFound ${uniqueUnits.length} unique units from all users:`, uniqueUnits);
+
+  // שלב 2: הוסף slots כלליים (0, 1) ו-slots ליחידות (כולל _1)
+  const slotsToSeed = [
+    0,
+    1,
+    ...uniqueUnits,
+    ...uniqueUnits.map(u => `${u}_1`)  // slot נוסף לכל יחידה
+  ];
+  
+  console.log(`\nSeeding articles for ${slotsToSeed.length} slots...\n`);
+
+  // שלב 3: זרע כתבות לכל slot
+  let insertedCount = 0;
+  let existsCount = 0;
+
   for (const slot of slotsToSeed) {
-    for (const base of baseArticles) {
-      const exists = await Article.findOne({ title: base.title, slot });
+    console.log(`--- Slot: ${slot} ---`);
+    for (let idx = 0; idx < baseArticles.length; idx++) {
+      const base = baseArticles[idx];
+      const articleGroupId = `article_${idx}`;  // 👈 מזהה ייחודי לכל כתבה
+      
+      const exists = await Article.findOne({ articleGroupId, slot });
       if (!exists) {
-        await Article.create({ ...base, slot });
-        console.log("Inserted default article:", base.title, "slot", slot);
+        await Article.create({ ...base, slot, articleGroupId });
+        console.log("  ✓ Inserted:", base.title);
+        insertedCount++;
       } else {
-        console.log("Already exists:", base.title, "slot", slot);
+        console.log("  - Exists:", base.title);
+        existsCount++;
       }
     }
   }
 
+  console.log(`\n📊 Summary: ${insertedCount} inserted, ${existsCount} already existed`);
+
+  // שלב 4: הודעה חשובה
   const currentMsg = await ImportantMessage.findOne().sort({ createdAt: -1 });
   if (!currentMsg) {
     await ImportantMessage.create({ message: "ברוכים הבאים — עדכון חשוב יופיע כאן." });
-    console.log("Inserted default important message");
+    console.log("\n✓ Inserted default important message");
   } else {
-    console.log("Important message exists, skipping.");
+    console.log("\n- Important message exists, skipping.");
   }
 
   await mongoose.disconnect();
-  console.log("Seeding complete");
+  console.log("\n✅ Seeding complete!");
 }
 
 seed().catch(err => {
-  console.error("Seed error:", err);
+  console.error("❌ Seed error:", err);
   process.exit(1);
 });

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from "react";
 import StartPage from "./pages/StartPage";
 import AuthFlow from "./lib/AuthFlow";
-import MotivationForm from "./pages/MotivationForm"; // Import the MotivationForm component
-import UserProfileCard from "./pages/UserProfileCard"; // Import the UserProfileCard component
-import Sidebar from "./pages/sidebar"; // Import the Sidebar component
-import UnitProfilesPage from "./pages/UnitProfilesPage"; // Import the UnitProfilesPage component
+import MotivationForm from "./pages/MotivationForm";
+import UserProfileCard from "./pages/UserProfileCard";
+import SidebarOriginal from "./pages/sidebar";
+const Sidebar: any = SidebarOriginal;
+import UnitProfilesPage from "./pages/UnitProfilesPage";
+import ArticlesManagement from "./pages/ArticlesManagement";
 
-// Define the UserProfile type according to your API response structure
+// MotivationalMessage component (inlined to avoid missing module)
+
 type UserProfile = {
   _id: string;
   id: string;
@@ -19,34 +22,29 @@ type UserProfile = {
   gender?: string;
 };
 
-// HomeHeader component displays the app logo and welcome message
 const HomeHeader = () => (
   <>
-    {/* App logo */}
     <img
       src="/logo.png"
       alt="לוגו האפליקציה"
       style={{ width: 512, marginBottom: 0, display: "block", marginLeft: "auto", marginRight: "auto" }}
     />
-    {/* Welcome title */}
     <h1>ברוכים הבאים למפק"ד!</h1>
-    {/* Welcome description */}
     <p>האפליקציה שעוזרת לך ולמפקד/ת שלך להכין אותך לקק"ץ.</p>
   </>
 );
 
-// Main App component
 const App: React.FC = () => {
-  // State to control which form/page is shown
-  const [loggedIn, setLoggedIn] = useState(false); // User login state
-  const [showMotivationForm, setShowMotivationForm] = useState(false); // State to control motivation form display
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [showMotivationForm, setShowMotivationForm] = useState(false);
   const [showProfilePage, setShowProfilePage] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [showStartPage, setShowStartPage] = useState(false); // State to control start page display
-  const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false); // State to control unit profiles page display
+  const [showStartPage, setShowStartPage] = useState(false);
+  const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false);
+  const [showArticlesManagement, setShowArticlesManagement] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Check for token on app load
+  // איחוד שני ה-useEffect לאחד - זו הבעיה!
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -55,26 +53,16 @@ const App: React.FC = () => {
       })
         .then(res => res.json())
         .then(user => {
+          setProfile(user);
+
+          // בדיקה אם חייל שלא השלים מוטיבציה
           if (user.role === "soldier" && !user.motivationCompleted) {
             setShowMotivationForm(true);
             setLoggedIn(false);
           } else {
             setLoggedIn(true);
           }
-        });
-    }
-  }, []);
 
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      fetch("/api/me", {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-        .then(res => res.json())
-        .then(data => {
-          setProfile(data);
-          setLoggedIn(true);
           setLoading(false);
         })
         .catch(() => setLoading(false));
@@ -83,7 +71,6 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // Logout handler
   const handleLogout = () => {
     localStorage.removeItem("token");
     setLoggedIn(false);
@@ -91,16 +78,26 @@ const App: React.FC = () => {
     setShowProfilePage(false);
     setShowStartPage(false);
     setShowUnitProfilesPage(false);
+    setShowArticlesManagement(false);
+    setProfile(null);
+  };
+
+  const handleMotivationalSubmit = () => {
+    setShowMotivationForm(false);
+    setLoggedIn(true);
+    // עדכן את ה-profile state
+    if (profile) {
+      setProfile({ ...profile, motivationCompleted: true });
+    }
   };
 
   if (loading) {
-    return <div>טוען...</div>; // Or a spinner
+    return <div>טוען...</div>;
   }
 
-  // Show the appropriate component based on the state
   return (
     <>
-      {(loggedIn || showProfilePage || showUnitProfilesPage) && (
+      {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement) && (
         <Sidebar
           onLogout={handleLogout}
           onShowProfile={() => {
@@ -118,6 +115,7 @@ const App: React.FC = () => {
             setShowStartPage(true);
             setShowProfilePage(false);
             setShowUnitProfilesPage(false);
+            setShowArticlesManagement(false);
           }}
           onShowUnitProfiles={
             profile?.role === "commander" || profile?.role === "admin"
@@ -127,10 +125,14 @@ const App: React.FC = () => {
                 }
               : undefined
           }
+          onShowArticles={profile?.role === "admin" ? () => {
+            setShowArticlesManagement(true);
+            setShowProfilePage(false);
+            setShowUnitProfilesPage(false);
+          } : undefined}
         />
       )}
 
-      {/* Show ONLY the profile page if requested */}
       {showProfilePage && profile ? (
         <UserProfileCard
           profile={profile}
@@ -139,13 +141,12 @@ const App: React.FC = () => {
         />
       ) : showUnitProfilesPage && profile?.unitId ? (
         <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
+      ) : showArticlesManagement && profile?.role === "admin" ? (
+        <ArticlesManagement />
       ) : showMotivationForm ? (
         <>
           <HomeHeader />
-          <MotivationForm onSuccess={() => {
-            setShowMotivationForm(false);
-            setLoggedIn(true);
-          }} />
+          <MotivationForm onSuccess={handleMotivationalSubmit} />
         </>
       ) : loggedIn || showStartPage ? (
         <>
@@ -169,7 +170,22 @@ const App: React.FC = () => {
       ) : (
         <>
           <HomeHeader />
-          <AuthFlow onLoginSuccess={() => setLoggedIn(true)} />
+          <AuthFlow onLoginSuccess={() => {
+            // לאחר login מוצלח, טען את הפרופיל מחדש
+            const token = localStorage.getItem("token");
+            fetch("/api/me", {
+              headers: { Authorization: `Bearer ${token}` }
+            })
+              .then(res => res.json())
+              .then(user => {
+                setProfile(user);
+                if (user.role === "soldier" && !user.motivationCompleted) {
+                  setShowMotivationForm(true);
+                } else {
+                  setLoggedIn(true);
+                }
+              });
+          }} />
         </>
       )}
     </>
