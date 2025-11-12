@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import "../styles/RegisterForm.css";
 
 // Props for the RegisterForm component
 interface RegisterFormProps {
@@ -21,6 +22,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
   const [error, setError] = useState("");
   // State for success message
   const [success, setSuccess] = useState("");
+  // State for loading
+  const [isLoading, setIsLoading] = useState(false);
 
   // Handle input field changes
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -32,6 +35,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     event.preventDefault();
     setError("");
     setSuccess("");
+    
     // Basic email validation
     if (!form.email.match(/^[^@]+@[^@]+\.[^@]+$/)) {
       setError("אימייל לא תקין");
@@ -45,6 +49,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
       setError("יש להזין שם משתמש");
       return;
     }
+
+    setIsLoading(true);
 
     try {
       const res = await fetch("/api/register", {
@@ -67,7 +73,6 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
         if (typeof payload === "string") return payload;
         if (payload.message) return payload.message;
         if (payload.error) return typeof payload.error === "string" ? payload.error : JSON.stringify(payload.error);
-        // if payload contains validation errors object, try common shapes
         if (payload.errors) return JSON.stringify(payload.errors);
         return JSON.stringify(payload);
       };
@@ -85,85 +90,157 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     } catch (err) {
       console.error("Network/register error:", err);
       setError("שגיאת רשת");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} style={{ maxWidth: 400, margin: "auto", direction: "rtl" }}>
-      <h2>הרשמה</h2>
-      {/* Email input */}
-      <input name="email" type="email" placeholder="אימייל" value={form.email} onChange={handleChange} required /><br />
-      {/* Username input */}
-      <input name="username" placeholder="שם משתמש" value={form.username} onChange={handleChange} required /><br />
-      {/* Password input */}
-      <input name="password" type="password" placeholder="סיסמה" value={form.password} onChange={handleChange} required /><br />
-      {/* Display name input (optional) */}
-      <input name="displayName" placeholder="שם מלא" value={form.displayName} onChange={handleChange} required /><br />
-      {/* Unit ID input (optional) */}
-      <input name="unitId" placeholder="מסגרת" value={form.unitId} onChange={handleChange} required /><br />
-      {/* Gender selection */}
-      <div style={{ margin: "10px 0" }}>
-        <label>מין:</label>&nbsp;
-        <label>
-          <input
-            type="radio"
-            name="gender"
-            value="זכר"
-            checked={form.gender === "זכר"}
-            onChange={handleChange}
-            required
-          />
-          זכר
-        </label>
-        <label style={{ marginRight: 10 }}>
-          <input
-            type="radio"
-            name="gender"
-            value="נקבה"
-            checked={form.gender === "נקבה"}
-            onChange={handleChange}
-          />
-          נקבה
-        </label>
-      </div>
+    <div className="register-form-container">
+      <form onSubmit={handleSubmit}>
+        <h2 className="register-form-title">הרשמה</h2>
+        
+        {/* Email input */}
+        <input 
+          className="register-form-input"
+          name="email" 
+          type="email" 
+          placeholder="אימייל" 
+          value={form.email} 
+          onChange={handleChange} 
+          required 
+          disabled={isLoading}
+        />
+        
+        {/* Username input */}
+        <input 
+          className="register-form-input"
+          name="username" 
+          placeholder="שם משתמש" 
+          value={form.username} 
+          onChange={handleChange} 
+          required 
+          disabled={isLoading}
+        />
+        
+        {/* Password input */}
+        <input 
+          className="register-form-input"
+          name="password" 
+          type="password" 
+          placeholder="סיסמה" 
+          value={form.password} 
+          onChange={handleChange} 
+          required 
+          disabled={isLoading}
+        />
+        
+        {/* Display name input */}
+        <input 
+          className="register-form-input"
+          name="displayName" 
+          placeholder="שם מלא" 
+          value={form.displayName} 
+          onChange={handleChange} 
+          required 
+          disabled={isLoading}
+        />
+        
+        {/* Unit ID input */}
+        <input 
+          className="register-form-input"
+          name="unitId" 
+          placeholder="מסגרת" 
+          value={form.unitId} 
+          onChange={handleChange} 
+          required 
+          disabled={isLoading}
+        />
+        
+        {/* Gender selection */}
+        <div className="register-form-radio-group">
+          <label className="register-form-label">מין:</label>
+          <label>
+            <input
+              type="radio"
+              name="gender"
+              value="זכר"
+              checked={form.gender === "זכר"}
+              onChange={handleChange}
+              required
+              disabled={isLoading}
+            />
+            זכר
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="gender"
+              value="נקבה"
+              checked={form.gender === "נקבה"}
+              onChange={handleChange}
+              disabled={isLoading}
+            />
+            נקבה
+          </label>
+        </div>
 
-      <div style={{ margin: "10px 0" }}>
-        <label>תפקיד:</label>&nbsp;
-        <label>
-          <input
-            type="radio"
-            name="role"
-            value="commander"
-            checked={form.role === "commander"}
-            onChange={handleChange}
-            required
-          />
-          מפקד
-        </label>
-        <label style={{ marginRight: 10 }}>
-          <input
-            type="radio"
-            name="role"
-            value="soldier"
-            checked={form.role === "soldier"}
-            onChange={handleChange}
-          />
-          חייל
-        </label>
-      </div>
-      {/* Link to login page */}
-      <div style={{ margin: "10px 0" }}>
-        <span onClick={onGoToLogin}>
+        {/* Role selection */}
+        <div className="register-form-radio-group">
+          <label className="register-form-label">תפקיד:</label>
+          <label>
+            <input
+              type="radio"
+              name="role"
+              value="commander"
+              checked={form.role === "commander"}
+              onChange={handleChange}
+              required
+              disabled={isLoading}
+            />
+            מפקד
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="role"
+              value="soldier"
+              checked={form.role === "soldier"}
+              onChange={handleChange}
+              disabled={isLoading}
+            />
+            חייל
+          </label>
+        </div>
+        
+        {/* Link to login page */}
+        <div 
+          className={`register-form-link ${isLoading ? 'disabled' : ''}`}
+          onClick={isLoading ? undefined : onGoToLogin}
+        >
           יש לך משתמש? לחץ כאן
-        </span>
-      </div>
-      {/* Submit button */}
-      <button type="submit">הרשמה</button>
-      {/* Error message */}
-      {error && <div style={{ color: "red" }}>{error}</div>}
-      {/* Success message */}
-      {success && <div style={{ color: "green" }}>{success}</div>}
-    </form>
+        </div>
+
+        {/* Loading indicator */}
+        {isLoading && (
+          <div className="loading-indicator">
+            <div className="spinner"></div>
+            <span>רושם אותך במערכת...</span>
+          </div>
+        )}
+
+        {/* Submit button */}
+        <button className="register-form-button" type="submit" disabled={isLoading}>
+          {isLoading ? "מבצע רישום..." : "הרשמה"}
+        </button>
+        
+        {/* Error message */}
+        {error && <div className="register-form-error">{error}</div>}
+        
+        {/* Success message */}
+        {success && <div className="register-form-success">{success}</div>}
+      </form>
+    </div>
   );
 };
 

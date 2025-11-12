@@ -1,21 +1,18 @@
 import React, { useState } from "react";
+import "../styles/RegisterForm.css";
 
 // Props for the SetNewPasswordForm component
 interface SetNewPasswordFormProps {
-  onGoToLogin?: () => void; // Callback to go to login page
+  onGoToLogin?: () => void;
 }
 
 const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) => {
-  // State for email input
   const [email, setEmail] = useState("");
-  // State for reset code input
   const [code, setCode] = useState("");
-  // State for new password input
   const [password, setPassword] = useState("");
-  // State for error message
   const [error, setError] = useState("");
-  // State for success message
   const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
@@ -27,6 +24,7 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
       setError("הסיסמה חייבת להיות לפחות 6 תווים");
       return;
     }
+    setIsLoading(true);
     try {
       // Send request to server to reset password with code
       const res = await fetch("/api/reset-password-with-code", {
@@ -47,46 +45,64 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
       }, 1500);
     } catch {
       setError("שגיאת רשת");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} style={{ maxWidth: 400, margin: "auto", direction: "rtl" }}>
-      <h2>הגדרת סיסמה חדשה עם קוד</h2>
-      {/* Email input */}
-      <input
-        name="email"
-        type="email"
-        placeholder="אימייל"
-        value={email}
-        onChange={e => setEmail(e.target.value)}
-        required
-      /><br />
-      {/* Reset code input */}
-      <input
-        name="code"
-        type="text"
-        placeholder="קוד איפוס"
-        value={code}
-        onChange={e => setCode(e.target.value)}
-        required
-      /><br />
-      {/* New password input */}
-      <input
-        name="password"
-        type="password"
-        placeholder="סיסמה חדשה"
-        value={password}
-        onChange={e => setPassword(e.target.value)}
-        required
-      /><br />
-      {/* Submit button */}
-      <button type="submit">שנה סיסמה</button>
-      {/* Error message */}
-      {error && <div style={{ color: "red" }}>{error}</div>}
-      {/* Success message */}
-      {success && <div style={{ color: "green" }}>{success}</div>}
-    </form>
+    <div className="register-form-container">
+      <form onSubmit={handleSubmit}>
+        <h2 className="register-form-title">הגדרת סיסמה חדשה</h2>
+
+        <input
+          className="register-form-input"
+          name="email"
+          type="email"
+          placeholder="אימייל"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          required
+          disabled={isLoading}
+        />
+
+        <input
+          className="register-form-input"
+          name="code"
+          type="text"
+          placeholder="קוד איפוס"
+          value={code}
+          onChange={e => setCode(e.target.value)}
+          required
+          disabled={isLoading}
+        />
+
+        <input
+          className="register-form-input"
+          name="password"
+          type="password"
+          placeholder="סיסמה חדשה"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+          disabled={isLoading}
+        />
+
+        {isLoading && (
+          <div className="loading-indicator">
+            <div className="spinner"></div>
+            <span>משנה סיסמה...</span>
+          </div>
+        )}
+
+        <button className="register-form-button" type="submit" disabled={isLoading}>
+          {isLoading ? "משנה..." : "שנה סיסמה"}
+        </button>
+
+        {error && <div className="register-form-error">{error}</div>}
+        {success && <div className="register-form-success">{success}</div>}
+      </form>
+    </div>
   );
 };
 

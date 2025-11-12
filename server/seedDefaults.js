@@ -43,64 +43,242 @@ const baseArticles = [
   }
 ];
 
-async function seed() {
-  console.log("Using MONGO_URI =", MONGO_URI);
-  await mongoose.connect(MONGO_URI);
-
-  // שלב 1: מצא את כל היחידות הייחודיות מכל המשתמשים (חיילים, מפקדים, אדמינים)
-  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
-  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+// 👇 פונקציה למצוא את הכתבות המעודכנות ביותר - עם הבחנה בין סט 1 וסט 2
+async function getArticlesForSlot(slot, userRole = 'soldier') {
+  console.log(`     🔍 Checking articles for slot ${slot} (user role: ${userRole})...`);
   
-  console.log(`\nFound ${uniqueUnits.length} unique units from all users:`, uniqueUnits);
-
-  // שלב 2: הוסף slots כלליים (0, 1) ו-slots ליחידות (כולל _1)
-  const slotsToSeed = [
-    0,
-    1,
-    ...uniqueUnits,
-    ...uniqueUnits.map(u => `${u}_1`)  // slot נוסף לכל יחידה
-  ];
+  const unitId = String(slot).replace('_1', '');
+  const isSet2 = String(slot).endsWith('_1');
   
-  console.log(`\nSeeding articles for ${slotsToSeed.length} slots...\n`);
+  // 👇 בדוק רק את ה-slots הרלוונטיים לסט הזה
+  let slotsToCheck;
+  
+  if (userRole === 'commander') {
+    // 👈 מפקד: בדוק רק את האדמין (לא את המפקד של היחידה)
+    if (isSet2) {
+      slotsToCheck = [1]; // רק אדמין כללי סט 2
+      console.log(`     📋 Commander Set 2: Checking only admin slot: ${slotsToCheck.join(', ')}`);
+    } else {
+      slotsToCheck = [0]; // רק אדמין כללי סט 1
+      console.log(`     📋 Commander Set 1: Checking only admin slot: ${slotsToCheck.join(', ')}`);
+    }
+  } else {
+    // 👈 חייל: בדוק גם אדמין וגם מפקד
+    if (isSet2) {
+      slotsToCheck = [1, `${unitId}_1`];
+      console.log(`     📋 Soldier Set 2: Checking slots: ${slotsToCheck.join(', ')}`);
+    } else {
+      slotsToCheck = [0, unitId];
+      console.log(`     📋 Soldier Set 1: Checking slots: ${slotsToCheck.join(', ')}`);
+    }
+  }
+  
+  let mostRecentArticles = null;
+  let mostRecentDate = null;
+  let mostRecentSlot = null;
 
-  // שלב 3: זרע כתבות לכל slot
-  let insertedCount = 0;
-  let existsCount = 0;
+  // 👇 עבור על כל slot ומצא את המעודכן ביותר
+  for (const checkSlot of slotsToCheck) {
+    const articles = await Article.find({ slot: checkSlot })
+      .sort({ articleGroupId: 1 })
+      .limit(3)
+      .lean();
 
-  for (const slot of slotsToSeed) {
-    console.log(`--- Slot: ${slot} ---`);
-    for (let idx = 0; idx < baseArticles.length; idx++) {
-      const base = baseArticles[idx];
-      const articleGroupId = `article_${idx}`;  // 👈 מזהה ייחודי לכל כתבה
+    if (articles.length > 0) {
+      const latestUpdate = articles.reduce((latest, article) => {
+        return article.updatedAt > latest ? article.updatedAt : latest;
+      }, articles[0].updatedAt);
       
-      const exists = await Article.findOne({ articleGroupId, slot });
-      if (!exists) {
-        await Article.create({ ...base, slot, articleGroupId });
-        console.log("  ✓ Inserted:", base.title);
-        insertedCount++;
-      } else {
-        console.log("  - Exists:", base.title);
-        existsCount++;
+      console.log(`     📅 Slot ${checkSlot}: ${articles.length} articles, latest update: ${latestUpdate?.toISOString().split('T')[0]}`);
+
+      if (!mostRecentDate || latestUpdate > mostRecentDate) {
+        mostRecentDate = latestUpdate;
+        mostRecentArticles = articles;
+        mostRecentSlot = checkSlot;
       }
+    } else {
+      console.log(`     ⚠️  Slot ${checkSlot}: No articles found`);
     }
   }
 
-  console.log(`\n📊 Summary: ${insertedCount} inserted, ${existsCount} already existed`);
+  if (!mostRecentArticles || mostRecentArticles.length === 0) {
+    console.log(`     ℹ️  No articles found in any slot - using default articles`);
+    return baseArticles;
+  }
 
-  // שלב 4: הודעה חשובה
+  console.log(`     ✅ Using ${mostRecentArticles.length} articles from slot ${mostRecentSlot} (updated: ${mostRecentDate?.toISOString().split('T')[0]})`);
+  
+  return mostRecentArticles.map(article => ({
+    title: article.title,
+    text: article.text || "",
+    image: article.image || "",
+    link: article.link || "",
+    articleGroupId: article.articleGroupId
+  }));
+}
+
+// 👇 פונקציה חדשה - מעדכנת slots קיימים
+async function updateExistingSlots() {
+  console.log("\n🔄 Checking if existing slots need updates...");
+
+  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  
+  const unitSlots = [];
+  for (const unitId of uniqueUnits) {
+    unitSlots.push(unitId, `${unitId}_1`);
+  }
+
+  let updatedCount = 0;
+
+  for (const slot of unitSlots) {
+    const existingArticles = await Article.find({ slot }).lean();
+    
+    if (existingArticles.length === 0) {
+      continue;
+    }
+
+    // 👇 מצא את המשתמש כדי לדעת את ה-role שלו
+    const unitId = String(slot).replace('_1', '');
+    const user = await User.findOne({ unitId });
+    const userRole = user?.role || 'soldier';
+
+    const bestArticles = await getArticlesForSlot(slot, userRole);
+    
+    const needsUpdate = existingArticles.some((existing, idx) => {
+      const best = bestArticles[idx];
+      return !best || existing.title !== best.title;
+    });
+
+    if (needsUpdate) {
+      console.log(`   🔄 Updating slot ${slot}...`);
+      
+      await Article.deleteMany({ slot });
+      
+      for (let idx = 0; idx < bestArticles.length; idx++) {
+        const base = bestArticles[idx];
+        const articleGroupId = base.articleGroupId || `article_${idx}`;
+        
+        await Article.create({ 
+          title: base.title,
+          text: base.text,
+          image: base.image,
+          link: base.link,
+          slot, 
+          articleGroupId 
+        });
+      }
+      
+      console.log(`   ✅ Updated slot ${slot} with latest articles`);
+      updatedCount++;
+    }
+  }
+
+  if (updatedCount === 0) {
+    console.log("   ✓ All slots are up to date\n");
+  } else {
+    console.log(`   📊 Updated ${updatedCount} slots\n`);
+  }
+}
+
+export async function seedForNewUser(newUser = null) {
+  console.log("\n🌱 Running seed check for new user registration...");
+
+  const existingArticlesCount = await Article.countDocuments();
+  
+  if (existingArticlesCount > 0) {
+    console.log(`   ⚠️  Found ${existingArticlesCount} existing articles - checking for new units only`);
+  } else {
+    console.log("   ✓ No existing articles found. Will seed new articles.");
+  }
+
+  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  
+  console.log(`   Found ${uniqueUnits.length} unique units:`, uniqueUnits);
+
+  const existingSlots = await Article.distinct('slot');
+  console.log(`   Existing slots:`, existingSlots);
+
+  const allPotentialSlots = [
+    0,
+    1,
+    ...uniqueUnits,
+    ...uniqueUnits.map(u => `${u}_1`)
+  ];
+
+  const newSlots = allPotentialSlots.filter(slot => !existingSlots.includes(slot));
+  
+  if (newSlots.length === 0) {
+    console.log("   ✓ All slots already exist. Nothing to seed.\n");
+    await updateExistingSlots();
+    return;
+  }
+
+  console.log(`   📝 Found ${newSlots.length} new slots to seed:`, newSlots);
+
+  let insertedCount = 0;
+
+  for (const slot of newSlots) {
+    console.log(`\n   --- New Slot: ${slot} ---`);
+    
+    let articlesToUse = baseArticles;
+    
+    if (slot !== 0 && slot !== 1) {
+      // 👇 מצא את ה-role של המשתמש החדש
+      const unitId = String(slot).replace('_1', '');
+      const user = newUser || await User.findOne({ unitId });
+      const userRole = user?.role || 'soldier';
+      
+      console.log(`     👤 User role: ${userRole}`);
+      
+      // 👇 קריאה לפונקציה עם ה-role
+      articlesToUse = await getArticlesForSlot(slot, userRole);
+    } else {
+      console.log(`     ℹ️  Using default articles for general slot ${slot}`);
+    }
+    
+    for (let idx = 0; idx < articlesToUse.length; idx++) {
+      const base = articlesToUse[idx];
+      const articleGroupId = base.articleGroupId || `article_${idx}`;
+      
+      await Article.create({ 
+        title: base.title,
+        text: base.text,
+        image: base.image,
+        link: base.link,
+        slot, 
+        articleGroupId 
+      });
+      console.log(`     ✓ Inserted [${articleGroupId}]:`, base.title);
+      insertedCount++;
+    }
+  }
+
+  console.log(`\n   📊 Summary: ${insertedCount} new articles inserted\n`);
+  
+  await updateExistingSlots();
+
   const currentMsg = await ImportantMessage.findOne().sort({ createdAt: -1 });
   if (!currentMsg) {
     await ImportantMessage.create({ message: "ברוכים הבאים — עדכון חשוב יופיע כאן." });
-    console.log("\n✓ Inserted default important message");
-  } else {
-    console.log("\n- Important message exists, skipping.");
+    console.log("   ✓ Inserted default important message\n");
   }
-
-  await mongoose.disconnect();
-  console.log("\n✅ Seeding complete!");
 }
 
-seed().catch(err => {
-  console.error("❌ Seed error:", err);
-  process.exit(1);
-});
+async function seed() {
+  console.log("Using MONGO_URI =", MONGO_URI);
+  await mongoose.connect(MONGO_URI);
+  
+  await seedForNewUser();
+  
+  await mongoose.disconnect();
+  console.log("✅ Seeding complete!");
+}
+
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}`) {
+  seed().catch(err => {
+    console.error("❌ Seed error:", err);
+    process.exit(1);
+  });
+}

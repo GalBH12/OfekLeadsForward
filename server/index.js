@@ -20,6 +20,7 @@ import fs from "fs";
 import ProfessionalTest from "./models/ProfessionalTest.js";
 import MikrahotTest from "./models/MikrahotTest.js";
 import { fileURLToPath } from "url";
+import { seedForNewUser } from "./seedDefaults.js";
 
 const app = express();
 app.use(express.json());
@@ -59,19 +60,61 @@ mongoose
 // Register
 app.post("/api/register", async (req, res) => {
   try {
-    const { email, username, password, displayName, unitId, gender, role } = req.body;
-    if (!email || !username || !password) return res.status(400).json({ error: "Missing fields" });
-    const existing = await User.findOne({ $or: [{ email }, { username }] });
-    if (existing) return res.status(400).json({ error: "User already exists" });
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = new User({ email, username, passwordHash, displayName, unitId, gender, role });
-    await user.save();
+    const { email, password, displayName, unitId, gender, role } = req.body;
 
-    // Create JWT token, expires in 7 days
-    const token = jwt.sign({ userId: user._id }, JWT_SECRET || "dev-secret", { expiresIn: "7d" });
-    res.json({ token, user: { email: user.email, username: user.username, role: user.role } });
+    if (!email || !password || !displayName) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(409).json({ error: "User already exists" });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    
+    // 👇 הוסף username - השתמש ב-email או ב-displayName
+    const username = email.split('@')[0]; // או displayName אם אתה מעדיף
+    
+    const newUser = await User.create({
+      email,
+      username,
+      passwordHash,
+      displayName,
+      unitId: unitId || null,
+      gender: gender || null,
+      role: role || "soldier",
+      motivationalMessage: "",
+    });
+
+    // 👇 הרץ seed אוטומטית אחרי רישום משתמש חדש
+    try {
+      await seedForNewUser();
+    } catch (seedErr) {
+      console.error("⚠️  Seed failed after user registration:", seedErr);
+      // לא עוצרים את הרישום אם ה-seed נכשל
+    }
+
+    const token = jwt.sign(
+      { userId: newUser._id, email: newUser.email, role: newUser.role },
+      JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: newUser._id,
+        email: newUser.email,
+        displayName: newUser.displayName,
+        unitId: newUser.unitId,
+        gender: newUser.gender,
+        role: newUser.role,
+      },
+    });
   } catch (err) {
-    res.status(400).json({ error: "Registration failed" });
+    console.error("Register error:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -1562,7 +1605,6 @@ app.get("/api/quiz", authMiddleware, async (req, res) => {
       remainingQuestions = remainingQuestions.sort(() => Math.random() - 0.5);
       const toAdd = remainingQuestions.slice(0, stillNeeded);
       finalQuestions = [...finalQuestions, ...toAdd];
-      console.log(`   ✅ Added ${toAdd.length} random questions`);
     }
 
     // 6. ערבב
