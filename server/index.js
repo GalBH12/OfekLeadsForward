@@ -450,40 +450,90 @@ function isAdmin(req, res, next) {
   }
 }
 
-// Get the current message (return the latest saved)
+// Get the current message
 app.get("/api/important-message", async (req, res) => {
   try {
-    // return newest by createdAt (requires timestamps) or by _id desc
     const doc = await ImportantMessage.findOne().sort({ createdAt: -1 });
-    res.json({ message: doc ? doc.message : "" });
+    
+    let imageUrl = null;
+    if (doc && doc.image && doc.image.data) {
+      imageUrl = `data:${doc.image.contentType};base64,${doc.image.data.toString('base64')}`;
+    }
+    
+    res.json({ 
+      message: doc ? doc.message : "",
+      image: imageUrl,
+      imageButtonText: doc ? doc.imageButtonText : "צפה בתמונה",  // 👈 החזר טקסט כפתור
+      _id: doc ? doc._id : null
+    });
   } catch (err) {
     console.error("Failed to fetch important message:", err);
-    res.status(500).json({ message: "" });
+    res.status(500).json({ message: "", image: null, imageButtonText: "צפה בתמונה" });
   }
 });
 
 // Update the message (admin only)
-app.post("/api/important-message", authMiddleware, isAdmin, async (req, res) => {
-  if (req.body.message) {
-    const newMsg = new ImportantMessage({ message: req.body.message });
+app.post("/api/important-message", authMiddleware, isAdmin, upload.single("image"), async (req, res) => {
+  try {
+    if (!req.body.message) {
+      return res.status(400).json({ error: "Missing message" });
+    }
+
+    const newMsg = new ImportantMessage({ 
+      message: req.body.message,
+      imageButtonText: req.body.imageButtonText || "צפה בתמונה"  // 👈 שמור טקסט כפתור
+    });
+    
+    if (req.file) {
+      newMsg.image = {
+        data: req.file.buffer,
+        contentType: req.file.mimetype
+      };
+    }
+    
     await newMsg.save();
-    res.json({ success: true, message: newMsg });
-  } else {
-    res.status(400).json({ error: "Missing message" });
+    
+    let imageUrl = null;
+    if (newMsg.image && newMsg.image.data) {
+      imageUrl = `data:${newMsg.image.contentType};base64,${newMsg.image.data.toString('base64')}`;
+    }
+    
+    res.json({ 
+      success: true, 
+      message: newMsg,
+      image: imageUrl
+    });
+  } catch (err) {
+    console.error("Failed to save important message:", err);
+    res.status(500).json({ error: "Failed to save message" });
   }
 });
 
-// Get unseen important messages for the current user, newest-first
+// Get unseen important messages
 app.get("/api/important-message/unseen", authMiddleware, async (req, res) => {
   try {
     const userId = req.user.userId;
-    // get all messages newest first
     const allMsgs = await ImportantMessage.find().sort({ createdAt: -1 });
     const seenMsgs = await ImportantMessageSeen.find({ userId });
     const seenIds = seenMsgs.map(s => s.messageId.toString());
     const unseen = allMsgs.filter(msg => !seenIds.includes(msg._id.toString()));
-    // return minimal fields and in newest-first order
-    res.json({ unseen: unseen.map(m => ({ _id: m._id, message: m.message, createdAt: m.createdAt })) });
+    
+    const unseenWithImages = unseen.map(m => {
+      let imageUrl = null;
+      if (m.image && m.image.data) {
+        imageUrl = `data:${m.image.contentType};base64,${m.image.data.toString('base64')}`;
+      }
+      
+      return {
+        _id: m._id,
+        message: m.message,
+        image: imageUrl,
+        imageButtonText: m.imageButtonText || "צפה בתמונה",  // 👈 הוסף טקסט כפתור
+        createdAt: m.createdAt
+      };
+    });
+    
+    res.json({ unseen: unseenWithImages });
   } catch (err) {
     console.error("Failed to fetch unseen messages:", err);
     res.status(500).json({ unseen: [] });
