@@ -46,18 +46,21 @@ const UserSchema = new Schema({
     testsTaken: { type: Number, default: 0 },
     lastTestAt: Date
   },
+  // 👇 UPDATED: Support multiple documents as arrays
   documents: {
-    hod: {
-      data: Buffer,
-      contentType: String,
-      filename: String,
-      uploadedAt: { type: Date, default: Date.now }
-    },
-    interview: {
+    hod: [{
       data: Buffer,
       contentType: String,
       filename: String,
       uploadedAt: { type: Date, default: Date.now },
+      uploadedBy: Types.ObjectId
+    }],
+    interview: [{
+      data: Buffer,
+      contentType: String,
+      filename: String,
+      uploadedAt: { type: Date, default: Date.now },
+      uploadedBy: Types.ObjectId,
       // commander-entered notes: separate "שימור" and "שיפור"
       note: {
         shimur: String,
@@ -65,7 +68,7 @@ const UserSchema = new Schema({
         authorId: Types.ObjectId,
         createdAt: { type: Date }
       }
-    }
+    }]
   }
 }, { timestamps: true });
 

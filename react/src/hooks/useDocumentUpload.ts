@@ -1,41 +1,41 @@
 import { useState } from "react";
 
 export default function useDocumentUpload() {
-    const [uploading, setUploading] = useState<Record<string, boolean>>({});
+  const [uploading, setUploading] = useState<{ hod: boolean; interview: boolean }>({
+    hod: false,
+    interview: false,
+  });
 
-    const normalizeUrl = (soldierId: string, returnedUrl: string | undefined, type: "hod" | "interview") => {
-        if (returnedUrl && (returnedUrl.startsWith("/") || /^https?:\/\//.test(returnedUrl))) return returnedUrl;
-        return `/api/soldier/${soldierId}/documents/${type}`;
-    };
+  const upload = async (
+    soldierId: string,
+    file: File,
+    type: "hod" | "interview",
+    filename: string
+  ) => {
+    setUploading((prev) => ({ ...prev, [type]: true }));
 
-    const upload = async (soldierId: string, file: File, type: "hod" | "interview", filename?: string) => {
-        setUploading(previousUploading => ({ ...previousUploading, [type]: true }));
-        try {
-            const token = localStorage.getItem("token") || "";
-            const form = new FormData();
-            form.append("file", file);
-            form.append("type", type);
-            if (filename) form.append("filename", filename);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("filename", filename);
 
-            const response = await fetch(`/api/soldier/${soldierId}/documents`, {
-                method: "POST",
-                headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-                body: form
-            });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${soldierId}/upload/${type}`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
 
-            if (!response.ok) {
-                const text = await response.text().catch(() => "");
-                throw new Error(`upload failed ${response.status} ${text}`);
-            }
+      if (!res.ok) {
+        throw new Error(`Upload failed: ${res.status}`);
+      }
 
-            const data = await response.json().catch(() => ({}));
-            const normalizedUrl = normalizeUrl(soldierId, data?.url, type);
-            const finalFilename = data?.filename || filename || file.name;
-            return { filename: finalFilename, url: normalizedUrl };
-        } finally {
-            setUploading(previousUploading => ({ ...previousUploading, [type]: false }));
-        }
-    };
+      const data = await res.json();
+      return data;
+    } finally {
+      setUploading((prev) => ({ ...prev, [type]: false }));
+    }
+  };
 
-    return { upload, uploading };
+  return { upload, uploading };
 }

@@ -23,17 +23,30 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
     setLoading(true);
     setError(null);
     try {
+      // Try multiple token keys in order of preference
       const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("jwt");
+      
+      if (!token) {
+        throw new Error("אנא התחבר כדי לצפות בתוצאות");
+      }
+      
       let qs = "";
       if (userId) qs = `?userId=${encodeURIComponent(userId)}`;
       else if (showOnlyMine) qs = "?mine=1";
+      
       const res = await fetch(`/api/mikrahot-tests${qs}`, {
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error(`Status ${res.status}`);
+      
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("אין לך הרשאה לצפות בתוצאות אלו");
+      }
+      
+      if (!res.ok) throw new Error(`שגיאה בשרת: ${res.status}`);
+      
       const data = (await res.json()) as MikrahotTest[];
       data.sort((a, b) => {
         const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;

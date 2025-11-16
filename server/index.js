@@ -432,6 +432,39 @@ app.get("/api/sport-tests/me", authMiddleware, async (req, res) => {
   }
 });
 
+// Get sport test results for a specific user (admin/commander only)
+app.get("/api/sport-tests/user/:userId", authMiddleware, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const requester = req.user;
+
+    // Check permissions
+    const isAdmin = requester.role === "admin";
+    const isCommander = requester.role === "commander";
+    const isOwner = String(requester.userId) === String(userId);
+
+    if (!isOwner && !isAdmin && !isCommander) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // If commander, verify same unit
+    if (isCommander && !isOwner) {
+      const commander = await User.findById(requester.userId).lean();
+      const targetUser = await User.findById(userId).lean();
+      if (!commander || !targetUser || commander.unitId !== targetUser.unitId) {
+        return res.status(403).json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+      }
+    }
+
+    const tests = await SportTest.find({ userId }).sort({ date: -1 }).lean();
+    console.log(`[sport-tests] Found ${tests.length} tests for user ${userId}`);
+    res.json(tests);
+  } catch (err) {
+    console.error("Error fetching sport tests:", err);
+    res.status(500).json({ error: "Failed to fetch sport tests" });
+  }
+});
+
 app.get("/api/sport-tests/:soldierId", authMiddleware, async (req, res) => {
   try {
     // Replace SportTest with your actual model name
@@ -961,12 +994,10 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
     const isAdmin = requester.role === "admin";
     const isCommander = requester.role === "commander";
 
-    // בדיקת הרשאות - חייל רואה את המסמכים שלו!
     if (!isOwner && !isAdmin && !isCommander) {
       return res.status(403).json({ error: "Unauthorized" });
     }
 
-    // אם זה מפקד, ודא שהוא מאותה יחידה
     if (isCommander && !isOwner) {
       const commander = await User.findById(requester.userId);
       if (!commander.unitId || commander.unitId !== user.unitId) {
@@ -977,196 +1008,33 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
     const tokenHeader = req.headers.authorization;
     const token = tokenHeader && tokenHeader.split(" ")[1] ? tokenHeader.split(" ")[1] : undefined;
 
-    const out = {};
+    const out = { hod: [], interview: [] };
 
-    // HOD document
-    if (user.documents?.hod) {
-      out.hod = {
-        filename: user.documents.hod.filename,
-        url: `/api/soldier/${targetId}/documents/hod${token ? `?token=${token}` : ""}`
-      };
+    // Handle hod as array
+    if (user.documents?.hod && Array.isArray(user.documents.hod)) {
+      out.hod = user.documents.hod.map((doc, idx) => ({
+        filename: doc.filename,
+        url: `/api/soldier/${targetId}/documents/hod/${idx}${token ? `?token=${token}` : ""}`,
+        uploadedAt: doc.uploadedAt,
+        uploadedBy: doc.uploadedBy
+      }));
     }
 
-    // Interview document + notes
-    if (user.documents?.interview) {
-      out.interview = {
-        filename: user.documents.interview.filename,
-        url: `/api/soldier/${targetId}/documents/interview${token ? `?token=${token}` : ""}`
-      };
-
-      // ⭐ חייל רואה את ההערות שלו! (shimur/shipur)
-      if (user.documents.interview.note) {
-        out.interview.note = {
-          shimur: user.documents.interview.note.shimur || "",
-          shipur: user.documents.interview.note.shipur || ""
-        };
-      } else {
-      }
+    // Handle interview as array
+    if (user.documents?.interview && Array.isArray(user.documents.interview)) {
+      out.interview = user.documents.interview.map((doc, idx) => ({
+        filename: doc.filename,
+        url: `/api/soldier/${targetId}/documents/interview/${idx}${token ? `?token=${token}` : ""}`,
+        uploadedAt: doc.uploadedAt,
+        uploadedBy: doc.uploadedBy,
+        note: doc.note || undefined
+      }));
     }
 
+    console.log("[documents] Returning:", { hod: out.hod.length, interview: out.interview.length });
     res.json(out);
   } catch (err) {
     console.error("❌ Error fetching documents:", err);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-/*
-  Serve the stored PDF bytes.
-  Accepts either:
-    - Authorization: Bearer <token> header
-    - ?token=<token> query param (useful for iframe viewing when client cannot set header)
-  Access allowed for owner, admin or commander from same unit.
-*/
-app.get("/api/soldier/:id/documents/:type", async (req, res) => {
-  const { id, type } = req.params;
-
-  // accept Authorization header or ?token=...
-  const tokenFromHeader = req.headers.authorization && req.headers.authorization.split(" ")[1];
-  const token = tokenFromHeader || (req.query && req.query.token);
-  const decoded = token ? verifyToken(String(token)) : null;
-  if (!decoded) return res.status(401).json({ error: "Unauthorized - missing or invalid token" });
-
-  // load target user and requester to allow commander access only for same unit
-  const requester = await User.findById(decoded.userId).lean();
-  const targetUser = await User.findById(id).lean();
-  if (!targetUser) return res.status(404).json({ error: "Not found" });
-
-  const isOwner = String(decoded.userId) === String(id);
-  const isAdmin = decoded.role === "admin";
-  const isCommanderSameUnit = decoded.role === "commander" && requester && requester.unitId && requester.unitId === targetUser.unitId;
-
-  if (!isOwner && !isAdmin && !isCommanderSameUnit) {
-    return res.status(403).json({ error: "Forbidden" });
-  }
-
-  const doc = targetUser.documents[type];
-
-  // convert various stored formats into a Buffer
-  let dataBuffer;
-  if (Buffer.isBuffer(doc.data)) {
-    dataBuffer = doc.data;
-  } else if (doc.data && typeof doc.data === "object" && doc.data._bsontype === "Binary" && doc.data.buffer) {
-    dataBuffer = Buffer.from(doc.data.buffer);
-  } else if (doc.data && typeof doc.data === "object" && doc.data.buffer) {
-    dataBuffer = Buffer.from(doc.data.buffer);
-  } else if (typeof doc.data === "string") {
-    try {
-      dataBuffer = Buffer.from(doc.data, "base64");
-    } catch (e) {
-      return res.status(500).json({ error: "Document data corrupted" });
-    }
-  } else {
-    return res.status(500).json({ error: "Unsupported document data format" });
-  }
-
-  res.set("Content-Type", doc.contentType || "application/pdf");
-  const rawName = String(doc.filename || `${type}.pdf`);
-  const asciiFallback = rawName
-    .replace(/[\u0000-\u001F\u007F]/g, "")
-    .replace(/["\\]/g, "'")
-    .replace(/[^\x20-\x7E]/g, "_")
-    .trim() || `${type}.pdf`;
-  const encodedOriginal = encodeURIComponent(rawName);
-  res.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedOriginal}`);
-  res.set("Content-Length", String(dataBuffer.length));
-
-  return res.send(dataBuffer);
-});
-
-/* Helper to allow owner, admin or commander from same unit */
-async function canManageOrViewDocs(requester, targetUserId) {
-  if (!requester) return false;
-  if (String(requester.userId) === String(targetUserId)) return true;
-  if (requester.role === "admin") return true;
-  if (requester.role === "commander") {
-    const commander = await User.findById(requester.userId).lean();
-    if (!commander) return false;
-    const target = await User.findById(targetUserId).lean();
-    return !!(target && commander.unitId && commander.unitId === target.unitId);
-  }
-  return false;
-}
-
-/* PATCH update document filename (owner, admin or commander-same-unit) */
-app.patch("/api/soldier/:id/documents/:type", authMiddleware, async (req, res) => {
-  try {
-    const { id, type } = req.params;
-    if (!["hod", "interview"].includes(type)) return res.status(404).json({ error: "Invalid document type" });
-
-    const requester = req.user;
-    const allowed = await canManageOrViewDocs(requester, id);
-    if (!allowed) return res.status(403).json({ error: "Unauthorized" });
-
-    const { filename } = req.body;
-    if (!filename || typeof filename !== "string") return res.status(400).json({ error: "Missing filename" });
-
-    const user = await User.findById(id);
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    if (!user.documents || !user.documents[type] || !user.documents[type].data) {
-      return res.status(404).json({ error: "Document not found" });
-    }
-
-    // update filename and save
-    user.documents[type].filename = filename;
-    await user.save();
-
-    // return metadata + access URL (preserve token if sent via Authorization header)
-    const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.split(" ")[1] ? authHeader.split(" ")[1] : undefined;
-    const url = `/api/soldier/${id}/documents/${type}${token ? `?token=${token}` : ""}`;
-
-    res.json({ filename, url });
-  } catch (err) {
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// PATCH /api/soldier/:id/interview-note - Save/update interview note
-app.patch("/api/soldier/:id/interview-note", authMiddleware, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { shimur, shipur } = req.body;  // ⭐ ודא שזה shipur ולא shipur
-    
-    if (shimur == null && shipur == null) {
-      return res.status(400).json({ error: "Missing note fields" });
-    }
-
-    const requester = req.user;
-    if (requester.role !== "commander") {
-      return res.status(403).json({ error: "Only commanders can add interview notes" });
-    }
-
-    const commander = await User.findById(requester.userId).lean();
-    const target = await User.findById(id).lean();
-    
-    if (!commander || !target || !commander.unitId || commander.unitId !== target.unitId) {
-      return res.status(403).json({ error: "Unauthorized" });
-    }
-
-    const user = await User.findById(id);
-    user.documents = user.documents || {};
-    user.documents.interview = user.documents.interview || {};
-    user.documents.interview.note = user.documents.interview.note || {};
-    
-    if (typeof shimur === "string") user.documents.interview.note.shimur = shimur;
-    if (typeof shipur === "string") user.documents.interview.note.shipur = shipur;  // ⭐
-    
-    user.documents.interview.note.authorId = requester.userId;
-    user.documents.interview.note.createdAt = new Date();
-    
-    await user.save();
-    
-    res.json({ 
-      success: true, 
-      note: { 
-        shimur: user.documents.interview.note.shimur, 
-        shipur: user.documents.interview.note.shipur 
-      } 
-    });
-  } catch (err) {
-    console.error("Failed to save interview note:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -1216,20 +1084,37 @@ app.get("/api/professional-tests", authMiddleware, async (req, res) => {
   try {
     const { mine, userId } = req.query;
 
-    // return current user's tests
+    // return current user's tests (newest first)
     if (mine === "1" || mine === "true") {
       const tests = await ProfessionalTest.find({ userId: req.user.userId }).sort({ createdAt: -1 });
       return res.json(tests);
     }
 
-    // admin request for a specific user's tests
+    // request for a specific user's tests
     if (userId) {
-      if (req.user.role !== "admin") return res.status(403).json({ error: "Unauthorized" });
-      const tests = await ProfessionalTest.find({ userId }).sort({ createdAt: -1 });
-      return res.json(tests);
+      // admin can view anyone's tests
+      if (req.user.role === "admin") {
+        const tests = await ProfessionalTest.find({ userId }).sort({ createdAt: -1 });
+        return res.json(tests);
+      }
+      
+      // commander can view tests of soldiers in their unit
+      if (req.user.role === "commander") {
+        const commander = await User.findById(req.user.userId).lean();
+        const targetUser = await User.findById(userId).lean();
+        
+        if (commander && targetUser && commander.unitId && commander.unitId === targetUser.unitId) {
+          const tests = await ProfessionalTest.find({ userId }).sort({ createdAt: -1 });
+          return res.json(tests);
+        }
+        
+        return res.status(403).json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+      }
+      
+      return res.status(403).json({ error: "Unauthorized" });
     }
 
-    // admin: return recent tests
+    // admin: return recent tests newest-first
     if (req.user.role === "admin") {
       const tests = await ProfessionalTest.find().sort({ createdAt: -1 }).limit(200);
       return res.json(tests);
@@ -1286,7 +1171,7 @@ app.post("/api/mikrahot-tests", authMiddleware, async (req, res) => {
 
 // Get mikrahot test results (newest first)
 // - ?mine=1 -> return current user's tests (newest first)
-// - ?userId=<id> -> admin-only: return tests for specific user
+// - ?userId=<id> -> admin OR commander (same unit) can view specific user tests
 // - no query + admin -> return recent tests (newest first, capped)
 app.get("/api/mikrahot-tests", authMiddleware, async (req, res) => {
   try {
@@ -1298,11 +1183,28 @@ app.get("/api/mikrahot-tests", authMiddleware, async (req, res) => {
       return res.json(tests);
     }
 
-    // admin request for a specific user's tests
+    // request for a specific user's tests
     if (userId) {
-      if (req.user.role !== "admin") return res.status(403).json({ error: "Unauthorized" });
-      const tests = await MikrahotTest.find({ userId }).sort({ createdAt: -1 });
-      return res.json(tests);
+      // admin can view anyone's tests
+      if (req.user.role === "admin") {
+        const tests = await MikrahotTest.find({ userId }).sort({ createdAt: -1 });
+        return res.json(tests);
+      }
+      
+      // commander can view tests of soldiers in their unit
+      if (req.user.role === "commander") {
+        const commander = await User.findById(req.user.userId).lean();
+        const targetUser = await User.findById(userId).lean();
+        
+        if (commander && targetUser && commander.unitId && commander.unitId === targetUser.unitId) {
+          const tests = await MikrahotTest.find({ userId }).sort({ createdAt: -1 });
+          return res.json(tests);
+        }
+        
+        return res.status(403).json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+      }
+      
+      return res.status(403).json({ error: "Unauthorized" });
     }
 
     // admin: return recent tests newest-first
@@ -1666,6 +1568,369 @@ app.get("/api/quiz", authMiddleware, async (req, res) => {
   } catch (err) {
     console.error("❌ Error fetching quiz questions:", err);
     res.status(500).json({ error: "Failed to fetch quiz questions" });
+  }
+});
+
+// Upload document endpoint - allow admin and commander
+app.post("/api/soldier/:soldierId/upload/:type", authMiddleware, upload.single("file"), async (req, res) => {
+  try {
+    const { soldierId, type } = req.params;
+    const file = req.file;
+    
+    console.log("[upload] Received upload request:", { soldierId, type, file: file?.originalname });
+
+    // Check permissions: admin or commander
+    if (req.user.role !== "admin" && req.user.role !== "commander") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // If commander, verify same unit
+    if (req.user.role === "commander") {
+      const commander = await User.findById(req.user.userId).lean();
+      const soldier = await User.findById(soldierId).lean();
+      if (!commander || !soldier || commander.unitId !== soldier.unitId) {
+        return res.status(403).json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+      }
+    }
+
+    if (!file || (type !== "hod" && type !== "interview")) {
+      return res.status(400).json({ error: "Invalid request" });
+    }
+
+    const filename = file.originalname;
+    
+    // Find the user and add document to array
+    const user = await User.findById(soldierId);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Initialize documents structure
+    if (!user.documents) user.documents = {};
+    
+    // Convert old single document format to array format
+    if (user.documents[type] && !Array.isArray(user.documents[type])) {
+      const oldDoc = user.documents[type];
+      // If it has data property, it's an old single document - convert to array
+      if (oldDoc.data) {
+        user.documents[type] = [oldDoc];
+      } else {
+        // Otherwise start fresh
+        user.documents[type] = [];
+      }
+    }
+    
+    // Ensure it's an array
+    if (!Array.isArray(user.documents[type])) {
+      user.documents[type] = [];
+    }
+
+    // Add new document
+    const newDoc = {
+      filename,
+      data: file.buffer,
+      contentType: file.mimetype,
+      uploadedAt: new Date(),
+      uploadedBy: req.user.userId
+    };
+
+    user.documents[type].push(newDoc);
+    await user.save();
+
+    const token = req.headers.authorization?.split(" ")[1];
+    const url = `/api/soldier/${soldierId}/documents/${type}/${user.documents[type].length - 1}${token ? `?token=${token}` : ""}`;
+
+    console.log("[upload] Successfully uploaded:", { filename, url, index: user.documents[type].length - 1 });
+    res.json({ filename, url, uploadedAt: newDoc.uploadedAt });
+  } catch (err) {
+    console.error("Upload error:", err);
+    res.status(500).json({ error: "Upload failed: " + err.message });
+  }
+});
+
+// Get all documents for a user - ARRAY BASED
+app.get("/api/soldier/:soldierId/documents", authMiddleware, async (req, res) => {
+  try {
+    const { soldierId } = req.params;
+    const user = await User.findById(soldierId).lean();
+    
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Check permissions
+    const isAdmin = req.user.role === "admin";
+    const isCommander = req.user.role === "commander";
+    const isOwner = req.user.userId === soldierId;
+
+    if (!isAdmin && !isCommander && !isOwner) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // Commander: verify same unit
+    if (isCommander && !isOwner) {
+      const commander = await User.findById(req.user.userId).lean();
+      if (!commander || commander.unitId !== user.unitId) {
+        return res.status(403).json({ error: "אין הרשאה" });
+      }
+    }
+
+    const token = req.headers.authorization?.split(" ")[1];
+    const result = { hod: [], interview: [] };
+
+    // Format HOD documents - handle both old single doc and new array format
+    if (user.documents?.hod) {
+      if (Array.isArray(user.documents.hod)) {
+        result.hod = user.documents.hod.map((doc, index) => ({
+          filename: doc.filename,
+          url: `/api/soldier/${soldierId}/documents/hod/${index}${token ? `?token=${token}` : ""}`,
+          uploadedAt: doc.uploadedAt,
+          uploadedBy: doc.uploadedBy
+        }));
+      } else if (user.documents.hod.data) {
+        // Old single document format - convert to array format
+        result.hod = [{
+          filename: user.documents.hod.filename,
+          url: `/api/soldier/${soldierId}/documents/hod/0${token ? `?token=${token}` : ""}`,
+          uploadedAt: user.documents.hod.uploadedAt,
+          uploadedBy: user.documents.hod.uploadedBy
+        }];
+      }
+    }
+
+    // Format Interview documents - handle both formats
+    if (user.documents?.interview) {
+      if (Array.isArray(user.documents.interview)) {
+        result.interview = user.documents.interview.map((doc, index) => ({
+          filename: doc.filename,
+          url: `/api/soldier/${soldierId}/documents/interview/${index}${token ? `?token=${token}` : ""}`,
+          uploadedAt: doc.uploadedAt,
+          uploadedBy: doc.uploadedBy,
+          note: doc.note || undefined
+        }));
+      } else if (user.documents.interview.data) {
+        // Old single document format - convert to array format
+        result.interview = [{
+          filename: user.documents.interview.filename,
+          url: `/api/soldier/${soldierId}/documents/interview/0${token ? `?token=${token}` : ""}`,
+          uploadedAt: user.documents.interview.uploadedAt,
+          uploadedBy: user.documents.interview.uploadedBy,
+          note: user.documents.interview.note || undefined
+        }];
+      }
+    }
+
+    console.log("[documents] Returning:", { hod: result.hod.length, interview: result.interview.length });
+    res.json(result);
+  } catch (err) {
+    console.error("Get documents error:", err);
+    res.status(500).json({ error: "Failed to get documents" });
+  }
+});
+
+// Serve document by index (REPLACE the route with :index? around line 1699)
+app.get("/api/soldier/:id/documents/:type/:index", async (req, res) => {
+  try {
+    const { id, type, index } = req.params;
+
+    const tokenFromHeader = req.headers.authorization && req.headers.authorization.split(" ")[1];
+    const token = tokenFromHeader || (req.query && req.query.token);
+    const decoded = token ? verifyToken(String(token)) : null;
+    
+    if (!decoded) {
+      return res.status(401).json({ error: "Unauthorized - missing or invalid token" });
+    }
+
+    const requester = await User.findById(decoded.userId).lean();
+    const targetUser = await User.findById(id).lean();
+    
+    if (!targetUser) {
+      return res.status(404).json({ error: "Not found" });
+    }
+
+    const isOwner = String(decoded.userId) === String(id);
+    const isAdmin = decoded.role === "admin";
+    const isCommanderSameUnit = decoded.role === "commander" && requester && requester.unitId && requester.unitId === targetUser.unitId;
+
+    if (!isOwner && !isAdmin && !isCommanderSameUnit) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+
+    const docsArray = targetUser.documents?.[type];
+    if (!Array.isArray(docsArray) || docsArray.length === 0) {
+      return res.status(404).json({ error: "No documents found" });
+    }
+
+    const idx = parseInt(index, 10);
+    if (isNaN(idx) || idx < 0 || idx >= docsArray.length) {
+      return res.status(404).json({ error: "Document index out of range" });
+    }
+
+    const doc = docsArray[idx];
+    
+    if (!doc || !doc.data) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    let dataBuffer;
+    if (Buffer.isBuffer(doc.data)) {
+      dataBuffer = doc.data;
+    } else if (doc.data?.buffer) {
+      dataBuffer = Buffer.from(doc.data.buffer);
+    } else if (typeof doc.data === "string") {
+      dataBuffer = Buffer.from(doc.data, "base64");
+    } else {
+      return res.status(500).json({ error: "Document data corrupted" });
+    }
+
+    res.set("Content-Type", doc.contentType || "application/pdf");
+    
+    const rawName = doc.filename || `${type}.pdf`;
+    const asciiFallback = rawName
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\u0000-\u001F\u007F]/g, "")
+      .replace(/["\\]/g, "'")
+      .replace(/[^\x20-\x7E]/g, "_")
+      .trim() || `${type}.pdf`;
+    const encodedOriginal = encodeURIComponent(rawName);
+    
+    res.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedOriginal}`);
+    res.set("Content-Length", String(dataBuffer.length));
+
+    return res.send(dataBuffer);
+  } catch (err) {
+    console.error("Serve document error:", err);
+    res.status(500).json({ error: "Failed to serve document" });
+  }
+});
+
+// Delete a specific document
+app.delete("/api/soldier/:soldierId/documents/:type/:index", authMiddleware, async (req, res) => {
+  try {
+    const { soldierId, type, index } = req.params;
+    
+    // Only admin and commander can delete
+    if (req.user.role !== "admin" && req.user.role !== "commander") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // If commander, verify same unit
+    if (req.user.role === "commander") {
+      const commander = await User.findById(req.user.userId).lean();
+      const soldier = await User.findById(soldierId).lean();
+      if (!commander || !soldier || commander.unitId !== soldier.unitId) {
+        return res.status(403).json({ error: "אין הרשאה" });
+      }
+    }
+
+    const user = await User.findById(soldierId);
+    if (!user || !user.documents?.[type]) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const docs = user.documents[type];
+    if (!Array.isArray(docs) || parseInt(index) >= docs.length) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    docs.splice(parseInt(index), 1);
+    await user.save();
+
+    console.log(`[delete] Removed document ${type}[${index}] for soldier ${soldierId}`);
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete document error:", err);
+    res.status(500).json({ error: "Failed to delete document" });
+  }
+});
+
+// Update document filename
+app.patch("/api/soldier/:soldierId/documents/:type/:index", authMiddleware, async (req, res) => {
+  try {
+    const { soldierId, type, index } = req.params;
+    const { filename } = req.body;
+
+    console.log(`[patch] Updating filename for ${type}[${index}] to "${filename}"`);
+
+    if (req.user.role !== "admin" && req.user.role !== "commander") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // If commander, verify same unit
+    if (req.user.role === "commander") {
+      const commander = await User.findById(req.user.userId).lean();
+      const soldier = await User.findById(soldierId).lean();
+      if (!commander || !soldier || commander.unitId !== soldier.unitId) {
+        return res.status(403).json({ error: "אין הרשאה" });
+      }
+    }
+
+    const user = await User.findById(soldierId);
+    if (!user || !user.documents?.[type]) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const docs = user.documents[type];
+    if (!Array.isArray(docs) || parseInt(index) >= docs.length) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    docs[parseInt(index)].filename = filename;
+    await user.save();
+
+    console.log(`[patch] Successfully updated filename`);
+    res.json(docs[parseInt(index)]);
+  } catch (err) {
+    console.error("Update filename error:", err);
+    res.status(500).json({ error: "Failed to update filename" });
+  }
+});
+
+// Update interview note
+app.patch("/api/soldier/:soldierId/interview-note/:index", authMiddleware, async (req, res) => {
+  try {
+    const { soldierId, index } = req.params;
+    const { shimur, shipur } = req.body;
+
+    console.log(`[patch] Updating interview note for soldier ${soldierId}, index ${index}`);
+
+    if (req.user.role !== "admin" && req.user.role !== "commander") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+
+    // If commander, verify same unit
+    if (req.user.role === "commander") {
+      const commander = await User.findById(req.user.userId).lean();
+      const soldier = await User.findById(soldierId).lean();
+      if (!commander || !soldier || commander.unitId !== soldier.unitId) {
+        return res.status(403).json({ error: "אין הרשאה" });
+      }
+    }
+
+    const user = await User.findById(soldierId);
+    if (!user || !user.documents?.interview) {
+      return res.status(404).json({ error: "Interview document not found" });
+    }
+
+    const docs = user.documents.interview;
+    if (!Array.isArray(docs) || parseInt(index) >= docs.length) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    if (!docs[parseInt(index)].note) {
+      docs[parseInt(index)].note = {};
+    }
+
+    docs[parseInt(index)].note.shimur = shimur;
+    docs[parseInt(index)].note.shipur = shipur;
+    await user.save();
+
+    console.log(`[patch] Successfully updated interview note`);
+    res.json(docs[parseInt(index)]);
+  } catch (err) {
+    console.error("Update interview note error:", err);
+    res.status(500).json({ error: "Failed to update interview note" });
   }
 });
 

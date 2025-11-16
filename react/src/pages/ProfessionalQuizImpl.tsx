@@ -270,7 +270,7 @@ export default function ProfessionalQuizImpl(props: { onClose?: () => void }) {
     <div className={styles.container} style={{ maxWidth: 840, margin: "0 auto" }}>
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <div className={styles.title} title={`מבחן מקצועי — שאלה ${index + 1} מתוך ${total}`}>
+          <div className={styles.title} title={`מבחן מקצועי — שאלה ${index + 1} מתוך ${total}`} style={{ fontSize: '16px' }}>
             מבחן מקצועי — שאלה {index + 1} מתוך {total}
           </div>
 

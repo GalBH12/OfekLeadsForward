@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import useDocumentUpload from "../hooks/useDocumentUpload";
 import { openDocument } from "../utils/openDocument";
 import addTokenToUrl from "../utils/addTokenToUrl";
-import type { DocumentUploaderProps } from "../types";
+import type { DocumentUploaderProps, DocEntry } from "../types";
 import "../styles/DocumentUploader.css";
 
 export default function DocumentUploader({ soldierId, docs = {}, onUploaded, openViewer }: DocumentUploaderProps) {
@@ -10,137 +10,27 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
   const hodRef = useRef<HTMLInputElement | null>(null);
   const interviewRef = useRef<HTMLInputElement | null>(null);
 
-  // editable names (prefill from docs metadata when present)
-  const [names, setNames] = useState<{ hod?: string; interview?: string }>({
-    hod: docs.hod?.filename,
-    interview: docs.interview?.filename
-  });
+  const [hodDocs, setHodDocs] = useState<DocEntry[]>([]);
+  const [interviewDocs, setInterviewDocs] = useState<DocEntry[]>([]);
+  const [editingIndex, setEditingIndex] = useState<{ type: "hod" | "interview"; index: number } | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
-  // show the name-edit UI only after an upload triggers it (do not auto-open on mount)
-  const [showNameEditor, setShowNameEditor] = useState<{ hod?: boolean; interview?: boolean }>({
-    hod: false,
-    interview: false
-  });
-
-  const [savingName, setSavingName] = useState<{ hod?: boolean; interview?: boolean }>({});
-  // interview notes: separate shimur/shipur (commander can add; admin/owner see)
+  // Interview notes for commander
   const [interviewShimurInput, setInterviewShimurInput] = useState<string>("");
   const [interviewShipurInput, setInterviewShipurInput] = useState<string>("");
   const [savingInterviewNote, setSavingInterviewNote] = useState(false);
-  // keep a local copy of the last-saved note so commanders see it immediately
-  const [savedNote, setSavedNote] = useState<{ shimur?: string; shipur?: string } | null>(null);
+  const [editingNoteIndex, setEditingNoteIndex] = useState<number | null>(null);
 
-   useEffect(() => {
-     // keep input names in sync with docs metadata; DO NOT toggle editor visibility here
-     setNames({ hod: docs.hod?.filename, interview: docs.interview?.filename });
-     // prefill shimur/shipur inputs if present (docs may include note only for admin/owner)
-     const note = (docs.interview as any)?.note;
-     setInterviewShimurInput(note?.shimur ?? "");
-     setInterviewShipurInput(note?.shipur ?? "");
-    // sync savedNote with incoming docs when parent updates
-    setSavedNote(note ? { shimur: note.shimur, shipur: note.shipur } : null);
-   }, [docs.hod?.filename, docs.interview?.filename, (docs.interview as any)?.note]);
+  useEffect(() => {
+    // Safely extract arrays from docs prop
+    const hodArray = Array.isArray(docs?.hod) ? docs.hod : [];
+    const interviewArray = Array.isArray(docs?.interview) ? docs.interview : [];
+    
+    setHodDocs(hodArray);
+    setInterviewDocs(interviewArray);
+  }, [docs]);
 
-  const handleFile = async (type: "hod" | "interview", file?: File) => {
-    if (!file) return;
-    try {
-      const res = await upload(soldierId, file, type, file.name);
-      const urlWithTs = res.url + (res.url.includes("?") ? "&" : "?") + "t=" + Date.now();
-      // notify parent
-      onUploaded?.(type, {
-        filename: res.filename, url: urlWithTs,
-        note: undefined
-      });
-
-      // open name editor and prefill name so user can immediately change it
-      setNames(prev => ({ ...prev, [type]: res.filename }));
-      setShowNameEditor(prev => ({ ...prev, [type]: true }));
-    } catch (e) {
-      console.error("[uploader] upload error", e);
-    }
-  };
-
-  const saveName = async (type: "hod" | "interview") => {
-    const newName = (names as any)[type];
-    if (!newName) return;
-    setSavingName(prev => ({ ...prev, [type]: true }));
-    try {
-      const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${soldierId}/documents/${type}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ filename: newName })
-      });
-      if (!res.ok) {
-        const txt = await res.text().catch(() => "");
-        throw new Error(`save failed: ${res.status} ${txt}`);
-      }
-      const data = await res.json(); // expect { filename, url? }
-      // update parent with saved metadata (add cache-buster)
-      const returnedUrl = data?.url ?? docs[type]?.url ?? `/api/soldier/${soldierId}/documents/${type}`;
-      const urlWithTs2 = returnedUrl + (returnedUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
-      onUploaded?.(type, {
-        filename: data?.filename ?? newName, url: urlWithTs2,
-        note: undefined
-      });
-      // optionally close editor after save:
-      setShowNameEditor(prev => ({ ...prev, [type]: false }));
-    } catch (err: any) {
-      alert("שגיאה בשמירת השם: " + (err?.message ?? "שגיאה"));
-    } finally {
-      setSavingName(prev => ({ ...prev, [type]: false }));
-    }
-  };
-
-  const saveInterviewNote = async () => {
-    if (!viewerRole || viewerRole !== "commander") return;
-    setSavingInterviewNote(true);
-    try {
-      const token = localStorage.getItem("token");
-      const payload: any = {};
-      // include fields even when empty string to allow clearing
-      payload.shimur = interviewShimurInput;
-      payload.shipur = interviewShipurInput;
-      const res = await fetch(`/api/soldier/${soldierId}/interview-note`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const txt = await res.text().catch(() => "");
-        throw new Error(txt || "שגיאה בשמירת ההערה");
-      }
-      alert("הערות שמרו בהצלחה");
-      // show saved note immediately for the commander
-      setSavedNote({ shimur: payload.shimur, shipur: payload.shipur });
-      // Refresh metadata and notify parent so owner UI can show the note immediately
-      try {
-        const token2 = localStorage.getItem("token");
-        const r2 = await fetch(`/api/soldier/${soldierId}/documents`, {
-          headers: token2 ? { Authorization: `Bearer ${token2}` } : {}
-        });
-        if (r2.ok) {
-          const data = await r2.json();
-          if (data?.interview) {
-            // 'note' is not part of the declared DocEntry type; cast to any to preserve it when notifying parent
-            onUploaded?.("interview", { filename: data.interview.filename, url: data.interview.url, note: data.interview.note } as any);
-          }
-        }
-      } catch (_) {}
-    } catch (err: any) {
-      alert("שגיאה בשמירת ההערה: " + (err?.message ?? ""));
-    } finally {
-      setSavingInterviewNote(false);
-    }
-  };
-
-  // determine current signed-in user's role (try localStorage user, then token payload)
   const getCurrentUserRole = (): string | undefined => {
     try {
       const raw = localStorage.getItem("user");
@@ -169,214 +59,334 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
   };
 
   const viewerRole = getCurrentUserRole();
+  const canUpload = viewerRole === "admin" || viewerRole === "commander";
+
+  const handleFile = async (type: "hod" | "interview", file?: File) => {
+    if (!file) return;
+    try {
+      await upload(soldierId, file, type, file.name);
+      
+      // Refresh documents from server immediately after upload
+      await refreshDocuments();
+      
+      // Clear the file input so the same file can be uploaded again if needed
+      if (type === "hod" && hodRef.current) {
+        hodRef.current.value = "";
+      }
+      if (type === "interview" && interviewRef.current) {
+        interviewRef.current.value = "";
+      }
+    } catch (e) {
+      console.error("[uploader] upload error", e);
+      alert("שגיאה בהעלאת הקובץ");
+    }
+  };
+
+  const refreshDocuments = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${soldierId}/documents`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const hodArray = Array.isArray(data?.hod) ? data.hod : [];
+        const interviewArray = Array.isArray(data?.interview) ? data.interview : [];
+        
+        setHodDocs(hodArray);
+        setInterviewDocs(interviewArray);
+        
+        if (onUploaded) {
+          onUploaded("hod", hodArray);
+          onUploaded("interview", interviewArray);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to refresh documents:", err);
+    }
+  };
+
+  const deleteDocument = async (type: "hod" | "interview", index: number) => {
+    if (!confirm("האם אתה בטוח שברצונך למחוק קובץ זה?")) return;
+    
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${soldierId}/documents/${type}/${index}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      
+      if (!res.ok) throw new Error("Failed to delete");
+      
+      await refreshDocuments();
+    } catch (err) {
+      alert("שגיאה במחיקת הקובץ");
+    }
+  };
+
+  const startEditingName = (type: "hod" | "interview", index: number, currentName: string) => {
+    setEditingIndex({ type, index });
+    setEditingName(currentName);
+  };
+
+  const saveName = async () => {
+    if (!editingIndex) return;
+    
+    setSavingName(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${soldierId}/documents/${editingIndex.type}/${editingIndex.index}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ filename: editingName })
+      });
+      
+      if (!res.ok) throw new Error("Failed to save");
+      
+      await refreshDocuments();
+      setEditingIndex(null);
+    } catch (err) {
+      alert("שגיאה בשמירת השם");
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const saveInterviewNote = async (index: number) => {
+    if (viewerRole !== "commander" && viewerRole !== "admin") return;
+    
+    setSavingInterviewNote(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/soldier/${soldierId}/interview-note/${index}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          shimur: interviewShimurInput,
+          shipur: interviewShipurInput
+        })
+      });
+      
+      if (!res.ok) throw new Error("Failed to save note");
+      
+      alert("הערות נשמרו בהצלחה");
+      await refreshDocuments();
+      setEditingNoteIndex(null);
+      setInterviewShimurInput("");
+      setInterviewShipurInput("");
+    } catch (err) {
+      alert("שגיאה בשמירת ההערה");
+    } finally {
+      setSavingInterviewNote(false);
+    }
+  };
+
+  const renderDocumentList = (type: "hod" | "interview", docList: DocEntry[]) => {
+    // Ensure docList is always an array
+    const safeDocList = Array.isArray(docList) ? docList : [];
+    
+    return (
+      <div className="docList">
+        {safeDocList.length === 0 ? (
+          <div className="noFile">לא הועלו קבצים</div>
+        ) : (
+          safeDocList.map((doc, index) => (
+            <div key={index} className="docItem">
+              {editingIndex?.type === type && editingIndex.index === index ? (
+                <div className="nameEditorRow">
+                  <input
+                    type="text"
+                    value={editingName}
+                    onChange={e => setEditingName(e.target.value)}
+                    className="textInput"
+                  />
+                  <button onClick={saveName} disabled={savingName} className="saveButton">
+                    שמור
+                  </button>
+                  <button onClick={() => setEditingIndex(null)} className="cancelButton">
+                    ביטול
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="docInfo">
+                    {viewerRole === "admin" || viewerRole === "commander" ? (
+                      <a
+                        href={doc.url}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          const baseWithToken = addTokenToUrl(doc.url!);
+                          const sep = baseWithToken.includes("?") ? "&" : "?";
+                          const url = `${baseWithToken}${sep}t=${Date.now()}`;
+                          if (openViewer) {
+                            openViewer(url);
+                          } else {
+                            void openDocument(url, localStorage.getItem("token") || "");
+                          }
+                        }}
+                        className="filenameLink"
+                      >
+                        {doc.filename}
+                      </a>
+                    ) : (
+                      <div className="filenamePrivate">
+                        {doc.filename} <span className="privateTag">(זמין למנהלים)</span>
+                      </div>
+                    )}
+                    <div className="docMeta">
+                      {doc.uploadedAt && (
+                        <span>הועלה: {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}</span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {canUpload && (
+                    <div className="docActions">
+                      <button
+                        onClick={() => startEditingName(type, index, doc.filename || "")}
+                        className="editButton"
+                        title="ערוך שם"
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        onClick={() => deleteDocument(type, index)}
+                        className="deleteButton"
+                        title="מחק"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Interview notes */}
+                  {type === "interview" && doc.note && (doc.note.shimur || doc.note.shipur) && (
+                    <div className="noteBlock">
+                      <div className="noteTitle">הערות מפקד</div>
+                      {doc.note.shimur && (
+                        <div className="noteSection">
+                          <div className="noteHeading">שימור</div>
+                          <div className="noteText">{doc.note.shimur}</div>
+                        </div>
+                      )}
+                      {doc.note.shipur && (
+                        <div className="noteSection">
+                          <div className="noteHeading">שיפור</div>
+                          <div className="noteText">{doc.note.shipur}</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Interview note editor for commander */}
+                  {type === "interview" && (viewerRole === "commander" || viewerRole === "admin") && (
+                    <>
+                      {editingNoteIndex === index ? (
+                        <div className="commanderNotes">
+                          <div className="notesHeading">ערוך הערות</div>
+                          <div className="notesGrid">
+                            <div>
+                              <div className="fieldHeading">שימור</div>
+                              <textarea
+                                value={interviewShimurInput}
+                                onChange={e => setInterviewShimurInput(e.target.value)}
+                                rows={2}
+                                className="textarea"
+                              />
+                            </div>
+                            <div>
+                              <div className="fieldHeading">שיפור</div>
+                              <textarea
+                                value={interviewShipurInput}
+                                onChange={e => setInterviewShipurInput(e.target.value)}
+                                rows={2}
+                                className="textarea"
+                              />
+                            </div>
+                            <div className="saveNotesRow">
+                              <button onClick={() => saveInterviewNote(index)} disabled={savingInterviewNote}>
+                                שמור הערות
+                              </button>
+                              <button onClick={() => setEditingNoteIndex(null)} className="cancelButton">
+                                ביטול
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setEditingNoteIndex(index);
+                            setInterviewShimurInput(doc.note?.shimur || "");
+                            setInterviewShipurInput(doc.note?.shipur || "");
+                          }}
+                          className="addNoteButton"
+                        >
+                          {doc.note ? "ערוך הערות" : "הוסף הערות"}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="uploaderContainer">
-      {/* HOD */}
+      {/* HOD Section */}
       <div className="docSection">
         <div className="docTitle">חו"ד</div>
-
-        {/* upload control / permission line */}
-        {viewerRole === "commander" && (
+        
+        {canUpload && (
           <div className="uploadButtonContainer">
             <button onClick={() => hodRef.current?.click()} disabled={uploading.hod}>
-              בחר קובץ
+              {uploading.hod ? "מעלה..." : "הוסף קובץ"}
             </button>
           </div>
         )}
 
-        {/* filename / editor appears on its own separate line */}
-        {showNameEditor.hod ? (
-          <div className="nameEditorRow">
-            <input
-              type="text"
-              placeholder="שם הקובץ שיופיע בקישור"
-              value={names.hod ?? ""}
-              onChange={e => setNames(prev => ({ ...prev, hod: e.target.value }))}
-              className="textInput"
-            />
-            <button
-              onClick={() => {
-                // close editor immediately when user confirms, then persist in background
-                setShowNameEditor(prev => ({ ...prev, hod: false }));
-                void saveName("hod");
-              }}
-              disabled={savingName.hod}
-              className="saveButton"
-            >
-              שמור
-            </button>
-          </div>
-        ) : (
-          <div className="filenameLine">
-            {docs.hod?.filename ? (
-              viewerRole === "admin" || viewerRole === "commander" ? (
-                <a
-                  href={docs.hod.url}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    const baseWithToken = addTokenToUrl(docs.hod!.url!);
-                    const sep = baseWithToken.includes("?") ? "&" : "?";
-                    const url = `${baseWithToken}${sep}t=${Date.now()}`;
-                    if (openViewer) {
-                      openViewer(url);
-                    } else {
-                      void openDocument(url, localStorage.getItem("token") || "");
-                    }
-                  }}
-                  className="filenameLink"
-                >
-                  {docs.hod.filename}
-                </a>
-              ) : (
-                <div className="filenamePrivate">{docs.hod.filename} <span className="privateTag">(זמין למנהלים)</span></div>
-              )
-            ) : (
-              <div className="noFile">לא הועלה קובץ</div>
-            )}
-          </div>
-        )}
+        {renderDocumentList("hod", hodDocs)}
 
         <input
           ref={hodRef}
           type="file"
           accept="application/pdf"
           className="hiddenFileInput"
-          onChange={e => handleFile("hod", e.target.files?.[0] ?? undefined)}
+          onChange={e => handleFile("hod", e.target.files?.[0])}
         />
       </div>
 
-      {/* Interview */}
+      {/* Interview Section */}
       <div className="docSection">
         <div className="docTitle">ראיון</div>
-
-        {/* upload control / permission line */}
-        {viewerRole === "commander" && (
+        
+        {canUpload && (
           <div className="uploadButtonContainer">
             <button onClick={() => interviewRef.current?.click()} disabled={uploading.interview}>
-              בחר קובץ
+              {uploading.interview ? "מעלה..." : "הוסף קובץ"}
             </button>
           </div>
         )}
 
-        {/* filename / editor on its own line */}
-        {showNameEditor.interview ? (
-          <div className="nameEditorRow">
-            <input
-              type="text"
-              placeholder="שם הקובץ שיופיע בקישור"
-              value={names.interview ?? ""}
-              onChange={e => setNames(prev => ({ ...prev, interview: e.target.value }))}
-              className="textInput"
-            />
-            <button
-              onClick={() => {
-                // close editor immediately when user confirms, then persist in background
-                setShowNameEditor(prev => ({ ...prev, interview: false }));
-                void saveName("interview");
-              }}
-              disabled={savingName.interview}
-              className="saveButton"
-            >
-              שמור
-            </button>
-            <button onClick={() => { setShowNameEditor(prev => ({ ...prev, interview: false })); setNames(prev => ({ ...prev, interview: docs.interview?.filename })); }} className="cancelButton">
-              ביטול
-            </button>
-          </div>
-        ) : (
-          <div className="filenameLine">
-            {docs.interview?.filename ? (
-              viewerRole === "admin" || viewerRole === "commander" ? (
-                <a
-                  href={docs.interview.url}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    const baseWithToken = addTokenToUrl(docs.interview!.url!);
-                    const sep = baseWithToken.includes("?") ? "&" : "?";
-                    const url = `${baseWithToken}${sep}t=${Date.now()}`;
-                    if (openViewer) {
-                      openViewer(url);
-                    } else {
-                      void openDocument(url, localStorage.getItem("token") || "");
-                    }
-                  }}
-                  className="filenameLink"
-                >
-                  {docs.interview.filename}
-                </a>
-              ) : (
-                <div className="filenamePrivate">{docs.interview.filename} <span className="privateTag">(זמין למנהלים)</span></div>
-              )
-            ) : (
-              <div className="noFile">לא הועלה קובץ</div>
-            )}
-          </div>
-        )}
+        {renderDocumentList("interview", interviewDocs)}
 
-        {/* show existing commander note above editor so commander can read before editing */}
-        {(["admin", "soldier", "commander"].includes(viewerRole || "")) && (savedNote ?? (docs.interview as any)?.note) && (
-          (() => {
-            const noteToShow = savedNote ?? (docs.interview as any).note;
-            return (
-              <div className="noteBlock">
-                <div className="noteTitle">הערות מפקד</div>
-                {noteToShow?.shimur ? (
-                  <div className="noteSection">
-                    <div className="noteHeading">שימור</div>
-                    <div className="noteText">{noteToShow.shimur}</div>
-                  </div>
-                ) : null}
-                {noteToShow?.shipur ? (
-                  <div className="noteSection">
-                    <div className="noteHeading">שיפור</div>
-                    <div className="noteText">{noteToShow.shipur}</div>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })()
-        )}
-
-        {/* commander: add/edit interview retention note */}
-        {viewerRole === "commander" && (
-          <div className="commanderNotes">
-            <div className="notesHeading">הערות רלוונטיות</div>
-            <div className="notesGrid">
-              <div>
-                <div className="fieldHeading">שימור</div>
-                <textarea
-                  value={interviewShimurInput}
-                  onChange={e => setInterviewShimurInput(e.target.value)}
-                  rows={2}
-                  className="textarea"
-                  placeholder="כאן ניתן לרשום שימור..."
-                />
-              </div>
-              <div>
-                <div className="fieldHeading">שיפור</div>
-                <textarea
-                  value={interviewShipurInput}
-                  onChange={e => setInterviewShipurInput(e.target.value)}
-                  rows={2}
-                  className="textarea"
-                  placeholder="כאן ניתן לרשום שיפור..."
-                />
-              </div>
-              <div className="saveNotesRow">
-                <button onClick={saveInterviewNote} disabled={savingInterviewNote}>
-                  שמור הערות
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         <input
           ref={interviewRef}
           type="file"
           accept="application/pdf"
           className="hiddenFileInput"
-          onChange={e => handleFile("interview", e.target.files?.[0] ?? undefined)}
+          onChange={e => handleFile("interview", e.target.files?.[0])}
         />
       </div>
     </div>

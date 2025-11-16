@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom";
-import type { Soldier } from "../types";
+import type { Soldier, DocEntry } from "../types";
 import DocumentUploader from "./DocumentUploader";
 import PdfViewer from "../components/PdfViewer";
 import ProfessionalTestsResultsPage from "../pages/ProfessionalTestsResultsPage";
@@ -111,6 +111,16 @@ export default function SoldierModal(props: any) {
     setLocalSoldier(soldier);
     setModalImgError(false);
   }, [soldier]);
+
+  // normalize documents shape for DocumentUploader: ensure each document field is an array (or undefined)
+  const docsForUploader: { hod?: DocEntry[]; interview?: DocEntry[] } = {
+    hod: localSoldier.documents?.hod
+      ? (Array.isArray(localSoldier.documents.hod) ? (localSoldier.documents.hod as DocEntry[]) : [localSoldier.documents.hod as DocEntry])
+      : undefined,
+    interview: localSoldier.documents?.interview
+      ? (Array.isArray(localSoldier.documents.interview) ? (localSoldier.documents.interview as DocEntry[]) : [localSoldier.documents.interview as DocEntry])
+      : undefined,
+  };
 
   if (!soldier) return null;
 
@@ -373,24 +383,14 @@ export default function SoldierModal(props: any) {
           )}
 
           {/* Document uploader stays below; keep PDF viewer as before */}
-          <div
-            style={{
-              marginTop: 0,
-              background: "#fff",
-              borderRadius: 8,
-              padding: 10,
-              boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
-              width: "100%",
-              boxSizing: "border-box",
-            }}
-          >
+          <div>
             {(localSoldier._id ?? soldier._id) ? (
               <DocumentUploader
                 soldierId={localSoldier._id ?? soldier._id!}
-                docs={localSoldier.documents || {}}
-                onUploaded={(type, entry) => {
-                  setLocalSoldier(previousSoldier => ({ ...previousSoldier, documents: { ...(previousSoldier.documents||{}), [type]: entry } }));
-                  onDocUploaded?.(type, entry);
+                docs={docsForUploader}
+                onUploaded={(type, entries) => {
+                  setLocalSoldier(previousSoldier => ({ ...previousSoldier, documents: { ...(previousSoldier.documents||{}), [type]: entries } }));
+                  onDocUploaded?.(type, entries);
                 }}
                 openViewer={viewerUrl => setViewingUrl(viewerUrl)}
               />

@@ -1,6 +1,7 @@
 export interface DocEntry {
   [x: string]: any;
-  note: any;
+  // general note can be freeform or structured (shimur/shipur)
+  note?: any | { shimur?: string; shipur?: string };
   url?: string;
   filename?: string;
   size?: number;
@@ -36,8 +37,11 @@ export interface SoldierCardProps {
 // DocumentUploader props
 export interface DocumentUploaderProps {
   soldierId: string;
-  docs: { hod?: DocEntry; interview?: DocEntry };
-  onUploaded?: (type: "hod" | "interview", entry: DocEntry) => void;
+  docs?: {
+    hod?: DocEntry[];
+    interview?: DocEntry[];
+  };
+  onUploaded?: (type: "hod" | "interview", entries: DocEntry[]) => void;
   openViewer?: (url: string) => void;
 }
 

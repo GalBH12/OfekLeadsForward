@@ -234,44 +234,84 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           borderTop: "1px solid #eee",
           paddingTop: 16
         }}>
-          <div style={{ fontWeight: "bold", marginBottom: 12 }}>📄 מסמכים</div>
+          <div style={{ fontWeight: "bold", marginBottom: 12, fontSize: 16 }}>📄 מסמכים</div>
           
-          {/* HOD */}
-          <div style={{ marginBottom: 12 }}>
-            <strong>חו"ד:</strong>{" "}
-            {docs?.hod?.url ? (
-              <a
-                href={makeDocUrl(docs.hod.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: "#007bff", textDecoration: "underline" }}
-              >
-               {docs.hod.filename || "צפה במסמך"}
-              </a>
+          {/* HOD - array */}
+          <div style={{ marginBottom: 16 }}>
+            <strong style={{ display: "block", marginBottom: 8 }}>חו"ד:</strong>
+            {Array.isArray(docs?.hod) && docs.hod.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {docs.hod.map((doc: any, idx: number) => (
+                  <div key={idx} style={{ 
+                    display: "flex", 
+                    alignItems: "center", 
+                    gap: 8,
+                    padding: 8,
+                    background: "#f9f9f9",
+                    borderRadius: 6,
+                    border: "1px solid #e0e0e0"
+                  }}>
+                    <span style={{ fontSize: 18 }}>📄</span>
+                    <a 
+                      href={makeDocUrl(doc.url)} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      style={{ color: "#1976d2", textDecoration: "none", flex: 1 }}
+                    >
+                      {doc.filename}
+                    </a>
+                    {doc.uploadedAt && (
+                      <span style={{ fontSize: 12, color: "#666" }}>
+                        {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
             ) : (
-              <span style={{ color: "#999" }}>לא הועלה</span>
+              <div style={{ color: "#999", fontSize: 14 }}>לא הועלו קבצים</div>
             )}
           </div>
-
-          {/* Interview */}
-          <div style={{ marginBottom: 12 }}>
-            <strong>ראיון:</strong>{" "}
-            {docs?.interview?.url ? (
-              <a
-                href={makeDocUrl(docs.interview.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: "#007bff", textDecoration: "underline" }}
-              >
-                {docs.interview.filename || "צפה במסמך"}
-              </a>
+          
+          {/* Interview - array */}
+          <div style={{ marginBottom: 16 }}>
+            <strong style={{ display: "block", marginBottom: 8 }}>ראיון שימור:</strong>
+            {Array.isArray(docs?.interview) && docs.interview.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {docs.interview.map((doc: any, idx: number) => (
+                  <div key={idx} style={{ 
+                    display: "flex", 
+                    alignItems: "center", 
+                    gap: 8,
+                    padding: 8,
+                    background: "#f9f9f9",
+                    borderRadius: 6,
+                    border: "1px solid #e0e0e0"
+                  }}>
+                    <span style={{ fontSize: 18 }}>📄</span>
+                    <a 
+                      href={makeDocUrl(doc.url)} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      style={{ color: "#1976d2", textDecoration: "none", flex: 1 }}
+                    >
+                      {doc.filename}
+                    </a>
+                    {doc.uploadedAt && (
+                      <span style={{ fontSize: 12, color: "#666" }}>
+                        {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
             ) : (
-              <span style={{ color: "#999" }}>לא הועלה</span>
+              <div style={{ color: "#999", fontSize: 14 }}>לא הועלו קבצים</div>
             )}
           </div>
 
           {/* Commander notes (shimur/shipur) */}
-          {docs?.interview?.note && (docs.interview.note.shimur || docs.interview.note.shipur) && (
+          {Array.isArray(docs?.interview) && docs.interview.some((d: any) => d.note?.shimur || d.note?.shipur) && (
             <div style={{ 
               marginTop: 16, 
               background: "#f0f8ff", 
@@ -279,41 +319,51 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
               borderRadius: 8,
               border: "1px solid #cce7ff"
             }}>
-              <div style={{ fontWeight: "bold", marginBottom: 10 }}>💬 הערות מפקד</div>
+              <div style={{ fontWeight: "bold", marginBottom: 10, fontSize: 15 }}>💬 הערות מפקד</div>
               
-              {docs.interview.note.shimur && (
-                <div style={{ marginBottom: 8 }}>
-                  <strong style={{ color: "#28a745" }}>✅ שימור:</strong>
-                  <div style={{ 
-                    marginTop: 4, 
-                    whiteSpace: "pre-wrap",
-                    fontSize: 14,
-                    lineHeight: 1.5,
-                    background: "white",
-                    padding: 8,
-                    borderRadius: 4
-                  }}>
-                    {docs.interview.note.shimur}
+              {(docs.interview || []).map((doc: any, idx: number, arr: any[]) => (
+                doc.note && (doc.note.shimur || doc.note.shipur) && (
+                  <div key={idx} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: idx < arr.length - 1 ? "1px dashed #ddd" : "none" }}>
+                    <div style={{ fontSize: 13, color: "#666", marginBottom: 8 }}>
+                      מסמך: {doc.filename}
+                    </div>
+                    
+                    {doc.note.shimur && (
+                      <div style={{ marginBottom: 8 }}>
+                        <strong style={{ color: "#28a745", display: "block", marginBottom: 4 }}>✅ שימור:</strong>
+                        <div style={{ 
+                          whiteSpace: "pre-wrap",
+                          fontSize: 14,
+                          lineHeight: 1.5,
+                          background: "white",
+                          padding: 8,
+                          borderRadius: 4,
+                          border: "1px solid #d4edda"
+                        }}>
+                          {doc.note.shimur}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {doc.note.shipur && (
+                      <div>
+                        <strong style={{ color: "#dc3545", display: "block", marginBottom: 4 }}>🔧 שיפור:</strong>
+                        <div style={{ 
+                          whiteSpace: "pre-wrap",
+                          fontSize: 14,
+                          lineHeight: 1.5,
+                          background: "white",
+                          padding: 8,
+                          borderRadius: 4,
+                          border: "1px solid #f8d7da"
+                        }}>
+                          {doc.note.shipur}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
-              
-              {docs.interview.note.shipur && (
-                <div>
-                  <strong style={{ color: "#ffc107" }}>⚠️ שיפור:</strong>
-                  <div style={{ 
-                    marginTop: 4, 
-                    whiteSpace: "pre-wrap",
-                    fontSize: 14,
-                    lineHeight: 1.5,
-                    background: "white",
-                    padding: 8,
-                    borderRadius: 4
-                  }}>
-                    {docs.interview.note.shipur}
-                  </div>
-                </div>
-              )}
+                )
+              ))}
             </div>
           )}
         </div>

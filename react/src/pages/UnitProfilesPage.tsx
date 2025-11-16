@@ -261,26 +261,46 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   // replace in render where you setSelectedSoldier(s) with this helper:
   const openSoldier = async (soldierToOpen: Soldier) => {
     if (modalLoading) return; // prevent duplicate opens
+    
     // if no id, just open the data we have
     if (!soldierToOpen._id) {
       setSelectedSoldier(soldierToOpen);
       return;
     }
+    
     setModalLoading(true);
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/soldier/${soldierToOpen._id}/documents`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
+      
       if (res.ok) {
         const docs = await res.json();
-        setSelectedSoldier({ ...soldierToOpen, documents: docs });
+        console.log("[openSoldier] Fetched docs:", docs);
+        // Ensure docs has the expected structure
+        setSelectedSoldier({ 
+          ...soldierToOpen, 
+          documents: {
+            hod: Array.isArray(docs?.hod) ? docs.hod : [],
+            interview: Array.isArray(docs?.interview) ? docs.interview : []
+          }
+        });
       } else {
-        // fallback to soldier as-is if metadata not available
-        setSelectedSoldier(soldierToOpen);
+        console.warn("[openSoldier] Failed to fetch docs, status:", res.status);
+        // Still open the soldier with empty documents
+        setSelectedSoldier({ 
+          ...soldierToOpen, 
+          documents: { hod: [], interview: [] }
+        });
       }
     } catch (requestError) {
-      setSelectedSoldier(soldierToOpen);
+      console.error("[openSoldier] Error fetching docs:", requestError);
+      // Still open the soldier with empty documents
+      setSelectedSoldier({ 
+        ...soldierToOpen, 
+        documents: { hod: [], interview: [] }
+      });
     } finally {
       setModalLoading(false);
     }

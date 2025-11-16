@@ -142,3 +142,62 @@
   display: flex;
   justify-content: flex-start;
 }
+
+.docList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.docItem {
+  background: #f9f9f9;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #e0e0e0;
+}
+
+.docInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.docMeta {
+  font-size: 12px;
+  color: #666;
+}
+
+.docActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.editButton, .deleteButton {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.editButton {
+  background: #2196f3;
+  color: white;
+}
+
+.deleteButton {
+  background: #f44336;
+  color: white;
+}
+
+.addNoteButton {
+  margin-top: 8px;
+  padding: 8px 16px;
+  background: #4caf50;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
