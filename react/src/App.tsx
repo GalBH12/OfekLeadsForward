@@ -9,6 +9,7 @@ import ArticlesManagement from "./pages/ArticlesManagement";
 import UserProfileCard from "./pages/UserProfileCard";
 import BookPagemikrahot from "./pages/BookPagemikrahot"; // Add this import
 import NotificationsPage from "./components/NotificationsPage";
+import BookPagemiktzohi from "./pages/BookPagemiktzohi";
 
 // MotivationalMessage component (inlined to avoid missing module)
 
@@ -56,6 +57,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [showProfessionalBookPage, setShowProfessionalBookPage] = useState(false);
 
   // איחוד שני ה-useEffect לאחד - זו הבעיה!
   useEffect(() => {
@@ -175,8 +177,16 @@ const App: React.FC = () => {
             setShowUnitProfilesPage(false);
           } : undefined}
           onShowBookPage={() => {
-            console.log("Book button clicked");
             setShowBookPage(true);
+            setShowProfessionalBookPage(false);
+            setShowProfilePage(false);
+            setShowUnitProfilesPage(false);
+            setShowArticlesManagement(false);
+            setShowStartPage(false);
+          }}
+          onShowProfessionalBookPage={() => {
+            setShowProfessionalBookPage(true);
+            setShowBookPage(false);
             setShowProfilePage(false);
             setShowUnitProfilesPage(false);
             setShowArticlesManagement(false);
@@ -189,7 +199,91 @@ const App: React.FC = () => {
       )}
 
       {showBookPage ? (
-        <BookPagemikrahot />
+        <>
+          <Sidebar
+            onGoHome={() => {
+              setShowBookPage(false);
+              setShowStartPage(true);
+            }}
+            onShowProfile={() => {
+              setShowBookPage(false);
+              setShowProfilePage(true);
+            }}
+            onShowUnitProfiles={() => {
+              setShowBookPage(false);
+              setShowUnitProfilesPage(true);
+            }}
+            onLogout={handleLogout}
+            onShowArticles={profile?.role === "admin" ? () => {
+              setShowArticlesManagement(true);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+            } : undefined}
+            onShowBookPage={() => {
+              setShowBookPage(true);
+              setShowProfessionalBookPage(false);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+              setShowArticlesManagement(false);
+              setShowStartPage(false);
+            }}
+            onShowProfessionalBookPage={() => {
+              setShowProfessionalBookPage(true);
+              setShowBookPage(false);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+              setShowArticlesManagement(false);
+              setShowStartPage(false);
+            }}
+            notificationCount={notifications.length}
+            onShowNotifications={() => setShowNotificationsModal(true)}
+            isAdmin={profile?.role === "admin"}
+          />
+          <BookPagemikrahot />
+        </>
+      ) : showProfessionalBookPage ? (
+        <>
+          <Sidebar
+            onGoHome={() => {
+              setShowProfessionalBookPage(false);
+              setShowStartPage(true);
+            }}
+            onShowProfile={() => {
+              setShowProfessionalBookPage(false);
+              setShowProfilePage(true);
+            }}
+            onShowUnitProfiles={() => {
+              setShowProfessionalBookPage(false);
+              setShowUnitProfilesPage(true);
+            }}
+            onLogout={handleLogout}
+            onShowArticles={profile?.role === "admin" ? () => {
+              setShowArticlesManagement(true);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+            } : undefined}
+            onShowBookPage={() => {
+              setShowBookPage(true);
+              setShowProfessionalBookPage(false);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+              setShowArticlesManagement(false);
+              setShowStartPage(false);
+            }}
+            onShowProfessionalBookPage={() => {
+              setShowProfessionalBookPage(true);
+              setShowBookPage(false);
+              setShowProfilePage(false);
+              setShowUnitProfilesPage(false);
+              setShowArticlesManagement(false);
+              setShowStartPage(false);
+            }}
+            notificationCount={notifications.length}
+            onShowNotifications={() => setShowNotificationsModal(true)}
+            isAdmin={profile?.role === "admin"}
+          />
+          <BookPagemiktzohi />
+        </>
       ) : showProfilePage && profile ? (
         <UserProfileCard
           profile={profile}
@@ -224,6 +318,7 @@ const App: React.FC = () => {
             }
             onShowBookPage={() => setShowBookPage(true)}
             onShowNotifications={() => setShowNotificationsModal(true)}
+            onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
             notificationCount={notifications.length}
           />
         </>

@@ -12,6 +12,7 @@ interface SidebarProps {
   onShowNotifications?: () => void;
   notificationCount?: number;
   onShowBookPage?: () => void; // Add this line
+  onShowProfessionalBookPage?: () => void; // <-- add this
   isAdmin?: boolean; // <-- add this line
 }
 
@@ -21,7 +22,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowUnitProfiles,
   onShowNotifications,
   notificationCount = 0,
-  onShowBookPage}) => {
+  onShowBookPage,
+  onShowProfessionalBookPage // <-- add this line
+}) => {
   return (
     <>
       {/* Header */}
@@ -73,30 +76,9 @@ const Sidebar: React.FC<SidebarProps> = ({
           alignItems: "center",
           justifyContent: "center",
           height: "100%",
-          gap: 32 // רווח בין הכפתורים
+          gap: 16
         }}>
-          {/* חוברת מקצועי */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <button
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer"
-              }}
-              onClick={onShowBookPage}
-              aria-label="חוברת מקצועי"
-            >
-              <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
-            </button>
-            <span style={{
-              fontSize: "0.9em",
-              color: "#2980b9",
-              marginTop: -10
-            }}>
-              חוברת מקצועי
-            </span>
-          </div>
-          {/* חוברת מקראות */}
+          {/* חוברת מקראות - עכשיו בצד שמאל */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
             <button
               style={{
@@ -114,7 +96,28 @@ const Sidebar: React.FC<SidebarProps> = ({
               color: "#8e44ad",
               marginTop: -10
             }}>
-              חוברת מקראות
+              חוברת מקראות ישראל
+            </span>
+          </div>
+          {/* חוברת מקצועי - עכשיו בצד ימין */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <button
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer"
+              }}
+              onClick={onShowProfessionalBookPage} // <-- use the new prop
+              aria-label="חוברת מקצועית"
+            >
+              <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
+            </button>
+            <span style={{
+              fontSize: "0.9em",
+              color: "#2980b9",
+              marginTop: -10
+            }}>
+              חוברת מקצועית
             </span>
           </div>
         </div>

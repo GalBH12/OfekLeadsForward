@@ -21,6 +21,7 @@ interface StartPageProps {
   onShowBookPage?: () => void;
   onShowNotifications?: () => void;
   notificationCount?: number;
+  onShowProfessionalBookPage?: () => void;
 }
 
 export default function StartPage({
@@ -34,6 +35,7 @@ export default function StartPage({
   onShowBookPage,
   onShowNotifications,
   notificationCount = 0, // <-- add this
+  onShowProfessionalBookPage,
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(null);
 
@@ -142,6 +144,7 @@ export default function StartPage({
         onShowNotifications={onShowNotifications}
         isAdmin={isAdmin}
         notificationCount={notificationCount}
+        onShowProfessionalBookPage={onShowProfessionalBookPage}
       />
 
       <main className="container">
