@@ -514,7 +514,9 @@ app.post("/api/important-message", authMiddleware, isAdmin, upload.single("image
 
     const newMsg = new ImportantMessage({ 
       message: req.body.message,
-      imageButtonText: req.body.imageButtonText || "צפה בתמונה"  // 👈 שמור טקסט כפתור
+      imageButtonText: req.body.imageButtonText || "צפה בתמונה",
+      pinActive: req.body.pinActive === "true" || req.body.pinActive === true,
+      pinUntil: req.body.pinUntil ? new Date(req.body.pinUntil) : null
     });
     
     if (req.file) {
@@ -561,8 +563,10 @@ app.get("/api/important-message/unseen", authMiddleware, async (req, res) => {
         _id: m._id,
         message: m.message,
         image: imageUrl,
-        imageButtonText: m.imageButtonText || "צפה בתמונה",  // 👈 הוסף טקסט כפתור
-        createdAt: m.createdAt
+        imageButtonText: m.imageButtonText || "צפה בתמונה",
+        createdAt: m.createdAt,
+        pinActive: m.pinActive,      // 👈 add this
+        pinUntil: m.pinUntil         // 👈 add this
       };
     });
     
@@ -1671,7 +1675,7 @@ app.get("/api/soldier/:soldierId/documents", authMiddleware, async (req, res) =>
     if (isCommander && !isOwner) {
       const commander = await User.findById(req.user.userId).lean();
       if (!commander || commander.unitId !== user.unitId) {
-        return res.status(403).json({ error: "אין הרשאה" });
+        return res.status(403).json({ error: "Unauthorized" });
       }
     }
 

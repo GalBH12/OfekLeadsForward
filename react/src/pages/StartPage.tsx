@@ -211,8 +211,9 @@ export default function StartPage({
         onLogout={onLogout}
         onShowProfile={onShowProfile}
         onGoHome={onGoHome}
-        onShowUnitProfiles={isCommander || isAdmin ? onShowUnitProfiles : undefined}
-      />
+        onShowUnitProfiles={isCommander || isAdmin ? onShowUnitProfiles : undefined} onShowBookPage={function (): void {
+          throw new Error("Function not implemented.");
+        } }      />
 
       <main className="container">
         <section className="grid" aria-labelledby="features-title">

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import ProfileAvatar from "../components/ProfileAvatar";
+import PdfViewer from "../components/PdfViewer";
 import type { DocEntry } from "../types";
 import addTokenToUrl from "../utils/addTokenToUrl";
 
@@ -40,6 +41,8 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       ? `/api/profile/avatar/${profileId}`  // 👈 השתמש ב-profileId
       : undefined
   );
+
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   // determine current signed-in user's id (try localStorage user, then token payload)
   const getCurrentUserId = (): string | undefined => {
@@ -252,14 +255,23 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
                     border: "1px solid #e0e0e0"
                   }}>
                     <span style={{ fontSize: 18 }}>📄</span>
-                    <a 
-                      href={makeDocUrl(doc.url)} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      style={{ color: "#1976d2", textDecoration: "none", flex: 1 }}
+                    <button
+                      type="button"
+                      onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
+                      style={{
+                        color: "#1976d2",
+                        textDecoration: "underline",
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        flex: 1,
+                        textAlign: "right",
+                        font: "inherit",
+                        padding: 0
+                      }}
                     >
                       {doc.filename}
-                    </a>
+                    </button>
                     {doc.uploadedAt && (
                       <span style={{ fontSize: 12, color: "#666" }}>
                         {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
@@ -289,14 +301,23 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
                     border: "1px solid #e0e0e0"
                   }}>
                     <span style={{ fontSize: 18 }}>📄</span>
-                    <a 
-                      href={makeDocUrl(doc.url)} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      style={{ color: "#1976d2", textDecoration: "none", flex: 1 }}
+                    <button
+                      type="button"
+                      onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
+                      style={{
+                        color: "#1976d2",
+                        textDecoration: "underline",
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        flex: 1,
+                        textAlign: "right",
+                        font: "inherit",
+                        padding: 0
+                      }}
                     >
                       {doc.filename}
-                    </a>
+                    </button>
                     {doc.uploadedAt && (
                       <span style={{ fontSize: 12, color: "#666" }}>
                         {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
@@ -389,6 +410,13 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
         >
           התנתקות
         </button>
+      )}
+
+      {pdfUrl && (
+        <PdfViewer
+          url={pdfUrl}
+          onClose={() => setPdfUrl(null)}
+        />
       )}
     </div>
   );

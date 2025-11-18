@@ -7,6 +7,7 @@ const Sidebar: any = SidebarOriginal;
 import UnitProfilesPage from "./pages/UnitProfilesPage";
 import ArticlesManagement from "./pages/ArticlesManagement";
 import UserProfileCard from "./pages/UserProfileCard";
+import BookPage from "./pages/BookPage"; // Add this import
 
 // MotivationalMessage component (inlined to avoid missing module)
 
@@ -42,6 +43,7 @@ const App: React.FC = () => {
   const [showStartPage, setShowStartPage] = useState(false);
   const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false);
   const [showArticlesManagement, setShowArticlesManagement] = useState(false);
+  const [showBookPage, setShowBookPage] = useState(false); // Add this line
   const [loading, setLoading] = useState(true);
 
   // איחוד שני ה-useEffect לאחד - זו הבעיה!
@@ -79,6 +81,7 @@ const App: React.FC = () => {
     setShowStartPage(false);
     setShowUnitProfilesPage(false);
     setShowArticlesManagement(false);
+    setShowBookPage(false); // Add this line
     setProfile(null);
   };
 
@@ -97,7 +100,7 @@ const App: React.FC = () => {
 
   return (
     <>
-      {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement) && (
+      {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage) && (
         <Sidebar
           onLogout={handleLogout}
           onShowProfile={() => {
@@ -116,6 +119,7 @@ const App: React.FC = () => {
             setShowProfilePage(false);
             setShowUnitProfilesPage(false);
             setShowArticlesManagement(false);
+            setShowBookPage(false);
           }}
           onShowUnitProfiles={
             profile?.role === "commander" || profile?.role === "admin"
@@ -130,10 +134,20 @@ const App: React.FC = () => {
             setShowProfilePage(false);
             setShowUnitProfilesPage(false);
           } : undefined}
+          onShowBookPage={() => {
+            console.log("Book button clicked");
+            setShowBookPage(true);
+            setShowProfilePage(false);
+            setShowUnitProfilesPage(false);
+            setShowArticlesManagement(false);
+            setShowStartPage(false);
+          }}
         />
       )}
 
-      {showProfilePage && profile ? (
+      {showBookPage ? (
+        <BookPage />
+      ) : showProfilePage && profile ? (
         <UserProfileCard
           profile={profile}
           onClose={() => setShowProfilePage(false)}

@@ -1,5 +1,5 @@
 import React from "react";
-import { FaUser, FaHome, FaUsers, FaBell } from "react-icons/fa"; // Import icons
+import { FaUser, FaHome, FaUsers, FaBell, FaBook } from "react-icons/fa"; // Import icons
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -11,9 +11,17 @@ interface SidebarProps {
   onShowUnitProfiles?: () => void;
   onShowNotifications?: () => void;
   notificationCount?: number;
+  onShowBookPage: () => void; // Add this line
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ onShowProfile, onGoHome, onShowUnitProfiles, onShowNotifications, notificationCount = 0 }) => {
+const Sidebar: React.FC<SidebarProps> = ({
+  onShowProfile,
+  onGoHome,
+  onShowUnitProfiles,
+  onShowNotifications,
+  notificationCount = 0,
+  onShowBookPage
+}) => {
   return (
     <>
       {/* Header */}
@@ -29,6 +37,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onShowProfile, onGoHome, onShowUnitPr
         boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
         zIndex: 100
       }}>
+        {/* Notification button */}
         <button
           style={{
             background: "none",
@@ -56,6 +65,20 @@ const Sidebar: React.FC<SidebarProps> = ({ onShowProfile, onGoHome, onShowUnitPr
               {notificationCount}
             </span>
           )}
+        </button>
+        {/* Book page button */}
+        <button
+          style={{
+            background: "none",
+            border: "none",
+            position: "relative",
+            marginLeft: 12,
+            cursor: "pointer"
+          }}
+          onClick={onShowBookPage} // Add this handler
+          aria-label="ספר המקראות"
+        >
+          <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
         </button>
       </div>
 
