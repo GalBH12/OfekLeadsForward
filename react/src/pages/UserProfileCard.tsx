@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import ProfileAvatar from "../components/ProfileAvatar";
 import PdfViewer from "../components/PdfViewer";
 import type { DocEntry } from "../types";
@@ -32,15 +32,52 @@ interface UserProfileCardProps {
 
 // UserProfileCard component displays user profile info
 const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) => {
-  // ⭐ קבל את ה-ID הנכון - או _id או userId
   const profileId = profile._id || profile.userId;
-  
-  // State for avatar image URL
-  const [avatarUrl, setAvatarUrl] = useState(
-    profile.avatar && profile.avatar.data
-      ? `/api/profile/avatar/${profileId}`  // 👈 השתמש ב-profileId
-      : undefined
-  );
+  const publicUrl = profileId ? `/api/profile/avatar/${profileId}` : undefined;
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [, setHasError] = useState(false);
+  const [refreshAvatar, setRefreshAvatar] = useState(0);
+
+  // Fetch avatar with token if available
+  useEffect(() => {
+    let obj: string | null = null;
+    let cancelled = false;
+    setBlobUrl(null);
+    setHasError(false);
+
+    if (!profileId) return;
+
+    const token = localStorage.getItem("token");
+    if (token) {
+      (async () => {
+        try {
+          const res = await fetch(`/api/profile/avatar/${profileId}`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (!res.ok) {
+            setHasError(true);
+            return;
+          }
+          const contentType = (res.headers.get("content-type") || "").toLowerCase();
+          if (!contentType.startsWith("image/")) {
+            setHasError(true);
+            return;
+          }
+          const blob = await res.blob();
+          obj = URL.createObjectURL(blob);
+          if (!cancelled) setBlobUrl(obj);
+        } catch (e) {
+          setHasError(true);
+        }
+      })();
+    }
+    return () => {
+      cancelled = true;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [profileId, refreshAvatar]);
+
+  const src = blobUrl ?? publicUrl;
 
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
@@ -168,8 +205,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
     })
       .then(res => res.json())
       .then(() => {
-        // Update avatarUrl to force re-render after upload
-        setAvatarUrl(`/api/profile/avatar/${profileId}?${Date.now()}`);  // 👈 השתמש ב-profileId
+        setRefreshAvatar(x => x + 1); // 👈 trigger re-fetch
       });
   };
 
@@ -213,7 +249,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* User display name */}
       <h2 style={{ marginBottom: 8 }}>{profile.displayName}</h2>
       {/* Avatar component */}
-      <ProfileAvatar avatarUrl={avatarUrl} onUpload={handleAvatarUpload} />
+      <ProfileAvatar avatarUrl={src} onUpload={handleAvatarUpload} />
       {/* User email */}
       <div>{profile.email}</div>
       {/* Unit ID */}

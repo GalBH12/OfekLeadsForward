@@ -279,12 +279,19 @@ app.post("/api/profile/avatar", authMiddleware, upload.single("avatar"), async (
 });
 
 app.get("/api/profile/avatar/:userId", async (req, res) => {
+  if (!req.params.userId || req.params.userId === "undefined") {
+    return res.redirect("/default-avatar.png");
+  }
+
   const user = await User.findById(req.params.userId);
   if (user && user.avatar && user.avatar.data) {
     res.set("Content-Type", user.avatar.contentType || "image/jpeg");
-    res.send(Buffer.from(user.avatar.data));
+    // Fix: handle both Buffer and base64 string
+    const data = Buffer.isBuffer(user.avatar.data)
+      ? user.avatar.data
+      : Buffer.from(user.avatar.data, "base64");
+    res.send(data);
   } else {
-    // Redirect to your default avatar image in the frontend public folder
     res.redirect("/default-avatar.png");
   }
 });
