@@ -1941,4 +1941,3 @@ app.patch("/api/soldier/:soldierId/interview-note/:index", authMiddleware, async
 app.listen(3001, () => {
   console.log("Server running on http://localhost:3001");
 });
-
