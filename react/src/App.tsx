@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, type ReactNode } from "react";
 import StartPage from "./pages/StartPage";
 import AuthFlow from "./lib/AuthFlow";
 import MotivationForm from "./pages/MotivationForm";
@@ -7,7 +7,8 @@ const Sidebar: any = SidebarOriginal;
 import UnitProfilesPage from "./pages/UnitProfilesPage";
 import ArticlesManagement from "./pages/ArticlesManagement";
 import UserProfileCard from "./pages/UserProfileCard";
-import BookPage from "./pages/BookPage"; // Add this import
+import BookPagemikrahot from "./pages/BookPagemikrahot"; // Add this import
+import NotificationsPage from "./components/NotificationsPage";
 
 // MotivationalMessage component (inlined to avoid missing module)
 
@@ -21,6 +22,14 @@ type UserProfile = {
   motivationCompleted?: boolean;
   unitId?: string;
   gender?: string;
+};
+
+type ImportantMessage = {
+  [x: string]: ReactNode;
+  _id: string;
+  title: string;
+  content: string;
+  createdAt: string;
 };
 
 const HomeHeader = () => (
@@ -43,8 +52,10 @@ const App: React.FC = () => {
   const [showStartPage, setShowStartPage] = useState(false);
   const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false);
   const [showArticlesManagement, setShowArticlesManagement] = useState(false);
-  const [showBookPage, setShowBookPage] = useState(false); // Add this line
+  const [showBookPage, setShowBookPage] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
   // איחוד שני ה-useEffect לאחד - זו הבעיה!
   useEffect(() => {
@@ -73,27 +84,57 @@ const App: React.FC = () => {
     }
   }, []);
 
+  // Fetch notifications (move your useEffect from StartPage here)
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setNotifications([]);
+      return;
+    }
+    async function fetchNotifications() {
+      try {
+        const unseenRes = await fetch("/api/important-message/unseen", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (unseenRes.status === 401) {
+          setNotifications([]);
+          return;
+        }
+        const unseenData = await unseenRes.json();
+        if (Array.isArray(unseenData.unseen)) {
+          setNotifications(unseenData.unseen);
+        } else {
+          setNotifications([]);
+        }
+      } catch (err) {
+        setNotifications([]);
+      }
+    }
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 15000);
+    return () => clearInterval(interval);
+  }, [loggedIn]);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     setLoggedIn(false);
+    setNotifications([]);
     setShowMotivationForm(false);
     setShowProfilePage(false);
     setShowStartPage(false);
     setShowUnitProfilesPage(false);
     setShowArticlesManagement(false);
-    setShowBookPage(false); // Add this line
+    setShowBookPage(false);
     setProfile(null);
   };
 
   const handleMotivationalSubmit = () => {
     setShowMotivationForm(false);
     setLoggedIn(true);
-    // עדכן את ה-profile state
     if (profile) {
       setProfile({ ...profile, motivationCompleted: true });
     }
   };
-
   if (loading) {
     return <div>טוען...</div>;
   }
@@ -104,15 +145,14 @@ const App: React.FC = () => {
         <Sidebar
           onLogout={handleLogout}
           onShowProfile={() => {
+            setShowProfilePage(true);
+            setShowUnitProfilesPage(false);
+            // Optionally refresh in background:
             fetch("/api/me", {
               headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
             })
               .then(res => res.json())
-              .then(data => {
-                setProfile(data);
-                setShowProfilePage(true);
-                setShowUnitProfilesPage(false);
-              });
+              .then(data => setProfile(data));
           }}
           onGoHome={() => {
             setShowStartPage(true);
@@ -142,11 +182,14 @@ const App: React.FC = () => {
             setShowArticlesManagement(false);
             setShowStartPage(false);
           }}
+          notificationCount={notifications.length}
+          onShowNotifications={() => setShowNotificationsModal(true)}
+          isAdmin={profile?.role === "admin"}
         />
       )}
 
       {showBookPage ? (
-        <BookPage />
+        <BookPagemikrahot />
       ) : showProfilePage && profile ? (
         <UserProfileCard
           profile={profile}
@@ -179,6 +222,9 @@ const App: React.FC = () => {
                   }
                 : undefined
             }
+            onShowBookPage={() => setShowBookPage(true)}
+            onShowNotifications={() => setShowNotificationsModal(true)}
+            notificationCount={notifications.length}
           />
         </>
       ) : (
@@ -201,6 +247,13 @@ const App: React.FC = () => {
               });
           }} />
         </>
+      )}
+
+      {showNotificationsModal && (
+        <NotificationsPage 
+          onClose={() => setShowNotificationsModal(false)} 
+          isAdmin={profile?.role === "admin"}
+        />
       )}
     </>
   );

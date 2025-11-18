@@ -1,5 +1,5 @@
 import React from "react";
-import { FaUser, FaHome, FaUsers, FaBell, FaBook } from "react-icons/fa"; // Import icons
+import { FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase } from "react-icons/fa"; // Import icons
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -11,7 +11,8 @@ interface SidebarProps {
   onShowUnitProfiles?: () => void;
   onShowNotifications?: () => void;
   notificationCount?: number;
-  onShowBookPage: () => void; // Add this line
+  onShowBookPage?: () => void; // Add this line
+  isAdmin?: boolean; // <-- add this line
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -20,8 +21,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowUnitProfiles,
   onShowNotifications,
   notificationCount = 0,
-  onShowBookPage
-}) => {
+  onShowBookPage}) => {
   return (
     <>
       {/* Header */}
@@ -30,23 +30,23 @@ const Sidebar: React.FC<SidebarProps> = ({
         top: 0,
         left: 0,
         width: "100%",
-        display: "flex",
-        justifyContent: "flex-end",
+        height: 65,
         background: "#f8f8f8",
-        padding: "8px 16px",
         boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
         zIndex: 100
       }}>
-        {/* Notification button */}
+        {/* פעמון בשמאל */}
         <button
           style={{
+            position: "absolute",
+            left: 16,
+            top: "50%",
+            transform: "translateY(-50%)",
             background: "none",
             border: "none",
-            position: "relative",
-            marginLeft: 12,
             cursor: "pointer"
           }}
-          onClick={() => onShowNotifications && onShowNotifications()} // Toggle modal
+          onClick={onShowNotifications}
           aria-label="התראות"
         >
           <FaBell style={{ fontSize: "1.7em", color: "#e74c3c" }} />
@@ -54,7 +54,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <span style={{
               position: "absolute",
               top: -4,
-              right: -4,
+              right: -12,
               background: "#e74c3c",
               color: "#fff",
               borderRadius: "50%",
@@ -66,20 +66,58 @@ const Sidebar: React.FC<SidebarProps> = ({
             </span>
           )}
         </button>
-        {/* Book page button */}
-        <button
-          style={{
-            background: "none",
-            border: "none",
-            position: "relative",
-            marginLeft: 12,
-            cursor: "pointer"
-          }}
-          onClick={onShowBookPage} // Add this handler
-          aria-label="ספר המקראות"
-        >
-          <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
-        </button>
+        {/* מרכז: חוברת מקראות וחוברת מקצועי */}
+        <div style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100%",
+          gap: 32 // רווח בין הכפתורים
+        }}>
+          {/* חוברת מקצועי */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <button
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer"
+              }}
+              onClick={onShowBookPage}
+              aria-label="חוברת מקצועי"
+            >
+              <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
+            </button>
+            <span style={{
+              fontSize: "0.9em",
+              color: "#2980b9",
+              marginTop: -10
+            }}>
+              חוברת מקצועי
+            </span>
+          </div>
+          {/* חוברת מקראות */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <button
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer"
+              }}
+              onClick={onShowBookPage}
+              aria-label="חוברת מקראות"
+            >
+              <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
+            </button>
+            <span style={{
+              fontSize: "0.9em",
+              color: "#8e44ad",
+              marginTop: -10
+            }}>
+              חוברת מקראות
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* Footer buttons */}

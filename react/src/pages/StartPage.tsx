@@ -5,18 +5,10 @@ import SportTest from "./SportTest";
 import { FaRunning, FaBook, FaBroadcastTower } from "react-icons/fa";
 import AlternatingArticles from "./AlternatingArticles";
 import Sidebar from "./sidebar";
-// Professional quiz index file
 import ProfessionalQuiz from "./ProfessionalQuiz";
 import MikrahotQuizPage from "./MikrahotQuizPage";
 import MikrahotIndexPage from "./MikrahotIndexPage";
 
-interface ImportantMessage {
-  _id: string;
-  message: string;
-  image?: string;
-  imageButtonText?: string;  // 👈 הוסף שדה לטקסט הכפתור
-  createdAt?: string;
-}
 
 interface StartPageProps {
   displayName: string;
@@ -26,6 +18,9 @@ interface StartPageProps {
   isAdmin?: boolean;
   isCommander?: boolean;
   onShowUnitProfiles?: () => void;
+  onShowBookPage?: () => void;
+  onShowNotifications?: () => void;
+  notificationCount?: number;
 }
 
 export default function StartPage({
@@ -36,6 +31,9 @@ export default function StartPage({
   isAdmin = false,
   isCommander = false,
   onShowUnitProfiles,
+  onShowBookPage,
+  onShowNotifications,
+  notificationCount = 0, // <-- add this
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(null);
 
@@ -55,73 +53,45 @@ export default function StartPage({
   const [showTheoryTest, setShowTheoryTest] = useState(false);
   const [importantMsg, setImportantMsg] = useState<string>("");
   const [importantMsgImage, setImportantMsgImage] = useState<string | null>(null);
-  const [importantMsgImageButtonText, setImportantMsgImageButtonText] = useState<string>("צפה בתמונה");  // 👈 state לטקסט הכפתור
+  const [importantMsgImageButtonText, setImportantMsgImageButtonText] = useState<string>("צפה בתמונה");
   const [editMsg, setEditMsg] = useState<string>("");
   const [editMsgImage, setEditMsgImage] = useState<File | null>(null);
-  const [editMsgImageButtonText, setEditMsgImageButtonText] = useState<string>("צפה בתמונה");  // 👈 state לעריכת טקסט הכפתור
+  const [editMsgImageButtonText, setEditMsgImageButtonText] = useState<string>("צפה בתמונה");
   const [isEditingMsg, setIsEditingMsg] = useState(false);
-  const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
-  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [openMikrahot, setOpenMikrahot] = useState(false);
   const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
+  const [editMsgPinActive, setEditMsgPinActive] = useState(false);
+  const [editMsgPinUntil, setEditMsgPinUntil] = useState<string>("");
 
-  // 👇 useEffect אחד משולב - מטפל בהודעה הנוכחית ובהתראות
+  // Only fetch important message (no notifications)
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    
-    async function fetchMessages() {
+    async function fetchMessage() {
       try {
-        // 1. טען את ההודעה הנוכחית
         const msgRes = await fetch("/api/important-message");
         const msgData = await msgRes.json();
-        
         setImportantMsg(msgData.message || "");
         setImportantMsgImage(msgData.image || null);
-        setImportantMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");  // 👈 טען טקסט כפתור
+        setImportantMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");
         setEditMsg(msgData.message || "");
-        setEditMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");  // 👈 טען לעריכה
-
-        // 2. אם זה לא אדמין, טען התראות לא נקראו
-        if (!isAdmin) {
-          const unseenRes = await fetch("/api/important-message/unseen", {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          const unseenData = await unseenRes.json();
-          
-          if (Array.isArray(unseenData.unseen)) {
-            setNotifications(unseenData.unseen);
-          } else {
-            setNotifications([]);
-          }
-        } else {
-          setNotifications([]);
-        }
+        setEditMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");
       } catch (err) {
-        console.error("Failed to fetch messages:", err);
+        console.error("Failed to fetch message:", err);
       }
     }
+    fetchMessage();
+  }, []);
 
-    fetchMessages();
-    
-    // רענן כל 15 שניות
-    const interval = setInterval(fetchMessages, 15000);
-    
-    return () => clearInterval(interval);
-  }, [isAdmin]);
-
-  // 👇 עדכן את ה-useEffect לטעון גם את טקסט הכפתור
   const handleUpdateMsg = async () => {
     try {
       const token = localStorage.getItem("token");
-      
       const formData = new FormData();
       formData.append("message", editMsg);
-      formData.append("imageButtonText", editMsgImageButtonText);  // 👈 שלח טקסט כפתור
-      
+      formData.append("imageButtonText", editMsgImageButtonText);
       if (editMsgImage) {
         formData.append("image", editMsgImage);
       }
-
+      formData.append("pinActive", String(editMsgPinActive));
+      formData.append("pinUntil", editMsgPinUntil);
       const res = await fetch("/api/important-message", {
         method: "POST",
         headers: {
@@ -129,12 +99,11 @@ export default function StartPage({
         },
         body: formData,
       });
-      
       if (res.ok) {
         const data = await res.json();
         setImportantMsg(data.message?.message || editMsg);
         setImportantMsgImage(data.image || null);
-        setImportantMsgImageButtonText(data.message?.imageButtonText || editMsgImageButtonText);  // 👈 עדכן
+        setImportantMsgImageButtonText(data.message?.imageButtonText || editMsgImageButtonText);
         setIsEditingMsg(false);
         setEditMsgImage(null);
         alert("ההודעה נשמרה!");
@@ -146,35 +115,10 @@ export default function StartPage({
     }
   };
 
-  const handleSeenNotification = async (messageId: string) => {
-    const token = localStorage.getItem("token");
-    try {
-      await fetch("/api/important-message/seen", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ messageId }),
-      });
-      
-      // הסר את ההודעה מהרשימה
-      setNotifications((prev) => prev.filter((p) => p._id !== messageId));
-      
-      // אם זו ההודעה האחרונה, סגור את המודל
-      if (notifications.length <= 1) {
-        setShowNotificationsModal(false);
-      }
-    } catch (err) {
-      console.error("Failed to mark as seen:", err);
-    }
-  };
-
   function onGoHome(): void {
     setShowSportTest(false);
     setShowProfessionalTest(false);
     setShowTheoryTest(false);
-    setShowNotificationsModal(false);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -186,34 +130,19 @@ export default function StartPage({
     } catch {}
   }, []);
 
-  // 👇 הוסף useEffect שמונע גלילה כשהמודל פתוח
-  useEffect(() => {
-    if (showNotificationsModal) {
-      // מנע גלילה
-      document.body.style.overflow = 'hidden';
-    } else {
-      // החזר גלילה
-      document.body.style.overflow = 'unset';
-    }
-    
-    // ניקוי - החזר גלילה כשהקומפוננטה נמחקת
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [showNotificationsModal]);
-
   return (
     <div>
       <Sidebar
         displayName={displayName}
-        onShowNotifications={() => setShowNotificationsModal((p) => !p)}
-        notificationCount={notifications.length}
         onLogout={onLogout}
         onShowProfile={onShowProfile}
         onGoHome={onGoHome}
-        onShowUnitProfiles={isCommander || isAdmin ? onShowUnitProfiles : undefined} onShowBookPage={function (): void {
-          throw new Error("Function not implemented.");
-        } }      />
+        onShowUnitProfiles={isCommander || isAdmin ? onShowUnitProfiles : undefined}
+        onShowBookPage={onShowBookPage}
+        onShowNotifications={onShowNotifications}
+        isAdmin={isAdmin}
+        notificationCount={notificationCount}
+      />
 
       <main className="container">
         <section className="grid" aria-labelledby="features-title">
@@ -273,7 +202,6 @@ export default function StartPage({
               icon={null}
               children={
                 <>
-                  {/* 👇 תמונה עם הודעה */}
                   {importantMsgImage && (
                     <div style={{ position: 'relative' }}>
                       <img 
@@ -289,7 +217,6 @@ export default function StartPage({
                           cursor: 'pointer'
                         }} 
                       />
-                      {/* 👇 טקסט מעל התמונה */}
                       <div style={{
                         textAlign: 'center',
                         fontSize: '13px',
@@ -367,7 +294,35 @@ export default function StartPage({
                             )}
                           </div>
 
-                          {/* 👇 שדה חדש לטקסט הכפתור */}
+                          {/* נעיצת הודעה */}
+                          <div style={{ margin: '12px 0' }}>
+                            <label style={{ fontWeight: 'bold', fontSize: '14px' }}>
+                              <input
+                                type="checkbox"
+                                checked={editMsgPinActive}
+                                onChange={e => setEditMsgPinActive(e.target.checked)}
+                                style={{ marginLeft: 8 }}
+                              />
+                              נעיצת הודעה
+                            </label>
+                            {editMsgPinActive && (
+                              <input
+                                type="datetime-local"
+                                value={editMsgPinUntil}
+                                onChange={e => setEditMsgPinUntil(e.target.value)}
+                                style={{
+                                  marginTop: 8,
+                                  padding: '8px',
+                                  border: '1px solid #ccc',
+                                  borderRadius: '4px',
+                                  width: '94%',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            )}
+                          </div>
+
+                          {/* טקסט כפתור התמונה */}
                           <div style={{ margin: '12px 0' }}>
                             <label 
                               htmlFor="button-text-input" 
@@ -378,7 +333,7 @@ export default function StartPage({
                                 fontSize: '14px'
                               }}
                             >
-                              טקסט כפתור התמונה:
+                              שינוי שם לכפתור התמונה:
                             </label>
                             <input
                               id="button-text-input"
@@ -408,7 +363,7 @@ export default function StartPage({
                                 setIsEditingMsg(false);
                                 setEditMsg(importantMsg);
                                 setEditMsgImage(null);
-                                setEditMsgImageButtonText(importantMsgImageButtonText);  // 👈 אפס
+                                setEditMsgImageButtonText(importantMsgImageButtonText);
                               }}
                               className="adminBtn cancel"
                             >
@@ -444,189 +399,6 @@ export default function StartPage({
         </Modal>
       )}
 
-      {!isAdmin && showNotificationsModal && (
-        <>
-          {/* רקע כהה מאחורי המודל */}
-          <div 
-            style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.5)',
-              zIndex: 9998,
-              overflowY: 'hidden'  // 👈 מנע גלילה ברקע
-            }}
-            onClick={() => setShowNotificationsModal(false)}
-          />
-          
-          {/* המודל עצמו */}
-          <div 
-            className="notificationsPopup"
-            style={{
-              position: 'fixed',
-              top: '54px',
-              right: '60px',
-              backgroundColor: 'white',
-              borderRadius: '12px',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
-              zIndex: 9999,
-              width: 'calc(100% - 120px)',  // 👈 תיקון רוחב
-              maxWidth: '400px',             // 👈 תיקון maxWidth
-              maxHeight: 'calc(100vh - 120px)',
-              display: 'flex',
-              flexDirection: 'column'
-            }}
-          >
-            {/* כפתור סגירה */}
-            <button
-              onClick={() => setShowNotificationsModal(false)}
-              style={{
-                position: 'absolute',
-                top: '10px',
-                left: '10px',
-                background: 'transparent',
-                border: 'none',
-                fontSize: '28px',
-                cursor: 'pointer',
-                color: '#666',
-                zIndex: 10000,
-                padding: '0',
-                minHeight: 'auto',
-                width: '40px',
-                height: '40px'
-              }}
-            >
-              ×
-            </button>
-            
-            {/* כותרת */}
-            <h3 
-              style={{
-                margin: '0',
-                padding: '20px',
-                paddingLeft: '50px',
-                borderBottom: '1px solid #eee',
-                textAlign: 'center',
-                fontSize: '20px',
-                fontWeight: 'bold',
-                flexShrink: 0
-              }}
-            >
-              התראות
-            </h3>
-
-            {/* אזור הגלילה */}
-            <div style={{
-              flex: 1,
-              overflowY: 'auto',
-              overflowX: 'hidden',
-              padding: '20px',
-              WebkitOverflowScrolling: 'touch'
-            }}>
-              {notifications.length === 0 ? (
-                <div 
-                  style={{
-                    textAlign: 'center',
-                    padding: '40px 20px',
-                    color: '#999',
-                    fontSize: '16px'
-                  }}
-                >
-                  אין התראות חדשות.
-                </div>
-              ) : (
-                notifications.map((msgObj, idx) => {
-                  return (
-                    <div 
-                      key={msgObj._id || idx} 
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                        backgroundColor: '#f9f9f9',
-                        border: '1px solid #f44336',
-                        borderRadius: '8px',
-                        padding: '16px',
-                        marginBottom: '12px',
-                        marginRight: '-20px',
-                        width: '101%'
-                      }}
-                    >
-                      {/* הטקסט */}
-                      <div 
-                        style={{
-                          fontSize: '15px',
-                          lineHeight: '1.5',
-                          color: '#000000ff',
-                          textAlign: 'right',
-                          wordWrap: 'break-word'
-                        }}
-                      >
-                        {msgObj.message}
-                      </div>
-                      
-                      {/* הכפתורים אחד ליד השני */}
-                      <div style={{
-                        display: 'flex',
-                        gap: '8px',
-                        width: '100%'
-                      }}>
-                        {/* כפתור תמונה - ירוק */}
-                        {msgObj.image && (
-                          <button
-                            onClick={() => setFullScreenImage(msgObj.image!)}
-                            style={{
-                              backgroundColor: '#4CAF50',
-                              color: 'white',
-                              border: 'none',
-                              padding: '10px 16px',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              fontSize: '14px',
-                              flex: 1,
-                              fontWeight: '500',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '6px',
-                              minHeight: '44px'
-                            }}
-                          >
-                            {msgObj.imageButtonText || "צפה בתמונה"}  {/* 👈 השתמש בטקסט מותאם */}
-                          </button>
-                        )}
-                        
-                        {/* כפתור ראיתי - אדום */}
-                        <button
-                          onClick={() => handleSeenNotification(msgObj._id)}
-                          style={{
-                            flex: 1,
-                            padding: '10px 16px',
-                            backgroundColor: '#f44336',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontSize: '14px',
-                            fontWeight: '500',
-                            minHeight: '44px'
-                          }}
-                        >
-                          ראיתי
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* 👇 מסך מלא לתמונה */}
       {fullScreenImage && (
         <div 
           style={{
@@ -642,7 +414,7 @@ export default function StartPage({
             justifyContent: 'center',
             padding: '20px'
           }}
-          onClick={() => setFullScreenImage(null)} // 👈 לחיצה על הרקע סוגרת
+          onClick={() => setFullScreenImage(null)}
         >
           <button
             onClick={() => setFullScreenImage(null)}
@@ -665,7 +437,7 @@ export default function StartPage({
           <img 
             src={fullScreenImage} 
             alt="תמונה במסך מלא"
-            onClick={(e) => e.stopPropagation()} // 👈 לחיצה על התמונה לא סוגרת
+            onClick={(e) => e.stopPropagation()}
             style={{
               maxWidth: '100%',
               maxHeight: '100%',
@@ -683,11 +455,11 @@ export default function StartPage({
           </div>
         </div>
       )}
-      </div>
+    </div>
   );
 }
 
-/* Card component */
+// Card component
 function Card({
   title,
   icon,
@@ -723,7 +495,7 @@ function Card({
   );
 }
 
-/* SportCard */
+// SportCard
 function SportCard({ onClick }: { onClick: () => void }) {
   return (
     <div
@@ -741,7 +513,7 @@ function SportCard({ onClick }: { onClick: () => void }) {
   );
 }
 
-/* Modal */
+// Modal
 function Modal({
   onClose,
   children,
