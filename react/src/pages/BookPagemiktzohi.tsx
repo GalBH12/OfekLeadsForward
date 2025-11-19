@@ -950,7 +950,7 @@ const BookPage: React.FC = () => {
         >
           משחק מפה אילמת
         </button>
- {/*                   <button onClick={async () => {
+            {/*<button onClick={async () => {
                 const token = localStorage.getItem("token");
                 await fetch("/api/booklet-progress/reset", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
                 localStorage.removeItem("readEpisodes_miktzohi");
