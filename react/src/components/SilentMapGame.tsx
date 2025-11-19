@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { shuffleArray } from "../utils/shuffle";
 
 const cities = [
@@ -8,13 +8,15 @@ const cities = [
 ];
 
 const dropZones = [
-  { top: 9.5, left: 64.6 /*1*/ }, { top: 12.4, left: 57 /*2*/ }, { top: 17, left: 48 /*3*/ }, { top: 26.1, left: 54 /*4*/ },
-  { top: 85.3, left: 41.3 /*5*/ }, { top: 50, left: 8.6 /*6*/ }, { top: 54.8, left: 47.8 /*7*/ }, { top: 46.5, left: 33.8/*8*/ },
-  { top: 38, left: 55.6 /*9*/ }, { top: 65.2, left: 37.5 /*10*/ }, { top: 33.5, left: 24.5 /*11*/ }, { top: 14.4, left: 77.8 /*12*/ },
-  { top: 20, left: 58.3 /*13*/ }, { top: 21.2, left: 30.7 /*14*/ }, { top: 54.3, left: 27.5 /*15*/ }, { top: 47.8, left: 49.8 /*16*/ },
-  { top: 26.4, left: 28.2 /*17*/ }, { top: 30.5, left: 27.5 /*18*/ }, { top: 57.8, left: 35.600 /*19*/ }, { top: 26.3, left: 70 /*20*/ },
-  { top: 17.6, left: 35 /*21*/ }, { top: 37.8, left: 19.4 /*22*/ }, { top: 61.3, left: 34 /*23*/ }, { top: 25, left: 41.6 /*24*/ },
-  { top: 41.5, left: 13 /*25*/ }
+  { top: 6.8, left: 64.6 /*1*/ }, { top: 9.4, left: 57 /*2*/ }, { top: 14.8, left: 47 /*3*/ },
+  { top: 24.4, left: 54 /*4*/ }, { top: 85.3, left: 41.3 /*5*/ }, { top: 50, left: 8.6 /*6*/ },
+  { top: 54.8, left: 47.8 /*7*/ }, { top: 46.5, left: 33.8/*8*/ }, { top: 38, left: 55.6 /*9*/ },
+  { top: 65.2, left: 37.5 /*10*/ }, { top: 32, left: 24.5 /*11*/ }, { top: 11.4, left: 77.8 /*12*/ },
+  { top: 17.5, left: 58.3 /*13*/ }, { top: 19, left: 30.7 /*14*/ }, { top: 54.3, left: 27.5 /*15*/ },
+  { top: 47.8, left: 49.8 /*16*/ }, { top: 24.4, left: 28.2 /*17*/ }, { top: 29, left: 27.5 /*18*/ },
+  { top: 57.8, left: 35.600 /*19*/ }, { top: 24.3, left: 70 /*20*/ }, { top: 15.2, left: 35 /*21*/ },
+  { top: 36.8, left: 19.4 /*22*/ }, { top: 61.3, left: 34 /*23*/ }, { top: 23, left: 41.6 /*24*/ },
+  { top: 40.5, left: 13 /*25*/ }
 ];
 
 export default function SilentMapGame({ onClose }: { onClose: () => void }) {
@@ -33,6 +35,18 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
   const [closed] = useState(false);
   const [checked, setChecked] = useState(false);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
+
+  // Prevent background scroll when the game is open
+  useEffect(() => {
+    const origBody = document.body.style.overflow;
+    const origHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = origBody;
+      document.documentElement.style.overflow = origHtml;
+    };
+  }, []);
 
   // When a city is clicked, select it
   const handleCityClick = (name: string) => {
@@ -276,27 +290,63 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </div>
-      <button
-        onClick={onClose}
+      <div
         style={{
-          position: "fixed", top: 24, left: 24, background: "#2980b9", color: "#fff",
-          border: "none", borderRadius: 4, padding: "8px 16px", fontSize: "1.1em", cursor: "pointer", zIndex: 10000
+          position: "fixed",
+          top: 24,
+          left: 24,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          zIndex: 10000,
         }}
-      >סגור</button>
-      <button
-        onClick={handleCheck}
-        style={{
-          position: "fixed", top: 24, right: 24, background: "#27ae60", color: "#fff",
-          border: "none", borderRadius: 4, padding: "8px 16px", fontSize: "1.1em", cursor: "pointer", zIndex: 10000
-        }}
-      >בדוק</button>
-      <button
-        onClick={handleAutoFill}
-        style={{
-          position: "fixed", top: 24, right: 140, background: "#f39c12", color: "#fff",
-          border: "none", borderRadius: 4, padding: "8px 16px", fontSize: "1.1em", cursor: "pointer", zIndex: 10000
-        }}
-      >בלגן</button>
+      >
+        <button
+          onClick={onClose}
+          style={{
+            background: "#2980b9",
+            color: "#fff",
+            border: "none",
+            borderRadius: 4,
+            padding: "8px 16px",
+            fontSize: "1.1em",
+            cursor: "pointer",
+            margin: 0,
+          }}
+        >
+          סגור
+        </button>
+        <button
+          onClick={handleCheck}
+          style={{
+            background: "#27ae60",
+            color: "#fff",
+            border: "none",
+            borderRadius: 4,
+            padding: "8px 16px",
+            fontSize: "1.1em",
+            cursor: "pointer",
+            margin: 0,
+          }}
+        >
+          בדוק
+        </button>
+        <button
+          onClick={handleAutoFill}
+          style={{
+            background: "#f39c12",
+            color: "#fff",
+            border: "none",
+            borderRadius: 4,
+            padding: "8px 16px",
+            fontSize: "1.1em",
+            cursor: "pointer",
+            margin: 0,
+          }}
+        >
+          בלגן
+        </button>
+      </div>
     </div>
   );
 }
