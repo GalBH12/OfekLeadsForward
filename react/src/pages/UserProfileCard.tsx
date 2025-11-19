@@ -263,7 +263,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* Service years */}
       <div>שנות שירות: {profile.serviceYears || ""}</div>
       {/* Kaba score */}
-      <div>קב"א: {profile.kaba || ""}</div>
+      <div>מדד תכנוני: {profile.kaba || ""}</div>
 
       {/* Documents section - show only to soldiers (not admin/commander) */}
       {isOwner && !isAdminOrCommander && (

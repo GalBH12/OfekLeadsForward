@@ -81,7 +81,7 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
             <div style={{ fontWeight: 700, marginBottom: 6 }}>{d.prompt ?? "שאלה ללא טקסט"}</div>
             <div style={{ color: "#c62828", marginBottom: 4 }}>
               <strong>התשובה שלך:</strong>{" "}
-              {Array.isArray(d.givenTexts) && d.givenTexts.length ? d.givenTexts.join(" • ") : <em style={{ color: "#999" }}>לא הוענתה</em>}
+              {Array.isArray(d.givenTexts) && d.givenTexts.length ? d.givenTexts.join(" • ") : <em style={{ color: "#999" }}>לא נענתה</em>}
             </div>
             <div style={{ color: "#2b7a0b" }}>
               <strong>תשובות נכונות:</strong> {Array.isArray(d.correctTexts) ? d.correctTexts.join(" • ") : "-"}

@@ -201,7 +201,7 @@ export default function SoldierModal(props: any) {
               <div><strong>כמות מבחנים:</strong> {localSoldier.stats?.testTaken ?? ""}</div>
               <div><strong>דרגה:</strong> {localSoldier.rank || ""}</div>
               <div><strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}</div>
-              <div><strong>קב"א:</strong> {localSoldier.kaba || ""}</div>
+              <div><strong>מדד תכנוני:</strong> {localSoldier.kaba || ""}</div>
             </div>
           </div>
         </div>
