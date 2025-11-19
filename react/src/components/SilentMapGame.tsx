@@ -35,6 +35,7 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
   const [closed] = useState(false);
   const [checked, setChecked] = useState(false);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
+  const [showCheck, setShowCheck] = useState(false); // <-- add this
 
   // Prevent background scroll when the game is open
   useEffect(() => {
@@ -129,6 +130,7 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     setCityList(shuffled);
     setChecked(false);
     setSelectedCity(null);
+    setShowCheck(true); // <-- show בדוק after בלגן
   };
 
   // Color logic
@@ -316,21 +318,23 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
         >
           סגור
         </button>
-        <button
-          onClick={handleCheck}
-          style={{
-            background: "#27ae60",
-            color: "#fff",
-            border: "none",
-            borderRadius: 4,
-            padding: "8px 16px",
-            fontSize: "1.1em",
-            cursor: "pointer",
-            margin: 0,
-          }}
-        >
-          בדוק
-        </button>
+        {showCheck && (
+          <button
+            onClick={handleCheck}
+            style={{
+              background: "#27ae60",
+              color: "#fff",
+              border: "none",
+              borderRadius: 4,
+              padding: "8px 16px",
+              fontSize: "1.1em",
+              cursor: "pointer",
+              margin: 0,
+            }}
+          >
+            בדוק
+          </button>
+        )}
         <button
           onClick={handleAutoFill}
           style={{
