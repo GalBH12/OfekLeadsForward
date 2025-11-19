@@ -138,7 +138,28 @@ const App: React.FC = () => {
     }
   };
   if (loading) {
-    return <div>טוען...</div>;
+    return (
+      <div style={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center"
+      }}>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתוני משתמש...</div>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            border: "4px solid #eee",
+            borderTopColor: "#3498db",
+            animation: "spin 1s linear infinite",
+            margin: "0 auto"
+          }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      </div>
+    );
   }
 
   return (
