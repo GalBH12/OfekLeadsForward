@@ -143,6 +143,7 @@ export default function StartPage({
         onShowBookPage={onShowBookPage}
         onShowNotifications={onShowNotifications}
         isAdmin={isAdmin}
+        isCommander={isCommander}
         notificationCount={notificationCount}
         onShowProfessionalBookPage={onShowProfessionalBookPage}
       />

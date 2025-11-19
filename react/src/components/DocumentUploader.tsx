@@ -36,7 +36,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       const raw = localStorage.getItem("user");
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.role) return parsed.role;
+        if (parsed && parsed.role) return parsed.role.toLowerCase();
       }
     } catch {}
     const token = localStorage.getItem("token");
@@ -50,8 +50,8 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           .join("")
       );
       const obj = JSON.parse(json);
-      if (typeof obj.role === "string") return obj.role;
-      if (Array.isArray(obj.roles) && obj.roles.length > 0) return obj.roles[0];
+      if (typeof obj.role === "string") return obj.role.toLowerCase();
+      if (Array.isArray(obj.roles) && obj.roles.length > 0) return String(obj.roles[0]).toLowerCase();
       return undefined;
     } catch {
       return undefined;

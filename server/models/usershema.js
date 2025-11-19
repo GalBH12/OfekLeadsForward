@@ -58,8 +58,8 @@ const UserSchema = new Schema({
 
     // maps: episodeId -> BookletEntry
     bookletsProgress: {
-      professional: { type: Map, of: BookletEntrySchema, default: {} },
-      mikrahot: { type: Map, of: BookletEntrySchema, default: {} },
+      professional: { type: mongoose.Schema.Types.Mixed, default: {} },
+      mikrahot: { type: mongoose.Schema.Types.Mixed, default: {} },
     },
   },
   // 👇 UPDATED: Support multiple documents as arrays

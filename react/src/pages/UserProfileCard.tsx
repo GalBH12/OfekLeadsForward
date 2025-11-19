@@ -440,6 +440,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           }}
           onClick={() => {
             localStorage.removeItem("token");
+            localStorage.removeItem("user"); // הוסף שורה זו!
             if (onLogout) onLogout();
             window.location.reload();
           }}

@@ -216,6 +216,7 @@ const App: React.FC = () => {
           notificationCount={notifications.length}
           onShowNotifications={() => setShowNotificationsModal(true)}
           isAdmin={profile?.role === "admin"}
+          isCommander={profile?.role === "commander"}
         />
       )}
 
@@ -259,6 +260,7 @@ const App: React.FC = () => {
             notificationCount={notifications.length}
             onShowNotifications={() => setShowNotificationsModal(true)}
             isAdmin={profile?.role === "admin"}
+            isCommander={profile?.role === "commander"}
           />
           <BookPagemikrahot />
         </>
@@ -302,6 +304,7 @@ const App: React.FC = () => {
             notificationCount={notifications.length}
             onShowNotifications={() => setShowNotificationsModal(true)}
             isAdmin={profile?.role === "admin"}
+            isCommander={profile?.role === "commander"}
           />
           <BookPagemiktzohi />
         </>

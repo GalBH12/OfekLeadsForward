@@ -14,6 +14,7 @@ interface SidebarProps {
   onShowBookPage?: () => void; // Add this line
   onShowProfessionalBookPage?: () => void; // <-- add this
   isAdmin?: boolean; // <-- add this line
+  isCommander?: boolean; // <-- add this line
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -23,7 +24,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowNotifications,
   notificationCount = 0,
   onShowBookPage,
-  onShowProfessionalBookPage // <-- add this line
+  onShowProfessionalBookPage, // <-- add this line
+  isAdmin, // <-- add this line
+  isCommander // <-- add this line
 }) => {
   return (
     <>
@@ -181,7 +184,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <FaUser />
         </button>
         {/* Commander button */}
-        {onShowUnitProfiles && (
+        {(isAdmin || isCommander) && onShowUnitProfiles && (
           <button
             style={{
               margin: "0 12px",

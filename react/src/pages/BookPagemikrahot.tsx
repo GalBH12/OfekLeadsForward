@@ -1193,7 +1193,7 @@ const BookPage: React.FC = () => {
           body: JSON.stringify({
             category: "mikrahot",
             episodeId: epId,
-            title: ep?.title || `פרק ${epId}`,
+            name: ep?.title || `פרק ${epId}`,
             watched: true
           })
         }).catch(() => {});

@@ -1,6 +1,7 @@
-import React, { useEffect, useState, type ReactNode } from "react";
+import React, { useEffect, useState, } from "react";
 
 interface Booklet {
+  id: number;
   name: string;
   watched: boolean;
   quizAnswered: boolean;
@@ -17,14 +18,15 @@ interface SoldierStats {
 }
 
 interface Episode {
-  [x: string]: ReactNode;
-  id: number;
+  [x: string]: string;
+  id: string;
   name: string;
 }
 interface StatisticsofSoldiersProps {
   soldiers: any[];
   currentUser: { isAdmin: boolean; unit: string };
-  episodes: Episode[]; // הוסף את זה!
+  episodesProfessional: Episode[];
+  episodesMikrahot: Episode[];
 }
 
 const PASS_GRADE = 75;
@@ -44,7 +46,8 @@ const calcTotal = (soldier: SoldierStats) => {
 const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   soldiers,
   currentUser,
-  episodes
+  episodesProfessional,
+  episodesMikrahot
 }) => {
   const [stats, setStats] = useState<SoldierStats[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,14 +86,16 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             const progRes = await fetch(`/api/booklet-progress?userId=${s._id}`, { headers });
             if (progRes.ok) {
               const prog = await progRes.json();
-              const professional = prog?.professional || {};
-              const mikrahot = prog?.mikrahot || {};
-              booklets = Object.values(professional).map((b: any) => ({
+              const professional = typeof prog?.professional === "object" && prog.professional !== null ? prog.professional : {};
+              const mikrahot = typeof prog?.mikrahot === "object" && prog.mikrahot !== null ? prog.mikrahot : {};
+              booklets = Object.entries(professional).map(([id, b]: [string, any]) => ({
+                id: Number(id),
                 name: b.name || "",
                 watched: !!b.watched,
                 quizAnswered: !!b.quizAnswered
               }));
-              mikraotBooklets = Object.values(mikrahot).map((b: any) => ({
+              mikraotBooklets = Object.entries(mikrahot).map(([id, b]: [string, any]) => ({
+                id: Number(id),
                 name: b.name || "",
                 watched: !!b.watched,
                 quizAnswered: !!b.quizAnswered
@@ -154,34 +159,34 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
               }}
             >
               <thead>
-  <tr style={{ background: "#f0f3f7" }}>
-    {[
-      "שם",
-      "חוברות מקצועית",
-      "חוברות מקראות ישראל",
-      "מבחני ספורט",
-      "מבחני מקראות",
-      "מבחנים מקצועיים",
-      "ציון כולל",
-      "עבר רף?"
-    ].map(h => (
-      <th
-        key={h}
-        style={{
-          border: "1px solid #d0d7de",
-          padding: h === "שם" ? "12px 20px" : "8px 12px",
-          textAlign: "center",
-          fontWeight: 600,
-          whiteSpace: "nowrap",
-          letterSpacing: h === "שם" ? "0.8px" : undefined,
-          minWidth: h === "שם" ? 140 : undefined
-        }}
-      >
-        {h}
-      </th>
-    ))}
-  </tr>
-</thead>
+              <tr style={{ background: "#f0f3f7" }}>
+                {[
+                  "שם",
+                  "חוברות מקצועית",
+                  "חוברות מקראות ישראל",
+                  "מבחני ספורט",
+                  "מבחני מקראות",
+                  "מבחנים מקצועיים",
+                  "ציון כולל",
+                  "עבר רף?"
+                ].map(h => (
+                  <th
+                    key={h}
+                    style={{
+                      border: "1px solid #d0d7de",
+                      padding: h === "שם" ? "12px 20px" : "8px 12px",
+                      textAlign: "center",
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      letterSpacing: h === "שם" ? "0.8px" : undefined,
+                      minWidth: h === "שם" ? 140 : undefined
+                    }}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
               <tbody>
                 {grouped[unit].map((s, idx) => {
                   const total = calcTotal(s);
@@ -208,33 +213,34 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                       >
                         {s.name}
                       </td>
+                      {/* חוברות מקצועית */}
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px" }}>
-                        {episodes.map((ep) => {
-  // Match by name only
-  const booklet = s.booklets.find((b) => b.name === ep.name);
-  return (
-    <div key={ep.id} style={{ marginBottom: 4 }}>
-      <div style={{ fontWeight: 600 }}>{ep.name}</div>
-      <div>צפייה: {booklet?.watched ? "✔️" : "❌"}</div>
-      <div>שאלון: {booklet?.quizAnswered ? "✔️" : "❌"}</div>
-    </div>
-  );
-})}
+                        {episodesProfessional.length === 0 && (
+                          <div style={{ color: "red" }}>לא הוגדרו חוברות מקצועיות</div>
+                        )}
+                        {episodesProfessional.map((ep) => {
+                          const booklet = s.booklets.find((b) => String(b.id) === String(ep.id));
+                          return (
+                            <div key={ep.id} style={{ marginBottom: 4 }}>
+                              <div style={{ fontWeight: 600 }}>{ep.title || ep.name}</div>
+                              <div>קרא: {booklet?.watched ? "✔️" : "❌"}</div>
+                              <div>שאלון: {booklet?.quizAnswered ? "✔️" : "❌"}</div>
+                            </div>
+                          );
+                        })}
                       </td>
+                      {/* חוברות מקראות ישראל */}
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px" }}>
-                        {s.mikraotBooklets.length === 0
-                          ? (
-                            <div>
-                              <div>צפייה: ❌</div>
-                              <div>שאלון: ❌</div>
+                        {episodesMikrahot.map((ep) => {
+                          const booklet = s.mikraotBooklets.find((b) => String(b.id) === String(ep.id));
+                          return (
+                            <div key={ep.id} style={{ marginBottom: 4 }}>
+                              <div style={{ fontWeight: 600 }}>{ep.name}</div>
+                              <div>צפייה: {booklet?.watched ? "✔️" : "❌"}</div>
+                              <div>שאלון: {booklet?.quizAnswered ? "✔️" : "❌"}</div>
                             </div>
-                          ) : s.mikraotBooklets.map((b, i) => (
-                            <div key={i} style={{ marginBottom: 4 }}>
-                              <div style={{ fontWeight: 600 }}>{b.name}</div>
-                              <div>צפייה: {b.watched ? "✔️" : "❌"}</div>
-                              <div>שאלון: {b.quizAnswered ? "✔️" : "❌"}</div>
-                            </div>
-                          ))}
+                          );
+                        })}
                       </td>
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", whiteSpace: "nowrap" }}>
                         גבוה: {s.sportsScores.length ? Math.max(...s.sportsScores) : "-"}<br />

@@ -464,7 +464,6 @@ app.get("/api/sport-tests/user/:userId", authMiddleware, async (req, res) => {
     }
 
     const tests = await SportTest.find({ userId }).sort({ date: -1 }).lean();
-    console.log(`[sport-tests] Found ${tests.length} tests for user ${userId}`);
     res.json(tests);
   } catch (err) {
     console.error("Error fetching sport tests:", err);
@@ -1042,7 +1041,6 @@ app.get("/api/soldier/:id/documents", authMiddleware, async (req, res) => {
       }));
     }
 
-    console.log("[documents] Returning:", { hod: out.hod.length, interview: out.interview.length });
     res.json(out);
   } catch (err) {
     console.error("❌ Error fetching documents:", err);
@@ -1588,8 +1586,6 @@ app.post("/api/soldier/:soldierId/upload/:type", authMiddleware, upload.single("
     const { soldierId, type } = req.params;
     const file = req.file;
     
-    console.log("[upload] Received upload request:", { soldierId, type, file: file?.originalname });
-
     // Check permissions: admin or commander
     if (req.user.role !== "admin" && req.user.role !== "commander") {
       return res.status(403).json({ error: "Unauthorized" });
@@ -1651,7 +1647,6 @@ app.post("/api/soldier/:soldierId/upload/:type", authMiddleware, upload.single("
     const token = req.headers.authorization?.split(" ")[1];
     const url = `/api/soldier/${soldierId}/documents/${type}/${user.documents[type].length - 1}${token ? `?token=${token}` : ""}`;
 
-    console.log("[upload] Successfully uploaded:", { filename, url, index: user.documents[type].length - 1 });
     res.json({ filename, url, uploadedAt: newDoc.uploadedAt });
   } catch (err) {
     console.error("Upload error:", err);
@@ -1731,7 +1726,6 @@ app.get("/api/soldier/:soldierId/documents", authMiddleware, async (req, res) =>
       }
     }
 
-    console.log("[documents] Returning:", { hod: result.hod.length, interview: result.interview.length });
     res.json(result);
   } catch (err) {
     console.error("Get documents error:", err);
@@ -1848,7 +1842,6 @@ app.delete("/api/soldier/:soldierId/documents/:type/:index", authMiddleware, asy
     docs.splice(parseInt(index), 1);
     await user.save();
 
-    console.log(`[delete] Removed document ${type}[${index}] for soldier ${soldierId}`);
     res.json({ success: true });
   } catch (err) {
     console.error("Delete document error:", err);
@@ -1861,8 +1854,6 @@ app.patch("/api/soldier/:soldierId/documents/:type/:index", authMiddleware, asyn
   try {
     const { soldierId, type, index } = req.params;
     const { filename } = req.body;
-
-    console.log(`[patch] Updating filename for ${type}[${index}] to "${filename}"`);
 
     if (req.user.role !== "admin" && req.user.role !== "commander") {
       return res.status(403).json({ error: "Unauthorized" });
@@ -1890,7 +1881,6 @@ app.patch("/api/soldier/:soldierId/documents/:type/:index", authMiddleware, asyn
     docs[parseInt(index)].filename = filename;
     await user.save();
 
-    console.log(`[patch] Successfully updated filename`);
     res.json(docs[parseInt(index)]);
   } catch (err) {
     console.error("Update filename error:", err);
@@ -1903,8 +1893,6 @@ app.patch("/api/soldier/:soldierId/interview-note/:index", authMiddleware, async
   try {
     const { soldierId, index } = req.params;
     const { shimur, shipur } = req.body;
-
-    console.log(`[patch] Updating interview note for soldier ${soldierId}, index ${index}`);
 
     if (req.user.role !== "admin" && req.user.role !== "commander") {
       return res.status(403).json({ error: "Unauthorized" });
@@ -1937,7 +1925,6 @@ app.patch("/api/soldier/:soldierId/interview-note/:index", authMiddleware, async
     docs[parseInt(index)].note.shipur = shipur;
     await user.save();
 
-    console.log(`[patch] Successfully updated interview note`);
     res.json(docs[parseInt(index)]);
   } catch (err) {
     console.error("Update interview note error:", err);
@@ -1954,8 +1941,9 @@ const ensure = (obj, key, defVal) => {
 // Save (mark) booklet progress for current user
 app.post("/api/booklet-progress", authMiddleware, async (req, res) => {
   try {
-    const { category, episodeId, title, watched, quizAnswered } = req.body || {};
-    if (!category || !episodeId || !title) {
+    const { category, episodeId, title, name, watched, quizAnswered } = req.body || {};
+    const bookletTitle = title || name;
+    if (!category || !episodeId || !bookletTitle) {
       return res.status(400).json({ error: "missing_fields" });
     }
     const allowedCats = ["professional", "mikrahot"];
@@ -1964,28 +1952,33 @@ app.post("/api/booklet-progress", authMiddleware, async (req, res) => {
     }
 
     const user = await User.findById(req.user.userId);
-    if (!user) return res.status(404).json({ error: "user_not_found" });
+    if (!user) {
+      return res.status(404).json({ error: "user_not_found" });
+    }
 
     user.stats = user.stats || {};
     user.stats.bookletsProgress = user.stats.bookletsProgress || {};
     user.stats.bookletsProgress[category] = user.stats.bookletsProgress[category] || {};
     const key = String(episodeId);
 
-    const current = user.stats.bookletsProgress[category][key] || { name: title, watched: false, quizAnswered: false };
+    const current = user.stats.bookletsProgress[category][key] || { name: bookletTitle, watched: false, quizAnswered: false };
     user.stats.bookletsProgress[category][key] = {
-      name: title,
+      name: bookletTitle,
       watched: typeof watched === "boolean" ? watched : current.watched,
       quizAnswered: typeof quizAnswered === "boolean" ? quizAnswered : current.quizAnswered
     };
-
     await user.save();
+
+    // Fetch again to confirm
+    const updatedUser = await User.findById(req.user.userId);
+    "DB after save:", updatedUser.stats.bookletsProgress[category][key];
+
     return res.json(user.stats.bookletsProgress[category][key]);
   } catch (err) {
     console.error("booklet-progress save failed:", err);
     return res.status(500).json({ error: "server_error" });
   }
 });
-
 // Get booklet progress (mine or for a specific user - admin/commander)
 app.get("/api/booklet-progress", authMiddleware, async (req, res) => {
   try {
@@ -2015,6 +2008,11 @@ app.get("/api/booklet-progress", authMiddleware, async (req, res) => {
     if (!user) return res.status(404).json({ error: "user_not_found" });
 
     const bp = (user.stats && user.stats.bookletsProgress) || {};
+    "GET /api/booklet-progress for user", targetUserId, "->", {
+      professional: bp.professional,
+      mikrahot: bp.mikrahot
+    };
+
     return res.json({
       professional: bp.professional || {},
       mikrahot: bp.mikrahot || {}
@@ -2023,6 +2021,21 @@ app.get("/api/booklet-progress", authMiddleware, async (req, res) => {
     console.error("booklet-progress get failed:", err);
     return res.status(500).json({ error: "server_error" });
   }
+});
+
+app.post("/api/booklet-progress/reset", authMiddleware, async (req, res) => {
+  const user = await User.findById(req.user.userId);
+if (!(user.stats.bookletsProgress[category] instanceof Map)) {
+  user.stats.bookletsProgress[category] = new Map(Object.entries(user.stats.bookletsProgress[category] || {}));
+}
+user.stats.bookletsProgress[category].set(String(episodeId), {
+  name: bookletTitle,
+  watched: typeof watched === "boolean" ? watched : current.watched,
+  quizAnswered: typeof quizAnswered === "boolean" ? quizAnswered : current.quizAnswered
+});
+user.markModified("stats.bookletsProgress");
+  await user.save();
+  res.json({ ok: true });
 });
 
 app.listen(3001, () => {
