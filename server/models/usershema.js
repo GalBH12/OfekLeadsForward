@@ -1,5 +1,16 @@
 // models/User.ts
 import { Schema, model, Types } from "mongoose";
+import mongoose from "mongoose";
+
+// define a sub-schema for a booklet entry
+const BookletEntrySchema = new mongoose.Schema(
+  {
+    name: { type: String, default: "" },
+    watched: { type: Boolean, default: false },
+    quizAnswered: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
 
 const UserSchema = new Schema({
   email: { type: String, required: true, unique: true, index: true },
@@ -39,12 +50,17 @@ const UserSchema = new Schema({
   // statistics for profile display
   stats: {
     lastScores: {
-      professional: Number,
-      heritage: Number,
-      fitness: Number
+      professional: { type: Number, default: 0 },
+      mikrahot: { type: Number, default: 0 },
     },
     testsTaken: { type: Number, default: 0 },
-    lastTestAt: Date
+    lastTestAt: { type: Date },
+
+    // maps: episodeId -> BookletEntry
+    bookletsProgress: {
+      professional: { type: Map, of: BookletEntrySchema, default: {} },
+      mikrahot: { type: Map, of: BookletEntrySchema, default: {} },
+    },
   },
   // 👇 UPDATED: Support multiple documents as arrays
   documents: {
@@ -70,6 +86,6 @@ const UserSchema = new Schema({
       }
     }]
   }
-}, { timestamps: true });
+}, { timestamps: true, strict: true });
 
 export default model("User", UserSchema);

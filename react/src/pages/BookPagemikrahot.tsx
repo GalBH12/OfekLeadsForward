@@ -829,7 +829,7 @@ const episodes = [
         options: [
           "מחאה על הסכם השילומים.",
           "דרישה לשינוי גבולות.",
-          "תנאים סניטריים קשים, אבטלה גבוהה ותחושת קיטוב מול \"הדר כרמל\" העשירה (שורש סוציו-אקונומי).",
+          "תנאים סניטריים קשים, אבטלה גבוהה ותחושת קיטוב מול \"הדר כרמל\" העשירה (שורש סוציאליסטי).",
           "התנגדות להקמת הכור בדימונה."
         ],
         answer: 2
@@ -1109,6 +1109,7 @@ const BookPage: React.FC = () => {
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
   const [openQuestions, setOpenQuestions] = useState<number | null>(null);
   const [shuffledQuestions, setShuffledQuestions] = useState<any[] | null>(null);
+  const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
 
   const currentFile = openEpisode !== null
     ? episodes.find(ep => ep.id === openEpisode)?.file
@@ -1131,10 +1132,73 @@ const BookPage: React.FC = () => {
     }
   }, [openEpisode, isImage]);
 
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const fromLocal = localStorage.getItem("readEpisodes_mikrahot");
+    if (fromLocal) {
+      try {
+        const arr = JSON.parse(fromLocal) as number[];
+        if (Array.isArray(arr)) setReadEpisodes(new Set(arr));
+      } catch {}
+    }
+    if (!token) return;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/booklet-progress?mine=1", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const mik = data?.mikrahot || {};
+        const readIds = Object.entries(mik)
+          .filter(([, v]: any) => v && v.watched)
+          .map(([k]) => Number(k));
+        if (readIds.length) {
+          setReadEpisodes(new Set(readIds));
+          localStorage.setItem("readEpisodes_mikrahot", JSON.stringify(readIds));
+        }
+      } catch {}
+    })();
+  }, []);
+
+  const persistLocal = (setObj: Set<number>) => {
+    localStorage.setItem("readEpisodes_mikrahot", JSON.stringify(Array.from(setObj)));
+  };
+
   const handleOpenQuestions = (epId: number) => {
     const questions = episodes.find(ep => ep.id === epId)?.questions || [];
     setShuffledQuestions(shuffleQuestionOptions(questions));
     setOpenQuestions(epId);
+  };
+
+  const markEpisodeRead = (epId: number) => {
+    setReadEpisodes(prev => {
+      const next = new Set(prev);
+      next.add(epId);
+      persistLocal(next);
+      return next;
+    });
+
+    try {
+      const token = localStorage.getItem("token");
+      if (token) {
+        const ep = episodes.find(e => e.id === epId);
+        fetch("/api/booklet-progress", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            category: "mikrahot",
+            episodeId: epId,
+            title: ep?.title || `פרק ${epId}`,
+            watched: true
+          })
+        }).catch(() => {});
+      }
+    } catch {}
   };
 
   return (
@@ -1149,35 +1213,67 @@ const BookPage: React.FC = () => {
                 padding: "16px 24px",
                 fontSize: "1.2em",
                 borderRadius: 8,
-              border: "1px solid #8e44ad",
-              background: "#f8f8ff",
-              color: "#8e44ad",
-              cursor: "pointer",
-              width: "100%",
-              maxWidth: 350
-            }}
+                border: "1px solid #8e44ad",
+                background: "#f8f8ff",
+                color: "#8e44ad",
+                cursor: "pointer",
+                width: "100%",
+                maxWidth: 350
+              }}
               onClick={() => setOpenEpisode(ep.id)}
             >
               {ep.title}
             </button>
             {ep.questions && (
-              <button
-                style={{
-                  flex: 1,
-                  padding: "42px 0px",
-                  fontSize: "1.2em",
-                  borderRadius: 8,
-                  border: "1px solid #27ae60",
-                  background: "#eaffea",
-                  color: "#27ae60",
-                  cursor: "pointer",
-                  width: "100%",
-                  maxWidth: 350
-                }}
-                onClick={() => handleOpenQuestions(ep.id)}
-              >
-                שאלות
-              </button>
+              readEpisodes.has(ep.id) ? (
+                <button
+                  style={{
+                    flex: 1,
+                    padding: "16px 0px",
+                    fontSize: "1.2em",
+                    borderRadius: 8,
+                    border: "1px solid #27ae60",
+                    background: "#eaffea",
+                    color: "#27ae60",
+                    cursor: "pointer",
+                    width: "100%",
+                    maxWidth: 350
+                  }}
+                  onClick={() => handleOpenQuestions(ep.id)}
+                >
+                  שאלות
+                </button>
+              ) : (
+                <label
+                    style={{
+                      flex: 1,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      padding: "16px 0px",
+                      fontSize: "1.2em",
+                      borderRadius: 8,
+                      border: "1px solid #2980b9",
+                      background: "#f8f8ff",
+                      color: "#2980b9",
+                      cursor: "pointer",
+                      width: "100%",
+                      maxWidth: 350,
+                      userSelect: "none"
+                    }}
+                  title="סמן כדי לפתוח את השאלות"
+                >
+                  <input
+                    type="checkbox"
+                    onChange={e => {
+                      if (e.target.checked) markEpisodeRead(ep.id);
+                    }}
+                    style={{ transform: "scale(1.2)" }}
+                  />
+                  <span>קראתי</span>
+                </label>
+              )
             )}
           </div>
         ))}

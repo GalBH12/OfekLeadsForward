@@ -4,6 +4,7 @@ import SoldierCard from "../components/SoldierCard";
 import SoldierModal from "../components/SoldierModal";
 import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
 import ReactDOM from "react-dom";
+import StatisticsofSoldiers from "./StatisticsofSoldiers ";
 
 interface UnitProfilesPageProps {
   unitId: string;
@@ -19,6 +20,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
   const [loading, setLoading] = useState(true);
   const [modalLoading, setModalLoading] = useState(false);
   const [showSoldierTests, setShowSoldierTests] = useState(false); // new
+  const [activeTab, setActiveTab] = useState<"unit" | "stats">("unit");
 
   // compute viewer info synchronously (try localStorage.user then token) so UI shows immediately
   const getInitialViewer = () => {
@@ -349,114 +351,205 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
         </div>
       )}
        <div>
-         <h2 style={{ marginTop: 35 /*adjust px as needed*/ }}>חיילי היחידה</h2>
-         {/* Search bar for admin or commander of this unit */}
-         {canSearch && (
-           <input
-             type="text"
-             placeholder="חפש לפי שם או מסגרת"
-             value={search}
-             onChange={event => setSearch(event.target.value)}
-             style={{
-               marginBottom: 16,
-               padding: "8px 12px",
-               borderRadius: 6,
-               border: "1px solid #ccc",
-               width: 220
-             }}
-           />
-         )}
+         {/* Tab Switcher */}
+         <div style={{ direction: "rtl", margin: "24px 0 28px 0", display: "flex", justifyContent: "center" }}>
+          <div
+            style={{
+              direction: "ltr",            // NEW: fixes indicator alignment
+              position: "relative",
+              display: "inline-flex",
+              border: "2px solid #3498db",
+              borderRadius: 48,
+              background: "linear-gradient(145deg,#f2f9ff,#e9f4fd)",
+              overflow: "hidden",
+              boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+              userSelect: "none"
+            }}
+          >
+            {/* Indicator */}
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                width: "50%",
+                background: "linear-gradient(135deg,#3498db,#2679b1)",
+                borderRadius: 44,
+                transform: activeTab === "unit" ? "translateX(0%)" : "translateX(100%)",
+                transition: "transform .45s cubic-bezier(.65,.05,.36,1)",
+                boxShadow: "inset 0 0 10px rgba(255,255,255,0.25)"
+              }}
+            />
+            <button
+              onClick={() => setActiveTab("unit")}
+              style={{
+                position: "relative",
+                zIndex: 2,
+                background: "none",
+                border: "none",
+                padding: "14px 34px",
+                fontSize: 15,
+                fontWeight: 600,
+                cursor: "pointer",
+                color: activeTab === "unit" ? "#fff" : "#1f4e68",
+                letterSpacing: ".5px",
+                transition: "color .35s",
+                minWidth: 140
+              }}
+              aria-selected={activeTab === "unit"}
+            >
+              חיילי היחידה
+            </button>
+            <button
+              onClick={() => setActiveTab("stats")}
+              style={{
+                position: "relative",
+                zIndex: 2,
+                background: "none",
+                border: "none",
+                padding: "14px 34px",
+                fontSize: 15,
+                fontWeight: 600,
+                cursor: "pointer",
+                color: activeTab === "stats" ? "#fff" : "#1f4e68",
+                letterSpacing: ".5px",
+                transition: "color .35s",
+                minWidth: 140
+              }}
+              aria-selected={activeTab === "stats"}
+            >
+              נתוני החיילים
+            </button>
+          </div>
+        </div>
 
-         {/* rendering of grouped soldiers */}
-         {searchTrim ? (
-           isSearchingUnit ? (
-             // show grouped view for matched units (full unit content)
-             matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
-           ) : (
-             // show flat grid of matched soldiers (exclude commanders/admin)
-             searchResults.length === 0 ? (
-               <div>לא נמצאו חיילים בשם זה.</div>
-             ) : (
-               <div style={{
-                 display: "grid",
-                 gridTemplateColumns: "repeat(2, 1fr)",
-                 gap: 16,
-                 marginBottom: 24
-               }}>
-                 {searchResults.map(resultSoldier => (
-                   <div
-                     key={resultSoldier._id}
-                     style={{
-                       border: "1px solid #eee",
-                       padding: 8,
-                       borderRadius: 8,
-                       cursor: "pointer",
-                       textAlign: "center",
-                     }}
-                     onClick={() => openSoldier(resultSoldier)}
-                   >
-                     {renderAvatar(resultSoldier)}
-                     <div style={{ marginTop: 8 }}><strong>{resultSoldier.displayName}</strong></div>
-                     <div style={{ fontSize: 12, color: "#888" }}>{resultSoldier.unitId}</div>
-                   </div>
-                 ))}
-               </div>
-             )
-           )
-         ) : (
-           // no search -> original grouped display (filteredGroupedSoldiers)
-           Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
-         )}
+        {/* Tab Content */}
+        {activeTab === "unit" ? (
+          // ...existing unit soldiers rendering...
+          <>
+            <h2 style={{ marginTop: 35 }}>חיילי היחידה</h2>
+            {/* Search bar for admin or commander of this unit */}
+            {canSearch && (
+              <input
+                type="text"
+                placeholder="חפש לפי שם או מסגרת"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                style={{
+                  marginBottom: 16,
+                  padding: "8px 12px",
+                  borderRadius: 6,
+                  border: "1px solid #ccc",
+                  width: 220
+                }}
+              />
+            )}
 
-         {/* Soldier details modal/page */}
-         {selectedSoldier && (
-           <>
-             <SoldierModal
-               soldier={selectedSoldier}
-               onClose={() => setSelectedSoldier(null)}
-               onDocUploaded={(type: "hod" | "interview", entry: DocEntry) => {
-                 if (!selectedSoldier?._id) return;
-                 handleDocUploaded(selectedSoldier._id, type, entry);
-               }}
-               extraActions={
-                 <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
-                   <button
-                     className="btn primary"
-                     onClick={() => setShowSoldierTests(true)}
-                     aria-label="Open professional tests for soldier"
-                   >
-                     תוצאות מבחנים מקצועיים
-                   </button>
-                 </div>
-               }
-             />
-
-             {/* modal for soldier tests */}
-             {showSoldierTests && selectedSoldier &&
-               ReactDOM.createPortal(
-                <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    background: "rgba(0,0,0,0.6)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    zIndex: 30000,
-                    padding: 20,
-                    direction: "rtl",
-                  }}
-                >
-                  <div style={{ width: "min(1100px,96%)", maxHeight: "90vh", overflow: "auto", background: "#fff", borderRadius: 10 }}>
-                    <ProfessionalTestsResultsPage userId={selectedSoldier._id} displayName={selectedSoldier.displayName} onClose={() => setShowSoldierTests(false)} />
+            {/* rendering of grouped soldiers */}
+            {searchTrim ? (
+              isSearchingUnit ? (
+                // show grouped view for matched units (full unit content)
+                matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
+              ) : (
+                // show flat grid of matched soldiers (exclude commanders/admin)
+                searchResults.length === 0 ? (
+                  <div>לא נמצאו חיילים בשם זה.</div>
+                ) : (
+                  <div style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, 1fr)",
+                    gap: 16,
+                    marginBottom: 24
+                  }}>
+                    {searchResults.map(resultSoldier => (
+                      <div
+                        key={resultSoldier._id}
+                        style={{
+                          border: "1px solid #eee",
+                          padding: 8,
+                          borderRadius: 8,
+                          cursor: "pointer",
+                          textAlign: "center",
+                        }}
+                        onClick={() => openSoldier(resultSoldier)}
+                      >
+                        {renderAvatar(resultSoldier)}
+                        <div style={{ marginTop: 8 }}><strong>{resultSoldier.displayName}</strong></div>
+                        <div style={{ fontSize: 12, color: "#888" }}>{resultSoldier.unitId}</div>
+                      </div>
+                    ))}
                   </div>
-                </div>,
-                document.body
+                )
               )
-            }
-           </>
-         )}
-       </div>
+            ) : (
+              // no search -> original grouped display (filteredGroupedSoldiers)
+              Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
+            )}
+
+            {/* Soldier details modal/page */}
+            {selectedSoldier && (
+              <>
+                <SoldierModal
+                  soldier={selectedSoldier}
+                  onClose={() => setSelectedSoldier(null)}
+                  onDocUploaded={(type: "hod" | "interview", entry: DocEntry) => {
+                    if (!selectedSoldier?._id) return;
+                    handleDocUploaded(selectedSoldier._id, type, entry);
+                  }}
+                  extraActions={
+                    <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+                      <button
+                        className="btn primary"
+                        onClick={() => setShowSoldierTests(true)}
+                        aria-label="Open professional tests for soldier"
+                      >
+                        תוצאות מבחנים מקצועיים
+                      </button>
+                    </div>
+                  }
+                />
+
+                {/* modal for soldier tests */}
+                {showSoldierTests && selectedSoldier &&
+                  ReactDOM.createPortal(
+                   <div
+                     style={{
+                       position: "fixed",
+                       inset: 0,
+                       background: "rgba(0,0,0,0.6)",
+                       display: "flex",
+                       alignItems: "center",
+                       justifyContent: "center",
+                       zIndex: 30000,
+                       padding: 20,
+                       direction: "rtl",
+                     }}
+                   >
+                     <div style={{ width: "min(1100px,96%)", maxHeight: "90vh", overflow: "auto", background: "#fff", borderRadius: 10 }}>
+                       <ProfessionalTestsResultsPage userId={selectedSoldier._id} displayName={selectedSoldier.displayName} onClose={() => setShowSoldierTests(false)} />
+                     </div>
+                   </div>,
+                   document.body
+                 )
+               }
+              </>
+            )}
+          </>
+        ) : (
+          // Statistics Table
+          <StatisticsofSoldiers
+            soldiers={soldiers}
+            currentUser={{
+              isAdmin: isAdmin || viewerRole === "admin",
+              unit: viewerUnitId || unitId,
+            }}
+            episodes={[]} // מערך כל הפרקים
+          />
+        )}
+
+        {/* ...modal code stays outside the tab switch... */}
+      </div>
     </>
   );
 };

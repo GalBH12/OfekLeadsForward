@@ -11,6 +11,13 @@ export interface DocEntry {
 }
 
 export interface Soldier {
+  booklets: number;
+  courses: number;
+  professionalTests: number;
+  interviews: number;
+  sportsScores: never[];
+  mikraotScores: never[];
+  professionalScores: never[];
   // motivationForm holds answers keyed by question id (optional)
   motivationForm?: Record<string, any>;
   _id?: string;
