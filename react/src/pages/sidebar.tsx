@@ -42,88 +42,92 @@ const Sidebar: React.FC<SidebarProps> = ({
         zIndex: 100
       }}>
         {/* פעמון בשמאל */}
-        <button
-          style={{
-            position: "absolute",
-            left: 16,
-            top: "50%",
-            transform: "translateY(-50%)",
-            background: "none",
-            border: "none",
-            cursor: "pointer"
-          }}
-          onClick={onShowNotifications}
-          aria-label="התראות"
-        >
-          <FaBell style={{ fontSize: "1.7em", color: "#e74c3c" }} />
-          {notificationCount > 0 && (
-            <span style={{
+        {!isAdmin && (
+          <button
+            style={{
               position: "absolute",
-              top: -4,
-              right: -12,
-              background: "#e74c3c",
-              color: "#fff",
-              borderRadius: "50%",
-              padding: "2px 7px",
-              fontSize: "0.9em",
-              fontWeight: "bold"
-            }}>
-              {notificationCount}
-            </span>
-          )}
-        </button>
+              left: 16,
+              top: "50%",
+              transform: "translateY(-50%)",
+              background: "none",
+              border: "none",
+              cursor: "pointer"
+            }}
+            onClick={onShowNotifications}
+            aria-label="התראות"
+          >
+            <FaBell style={{ fontSize: "1.7em", color: "#e74c3c" }} />
+            {notificationCount > 0 && (
+              <span style={{
+                position: "absolute",
+                top: -4,
+                right: -12,
+                background: "#e74c3c",
+                color: "#fff",
+                borderRadius: "50%",
+                padding: "2px 7px",
+                fontSize: "0.9em",
+                fontWeight: "bold"
+              }}>
+                {notificationCount}
+              </span>
+            )}
+          </button>
+        )}
         {/* מרכז: חוברת מקראות וחוברת מקצועי */}
-        <div style={{
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100%",
-          gap: 16
-        }}>
-          {/* חוברת מקראות - עכשיו בצד שמאל */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <button
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer"
-              }}
-              onClick={onShowBookPage}
-              aria-label="חוברת מקראות"
-            >
-              <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
-            </button>
-            <span style={{
-              fontSize: "0.9em",
-              color: "#8e44ad",
-              marginTop: -10
-            }}>
-              חוברת מקראות ישראל
-            </span>
+        {!(isAdmin || isCommander) && (
+          <div style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            gap: 16
+          }}>
+            {/* חוברת מקראות */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <button
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer"
+                }}
+                onClick={onShowBookPage}
+                aria-label="חוברת מקראות"
+              >
+                <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
+              </button>
+              <span style={{
+                fontSize: "0.9em",
+                color: "#8e44ad",
+                marginTop: -10
+              }}>
+                חוברת מקראות ישראל
+              </span>
+            </div>
+            {/* חוברת מקצועי */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <button
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer"
+                }}
+                onClick={onShowProfessionalBookPage}
+                aria-label="חוברת מקצועית"
+              >
+                <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
+              </button>
+              <span style={{
+                fontSize: "0.9em",
+                color: "#2980b9",
+                marginTop: -10
+              }}>
+                חוברת מקצועית
+              </span>
+            </div>
           </div>
-          {/* חוברת מקצועי - עכשיו בצד ימין */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <button
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer"
-              }}
-              onClick={onShowProfessionalBookPage} // <-- use the new prop
-              aria-label="חוברת מקצועית"
-            >
-              <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
-            </button>
-            <span style={{
-              fontSize: "0.9em",
-              color: "#2980b9",
-              marginTop: -10
-            }}>
-              חוברת מקצועית
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Footer buttons */}

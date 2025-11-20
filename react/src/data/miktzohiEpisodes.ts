@@ -1,4 +1,4 @@
-export const episodes = [
+export const episodesProfessional = [
   {
     id: 1,
     title: "פרק 1: תחקיר",

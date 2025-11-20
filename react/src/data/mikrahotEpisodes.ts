@@ -1,4 +1,4 @@
-export const episodes = [
+export const episodesMikrahot = [
   {
     id: 1,
     title: "פרק 1: ישראל תעודת זהות",

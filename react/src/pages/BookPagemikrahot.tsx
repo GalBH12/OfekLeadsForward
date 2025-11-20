@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import PdfViewer from "../components/PdfViewer";
 import QuestionsModal from "../components/QuestionModal";
 import { shuffleArray } from "../utils/shuffle";
-import { episodes } from "../data/mikrahotEpisodes";
+import { episodesMikrahot } from "../data/mikrahotEpisodes";
 
 const BookPage: React.FC = () => {
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
@@ -11,7 +11,7 @@ const BookPage: React.FC = () => {
   const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
 
   const currentFile = openEpisode !== null
-    ? episodes.find(ep => ep.id === openEpisode)?.file
+    ? episodesMikrahot.find(ep => ep.id === openEpisode)?.file
     : null;
 
   const isPdf = currentFile && currentFile.toLowerCase().endsWith(".pdf");
@@ -66,7 +66,7 @@ const BookPage: React.FC = () => {
   };
 
   const handleOpenQuestions = (epId: number) => {
-    const questions = episodes.find(ep => ep.id === epId)?.questions || [];
+    const questions = episodesMikrahot.find(ep => ep.id === epId)?.questions || [];
     setShuffledQuestions(shuffleQuestionOptions(questions));
     setOpenQuestions(epId);
   };
@@ -82,20 +82,22 @@ const BookPage: React.FC = () => {
     try {
       const token = localStorage.getItem("token");
       if (token) {
-        const ep = episodes.find(e => e.id === epId);
-        fetch("/api/booklet-progress", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            category: "mikrahot",
-            episodeId: epId,
-            name: ep?.title || `פרק ${epId}`,
-            watched: true
-          })
-        }).catch(() => {});
+        const ep = episodesMikrahot.find(e => e.id === epId);
+        if (ep) {
+          fetch("/api/booklet-progress", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              category: "mikrahot",
+              episodeId: ep.id,
+              name: ep.title || `פרק ${epId}`,
+              watched: true
+            })
+          }).catch(() => {});
+        }
       }
     } catch {}
   };
@@ -104,7 +106,7 @@ const BookPage: React.FC = () => {
     <div style={{ padding: "80px 16px 80px 16px", textAlign: "center" }}>
       <h2>ספר המקראות</h2>
       <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center" }}>
-        {episodes.map(ep => (
+        {episodesMikrahot.map(ep => (
           <div key={ep.id} style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", maxWidth: 350 }}>
             <button
               style={{
@@ -182,6 +184,8 @@ const BookPage: React.FC = () => {
       {openQuestions !== null && shuffledQuestions && (
         <QuestionsModal
           questions={shuffledQuestions!}
+          episodeId={openQuestions}
+          category="mikrahot"
           onClose={() => {
             setOpenQuestions(null);
             setShuffledQuestions(null);
@@ -225,6 +229,25 @@ const BookPage: React.FC = () => {
           />
         </div>
       )}
+
+    {/*  <button
+        style={{
+          marginTop: 24,
+          padding: "12px 24px",
+          borderRadius: 8,
+          border: "1px solid #c00",
+          background: "#fff0f0",
+          color: "#c00",
+          fontWeight: 600,
+          cursor: "pointer"
+        }}
+        onClick={() => {
+          localStorage.removeItem("readEpisodes_mikrahot");
+          setReadEpisodes(new Set());
+        }}
+      >
+        אפס קראתי
+      </button> */}
     </div>
   );
 };

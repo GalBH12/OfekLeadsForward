@@ -1188,7 +1188,7 @@ app.get("/api/mikrahot-tests", authMiddleware, async (req, res) => {
 
     // return current user's tests (newest first)
     if (mine === "1" || mine === "true") {
-      const tests = await MikrahotTest.find({ userId: req.user.userId }).sort({ createdAt: -1 });
+      const tests = await MikrahotTest.find({ userId: req.user.userId }).sort({ createdAt: -1 }).lean();
       return res.json(tests);
     }
 

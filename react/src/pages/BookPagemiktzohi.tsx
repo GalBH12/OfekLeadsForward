@@ -3,7 +3,7 @@ import PdfViewer from "../components/PdfViewer";
 import SilentMapGame from "../components/SilentMapGame";
 import QuestionsModal from "../components/QuestionModal";
 import { shuffleArray } from "../utils/shuffle";
-import { episodes } from "../data/miktzohiEpisodes";
+import { episodesProfessional } from "../data/miktzohiEpisodes";
 
 const BookPage: React.FC = () => {
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
@@ -11,6 +11,8 @@ const BookPage: React.FC = () => {
   const [openQuestions, setOpenQuestions] = useState<number | null>(null);
   const [shuffledQuestions, setShuffledQuestions] = useState<any[] | null>(null);
   const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
+
+  const episodes = episodesProfessional;
 
   const currentFile = openEpisode !== null
     ? episodes.find(ep => ep.id === openEpisode)?.file
@@ -88,19 +90,21 @@ const BookPage: React.FC = () => {
       const token = localStorage.getItem("token");
       if (token) {
         const ep = episodes.find(e => e.id === epId);
-        fetch("/api/booklet-progress", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            category: "professional",
-            episodeId: epId,
-            title: ep?.title || `פרק ${epId}`,
-            watched: true
-          })
-        }).catch(() => {});
+        if (ep) {
+          fetch("/api/booklet-progress", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              category: "professional",
+              episodeId: ep.id,
+              title: ep.title || `פרק ${epId}`,
+              watched: true
+            })
+          }).catch(() => {});
+        }
       }
     } catch {}
   };
@@ -259,11 +263,11 @@ const BookPage: React.FC = () => {
       {openQuestions !== null && shuffledQuestions && (
         <QuestionsModal
           questions={shuffledQuestions!}
+          episodeId={openQuestions}
           onClose={() => {
             setOpenQuestions(null);
             setShuffledQuestions(null);
-          }}
-        />
+          } } category={"professional"}        />
       )}
     </>
   );

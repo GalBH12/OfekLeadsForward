@@ -5,8 +5,8 @@ import SoldierModal from "../components/SoldierModal";
 import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
 import ReactDOM from "react-dom";
 import StatisticsofSoldiers from "./StatisticsofSoldiers ";
-import { episodesProfessional } from "../data/episodesProfessional";
-import { episodesMikrahot } from "../data/episodesMikrahot";
+import { episodesProfessional } from "../data/miktzohiEpisodes";
+import { episodesMikrahot } from "../data/mikrahotEpisodes";
 
 interface UnitProfilesPageProps {
   unitId: string;
@@ -500,8 +500,18 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                   isAdmin: isAdmin || viewerRole === "admin",
                   unit: viewerUnitId || unitId,
                 }}
-                episodesProfessional={episodesProfessional.map(e => ({ ...e, id: String(e.id) }))}
-                episodesMikrahot={episodesMikrahot.map(e => ({ ...e, id: String(e.id) }))}
+                episodesProfessional={episodesProfessional.map(e => ({
+                  ...e,
+                  id: String(e.id),
+                  name: e.title,
+                  questions: e.questions ? JSON.stringify(e.questions) : ""
+                }))}
+                episodesMikrahot={episodesMikrahot.map(e => ({
+                  ...e,
+                  id: String(e.id),
+                  name: e.title,
+                  questions: e.questions ? JSON.stringify(e.questions) : ""
+                }))}
               />
             </>
           ) : (

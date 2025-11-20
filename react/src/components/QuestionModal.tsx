@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { episodesProfessional } from "../data/miktzohiEpisodes";
+import { episodesMikrahot } from "../data/mikrahotEpisodes";
 
-function QuestionsModal({ questions, onClose }: { questions: any[]; onClose: () => void }) {
+function QuestionsModal({ questions, onClose, episodeId, category }: { questions: any[]; onClose: () => void; episodeId: number | string; category: string }) {
   // Prevent background scroll when modal is open
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -32,6 +34,35 @@ function QuestionsModal({ questions, onClose }: { questions: any[]; onClose: () 
     }
     // בסיום המבחן לא לעשות כלום
   }, [showResult, current, questions.length, selected]);
+
+  const markQuizAnswered = async () => {
+    const token = localStorage.getItem("token");
+    if (!token || !episodeId) return;
+    // מצא את שם הפרק לפי id
+    let episodeTitle = "";
+    if (category === "professional") {
+      const ep = episodesProfessional.find((e: any) => String(e.id) === String(episodeId));
+      episodeTitle = ep?.title || `פרק ${episodeId}`;
+    } else if (category === "mikrahot") {
+      const ep = episodesMikrahot.find((e: any) => String(e.id) === String(episodeId));
+      episodeTitle = ep?.title || `פרק ${episodeId}`;
+    }
+    try {
+      await fetch("/api/booklet-progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          category,
+          episodeId,
+          title: episodeTitle,
+          quizAnswered: true
+        })
+      });
+    } catch {}
+  };
 
   if (!questions || questions.length === 0) {
     return (
@@ -309,13 +340,13 @@ function QuestionsModal({ questions, onClose }: { questions: any[]; onClose: () 
                     cursor: "pointer"
                   }}
                   onClick={() => {
-                    // שמור את התשובה האחרונה וסיים
                     setAnswers(ans => {
                       const next = [...ans];
                       next[current] = selected;
                       return next;
                     });
                     setFinished(true);
+                    markQuizAnswered();
                   }}
                 >
                   סיים מבחן

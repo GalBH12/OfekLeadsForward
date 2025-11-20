@@ -7,6 +7,7 @@ interface Booklet {
   quizAnswered: boolean;
 }
 interface SoldierStats {
+  [x: string]: any;
   id: string | number;
   name: string;
   unit: string;
@@ -15,6 +16,8 @@ interface SoldierStats {
   sportsScores: number[];
   mikraotScores: number[];
   professionalScores: number[];
+  mikraotTests?: { date?: string; createdAt?: string }[];
+  professionalTests?: { date?: string; createdAt?: string }[];
 }
 
 interface Episode {
@@ -35,8 +38,8 @@ const avg = (arr: number[]) =>
   arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
 const calcTotal = (soldier: SoldierStats) => {
+  // חישוב ממוצע רק של מקראות ומקצועיים
   const allScores = [
-    ...soldier.sportsScores,
     ...soldier.mikraotScores,
     ...soldier.professionalScores,
   ];
@@ -88,18 +91,24 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
               const prog = await progRes.json();
               const professional = typeof prog?.professional === "object" && prog.professional !== null ? prog.professional : {};
               const mikrahot = typeof prog?.mikrahot === "object" && prog.mikrahot !== null ? prog.mikrahot : {};
-              booklets = Object.entries(professional).map(([id, b]: [string, any]) => ({
-                id: Number(id),
-                name: b.name || "",
-                watched: !!b.watched,
-                quizAnswered: !!b.quizAnswered
-              }));
-              mikraotBooklets = Object.entries(mikrahot).map(([id, b]: [string, any]) => ({
-                id: Number(id),
-                name: b.name || "",
-                watched: !!b.watched,
-                quizAnswered: !!b.quizAnswered
-              }));
+              booklets = Object.entries(professional).map(([id, b]) => {
+                const booklet = b as { name?: string; watched?: boolean; quizAnswered?: boolean };
+                return {
+                  id: Number(id),
+                  name: booklet.name || "",
+                  watched: !!booklet.watched,
+                  quizAnswered: !!booklet.quizAnswered
+                };
+              });
+              mikraotBooklets = Object.entries(mikrahot).map(([id, b]: [string, any]) => {
+                const booklet = b as { name?: string; watched?: boolean; quizAnswered?: boolean };
+                return {
+                  id: Number(id),
+                  name: booklet.name || "",
+                  watched: !!booklet.watched,
+                  quizAnswered: !!booklet.quizAnswered
+                };
+              });
             }
           } catch { /* ignore */ }
 
@@ -112,6 +121,8 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             sportsScores,
             mikraotScores,
             professionalScores,
+            professionalTests: profTests,
+            mikraotTests: mikraTests,
           });
         } catch (err) {
           // אפשר להוסיף טיפול בשגיאות
@@ -242,17 +253,31 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                           );
                         })}
                       </td>
-                      <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", whiteSpace: "nowrap" }}>
-                        גבוה: {s.sportsScores.length ? Math.max(...s.sportsScores) : "-"}<br />
-                        ממוצע: {s.sportsScores.length ? avg(s.sportsScores).toFixed(1) : "-"}
+                      <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", whiteSpace: "nowrap", fontWeight: 600 }}>
+                        {s.sportsScores.length
+                          ? (Math.max(...s.sportsScores) >= PASS_GRADE
+                              ? <span style={{ color: "#1b7e3c" }}>עבר</span>
+                              : <span style={{ color: "#b20909" }}>לא עבר</span>)
+                          : "-"}
                       </td>
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", whiteSpace: "nowrap" }}>
-                        גבוה: {s.mikraotScores.length ? Math.max(...s.mikraotScores) : "-"}<br />
-                        ממוצע: {s.mikraotScores.length ? avg(s.mikraotScores).toFixed(1) : "-"}
+                        הציון הכי טוב: {s.mikraotScores.length ? Math.max(...s.mikraotScores) : "-"}<br />
+                        ממוצע כולל: {s.mikraotScores.length ? avg(s.mikraotScores).toFixed(1) : "-"}
+                        <br />
+                        {/* חדש: מספר מבחנים */}
+                        מספר מבחנים: {s.mikraotScores.length}<br />
+                        {/* חדש: תאריך מבחן אחרון */}
+                        {s.mikraotTests && s.mikraotTests.length
+                          ? <>תאריך אחרון: {new Date(Math.max(...s.mikraotTests.map((t: any) => new Date(t.createdAt || t.date).getTime()))).toLocaleDateString("he-IL")}</>
+                          : null}
                       </td>
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", whiteSpace: "nowrap" }}>
-                        גבוה: {s.professionalScores.length ? Math.max(...s.professionalScores) : "-"}<br />
-                        ממוצע: {s.professionalScores.length ? avg(s.professionalScores).toFixed(1) : "-"}
+                        הציון הכי טוב: {s.professionalScores.length ? Math.max(...s.professionalScores) : "-"}<br />
+                        ממוצע כולל: {s.professionalScores.length ? avg(s.professionalScores).toFixed(1) : "-"}<br />
+                        מספר מבחנים: {s.professionalScores.length}<br />
+                        {s.professionalTests && s.professionalTests.length
+                          ? <>תאריך אחרון: {new Date(Math.max(...s.professionalTests.map((t: any) => new Date(t.createdAt || t.date).getTime()))).toLocaleDateString("he-IL")}</>
+                          : null}
                       </td>
                       <td style={{ border: "1px solid #e2e6ea", padding: "6px 10px", fontWeight: 600 }}>
                         {total ? total.toFixed(1) : "-"}
@@ -262,10 +287,15 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                           border: "1px solid #e2e6ea",
                           padding: "6px 10px",
                           fontWeight: 600,
-                          color: total >= PASS_GRADE ? "#1b7e3c" : "#b20909"
+                          color:
+                            total >= PASS_GRADE && s.sportsScores.length && Math.max(...s.sportsScores) >= PASS_GRADE
+                              ? "#1b7e3c"
+                              : "#b20909"
                         }}
                       >
-                        {total >= PASS_GRADE ? "עבר" : "לא עבר"}
+                        {(total >= PASS_GRADE && s.sportsScores.length && Math.max(...s.sportsScores) >= PASS_GRADE)
+                          ? "עבר"
+                          : "לא עבר"}
                       </td>
                     </tr>
                   );
