@@ -429,11 +429,24 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
 
         {/* Tab Content */}
         {activeTab === "unit" ? (
-          // ...existing unit soldiers rendering...
           <>
             <h2 style={{ marginTop: 35 }}>חיילי היחידה</h2>
-            {/* הסר מכאן את שורת החיפוש */}
-            {/* ...rest of unit tab code... */}
+            {canSearch && (
+              <input
+                type="text"
+                placeholder="חפש לפי שם או מסגרת"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                style={{
+                  marginBottom: 16,
+                  padding: "8px 12px",
+                  borderRadius: 6,
+                  border: "1px solid #ccc",
+                  width: 220
+                }}
+              />
+            )}
+            {/* ...שאר הקוד של הטאב... */}
             {searchTrim ? (
               isSearchingUnit ? (
                 // show grouped view for matched units (full unit content)
@@ -478,22 +491,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
           // Statistics Table
           (isAdmin || viewerRole === "admin" || viewerRole === "commander") ? (
             <>
-              {/* הוסף כאן את שורת החיפוש */}
-              {canSearch && (
-                <input
-                  type="text"
-                  placeholder="חפש לפי שם או מסגרת"
-                  value={search}
-                  onChange={event => setSearch(event.target.value)}
-                  style={{
-                    marginBottom: 16,
-                    padding: "8px 12px",
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    width: 220
-                  }}
-                />
-              )}
+              {/* כאן אל תשים את ה-input! */}
               <StatisticsofSoldiers
                 soldiers={soldiers}
                 currentUser={{

@@ -1,4 +1,9 @@
 import React, { useEffect, useState, } from "react";
+import {
+  PieChart, Pie, Cell, 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend
+} from "recharts";
+import { ResponsiveContainer } from "recharts";
 
 interface Booklet {
   id: number;
@@ -54,6 +59,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
 }) => {
   const [stats, setStats] = useState<SoldierStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState(""); // New state for search term
 
   useEffect(() => {
     // שלוף מבחנים לכל חייל
@@ -141,8 +147,12 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     ? stats
     : stats.filter((s) => s.unit === currentUser.unit);
 
-  // מיון לפי מסגרת (unit)
-  const grouped = visibleSoldiers.reduce<Record<string, SoldierStats[]>>((acc, s) => {
+  const filteredSoldiers = visibleSoldiers.filter(s =>
+    s.name.toLowerCase().includes(search.toLowerCase()) ||
+    s.unit.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const grouped = filteredSoldiers.reduce<Record<string, SoldierStats[]>>((acc, s) => {
     if (!acc[s.unit]) acc[s.unit] = [];
     acc[s.unit].push(s);
     return acc;
@@ -151,10 +161,195 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   // סדר מסגרות אלפביתי
   const sortedUnits = Object.keys(grouped).sort();
 
+  // Pie: מבחני ספורט - עבר/לא עבר
+  const sportPassed = stats.filter(s => s.sportsScores.length && Math.max(...s.sportsScores) >= PASS_GRADE).length;
+  const sportFailed = stats.length - sportPassed;
+  const sportPieData = [
+    { name: "עברו ספורט", value: sportPassed },
+    { name: "לא עברו ספורט", value: sportFailed }
+  ];
+
+  // Pie: עבר רף כולל
+  const totalPassed = stats.filter(s =>
+    calcTotal(s) >= PASS_GRADE &&
+    s.sportsScores.length &&
+    Math.max(...s.sportsScores) >= PASS_GRADE
+  ).length;
+  const totalFailed = stats.length - totalPassed;
+  const passPieData = [
+    { name: "עברו רף", value: totalPassed },
+    { name: "לא עברו רף", value: totalFailed }
+  ];
+
+  // Bar: ממוצע מקראות ומקצועיים לכל חייל
+  const barData = stats.map(s => ({
+    name: s.name,
+    מקראות: Number(avg(s.mikraotScores).toFixed(1)),
+    מקצועיים: Number(avg(s.professionalScores).toFixed(1)),
+    "ציון כולל": Number(calcTotal(s).toFixed(1))
+  }));
+
+  // גרף עמודות: כמה קראו/לא קראו כל חוברת מקצועית
+  const bookletReadBarData = episodesProfessional.map((ep, idx) => {
+    const read = stats.filter(s =>
+      s.booklets.some(b => String(b.id) === String(ep.id) && b.watched)
+    ).length;
+    const unread = stats.length - read;
+    return {
+      name: `פרק ${idx + 1}`,
+      קראו: read,
+      "לא קראו": unread
+    };
+  });
+
+  // גרף עמודות: כמה צפו/לא צפו בכל חוברת מקראות ישראל
+  const mikrahotReadBarData = episodesMikrahot.map((ep, idx) => {
+    const read = stats.filter(s =>
+      s.mikraotBooklets.some(b => String(b.id) === String(ep.id) && b.watched)
+    ).length;
+    const unread = stats.length - read;
+    return {
+      name: `פרק ${idx + 1}`,
+      צפו: read,
+      "לא צפו": unread
+    };
+  });
+
   if (loading) return <div>טוען נתונים...</div>;
 
   return (
     <div>
+      {/* חיפוש חיילים - הכי למעלה */}
+      <div style={{ textAlign: "center", margin: "16px 0" }}>
+        <input
+          type="text"
+          placeholder="חפש לפי שם או מסגרת"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          style={{
+            padding: "8px 12px",
+            borderRadius: 6,
+            border: "1px solid #ccc",
+            width: 220
+          }}
+        />
+      </div>
+
+      {/* סקירה גרפית - אחריו */}
+      {!search && (
+        <div style={{ marginTop: 0, marginBottom: 48 }}>
+          <h2 style={{ textAlign: "center", marginBottom: 24 }}>סקירה גרפית</h2>
+
+          {/* 1. חוברות מקצועית */}
+          <div style={{ margin: "0 auto", maxWidth: 1200, overflowX: "auto" }}>
+            <h4 style={{ textAlign: "center" }}>סטטוס קריאה לפי חוברת מקצועית</h4>
+            <div style={{ minWidth: Math.max(episodesProfessional.length * 80, 600) }}>
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart
+                  data={bookletReadBarData}
+                  margin={{ top: 20, right: -40, left: 10, bottom: 40 }}
+                  barCategoryGap={10}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    angle={-30}
+                    textAnchor="end"
+                    style={{ fontSize: 13 }}
+                  />
+                  <YAxis yAxisId="left" orientation="left" allowDecimals={false} />
+                  <YAxis yAxisId="right" orientation="right" allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="קראו" fill="#27ae60" yAxisId="left" />
+                  <Bar dataKey="לא קראו" fill="#e74c3c" yAxisId="right" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* 2. חוברות מקראות ישראל */}
+          <div style={{ margin: "0 auto", maxWidth: 1200, overflowX: "auto" }}>
+            <h4 style={{ textAlign: "center" }}>סטטוס צפייה לפי חוברת מקראות ישראל</h4>
+            <div style={{ minWidth: Math.max(episodesMikrahot.length * 80, 600) }}>
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart
+                  data={mikrahotReadBarData}
+                  margin={{ top: 20, right: -40, left: 10, bottom: 40 }}
+                  barCategoryGap={10}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    angle={-30}
+                    textAnchor="end"
+                    style={{ fontSize: 13 }}
+                  />
+                  <YAxis yAxisId="left" orientation="left" allowDecimals={false} />
+                  <YAxis yAxisId="right" orientation="right" allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="צפו" fill="#2980b9" yAxisId="left" />
+                  <Bar dataKey="לא צפו" fill="#f39c12" yAxisId="right" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* 3. פאי ספורט */}
+          <div style={{ display: "flex", justifyContent: "center", gap: 32, flexWrap: "wrap", margin: "32px 0 0" }}>
+            <div>
+              <h4 style={{ textAlign: "center" }}>מעבר מבחני ספורט</h4>
+              <ResponsiveContainer width={220} height={220}>
+                <PieChart>
+                  <Pie data={sportPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} label>
+                    <Cell fill="#2980b9" />
+                    <Cell fill="#f39c12" />
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* 4. פאי רף */}
+            <div>
+              <h4 style={{ textAlign: "center" }}>מעבר רף כולל</h4>
+              <ResponsiveContainer width={220} height={220}>
+                <PieChart>
+                  <Pie data={passPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} label>
+                    <Cell fill="#8e44ad" />
+                    <Cell fill="#c0392b" />
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* 5. ממוצע ציונים */}
+          <div style={{ margin: "0 auto", maxWidth: 900, marginTop: 40 }}>
+            <h4 style={{ textAlign: "center" }}>ממוצע מקראות, מקצועיים וציון כולל</h4>
+            <ResponsiveContainer width="100%" height={320}>
+              <BarChart data={barData} margin={{ top: 20, right: -40, left: 10, bottom: 40 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" />
+                <YAxis yAxisId="left" orientation="left" />
+                <YAxis yAxisId="right" orientation="right" />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="מקראות" fill="#2980b9" yAxisId="left" />
+                <Bar dataKey="מקצועיים" fill="#8e44ad" yAxisId="right" />
+                <Bar dataKey="ציון כולל" fill="#27ae60" yAxisId="left" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
       <h2 style={{ textAlign: "center", marginBottom: 24 }}>נתוני החיילים</h2>
       {sortedUnits.map((unit) => (
         <div key={unit} style={{ marginBottom: 32 }}>
