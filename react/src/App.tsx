@@ -10,6 +10,7 @@ import UserProfileCard from "./pages/UserProfileCard";
 import BookPagemikrahot from "./pages/BookPagemikrahot"; // Add this import
 import NotificationsPage from "./components/NotificationsPage";
 import BookPagemiktzohi from "./pages/BookPagemiktzohi";
+import ChecklistPage from "./pages/SoliderChecklist";
 
 // MotivationalMessage component (inlined to avoid missing module)
 
@@ -40,7 +41,7 @@ const HomeHeader = () => (
       alt="לוגו האפליקציה"
       style={{ width: 512, marginBottom: 0, display: "block", marginLeft: "auto", marginRight: "auto" }}
     />
-    <h1>ברוכים הבאים למפק"ד!</h1>
+    <h1>ברוכים הבאים לאופ"ק - איתור ועידוד פוטנציאל לקצונה!</h1>
     <p>האפליקציה שעוזרת לך ולמפקד/ת שלך להכין אותך לקק"ץ.</p>
   </>
 );
@@ -58,6 +59,7 @@ const App: React.FC = () => {
   const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showProfessionalBookPage, setShowProfessionalBookPage] = useState(false);
+  const [showChecklist, setShowChecklist] = useState(false);
 
   // איחוד שני ה-useEffect לאחד - זו הבעיה!
   useEffect(() => {
@@ -213,6 +215,7 @@ const App: React.FC = () => {
             setShowArticlesManagement(false);
             setShowStartPage(false);
           }}
+          onShowChecklist={() => setShowChecklist(true)}
           notificationCount={notifications.length}
           onShowNotifications={() => setShowNotificationsModal(true)}
           isAdmin={profile?.role === "admin"}
@@ -374,6 +377,7 @@ const App: React.FC = () => {
           isAdmin={profile?.role === "admin"}
         />
       )}
+      {showChecklist && <ChecklistPage onClose={() => setShowChecklist(false)} />}
     </>
   );
 };

@@ -1,0 +1,23 @@
+[debug] [2025-11-22T18:54:08.879Z] ----------------------------------------------------------------------
+[debug] [2025-11-22T18:54:08.881Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\gal12\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js init
+[debug] [2025-11-22T18:54:08.881Z] CLI Version:   14.26.0
+[debug] [2025-11-22T18:54:08.881Z] Platform:      win32
+[debug] [2025-11-22T18:54:08.881Z] Node Version:  v24.4.1
+[debug] [2025-11-22T18:54:08.881Z] Time:          Sat Nov 22 2025 20:54:08 GMT+0200 (שעון ישראל (חורף))
+[debug] [2025-11-22T18:54:08.881Z] ----------------------------------------------------------------------
+[debug] 
+[info] 
+     ######## #### ########  ######## ########     ###     ######  ########
+     ##        ##  ##     ## ##       ##     ##  ##   ##  ##       ##
+     ######    ##  ########  ######   ########  #########  ######  ######
+     ##        ##  ##    ##  ##       ##     ## ##     ##       ## ##
+     ##       #### ##     ## ######## ########  ##     ##  ######  ########
+
+You're about to initialize a Firebase project in this directory:
+
+  C:\appdev\WebAppForPhone\server
+
+Before we get started, keep in mind:
+
+  * You are currently outside your home directory
+

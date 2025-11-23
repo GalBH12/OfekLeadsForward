@@ -1,5 +1,5 @@
 import React from "react";
-import { FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase } from "react-icons/fa"; // Import icons
+import { FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars } from "react-icons/fa"; // Import icons
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -15,6 +15,7 @@ interface SidebarProps {
   onShowProfessionalBookPage?: () => void; // <-- add this
   isAdmin?: boolean; // <-- add this line
   isCommander?: boolean; // <-- add this line
+  onShowChecklist?: () => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -28,6 +29,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   isAdmin, // <-- add this line
   isCommander // <-- add this line
 }) => {
+  function setShowChecklist(_arg0: boolean): void {
+    throw new Error("Function not implemented.");
+  }
+
   return (
     <>
       {/* Header */}
@@ -211,6 +216,29 @@ const Sidebar: React.FC<SidebarProps> = ({
           >
             <FaUsers />
           </button>
+        )}
+        {/* כפתור מעקב משימות לחייל בלבד */}
+        {!(isAdmin || isCommander) && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <button
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer"
+              }}
+              onClick={() => setShowChecklist(true)}
+              aria-label="מעקב משימות"
+            >
+              <FaBars style={{ fontSize: "1.7em", color: "#27ae60" }} />
+            </button>
+            <span style={{
+              fontSize: "0.9em",
+              color: "#27ae60",
+              marginTop: -10
+            }}>
+              מעקב משימות
+            </span>
+          </div>
         )}
       </div>
     </>
