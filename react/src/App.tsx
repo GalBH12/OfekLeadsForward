@@ -41,7 +41,13 @@ const HomeHeader = () => (
       alt="לוגו האפליקציה"
       style={{ width: 512, marginBottom: 0, display: "block", marginLeft: "auto", marginRight: "auto" }}
     />
-    <h1>ברוכים הבאים לאופ"ק - איתור ועידוד פוטנציאל לקצונה!</h1>
+    <h1>אופ"ק</h1>
+    <h3>
+      <span style={{ fontSize: 30, fontWeight: 700 }}>א</span>יתור &nbsp;
+      <span style={{ fontSize: 30, fontWeight: 700 }}>ו</span>עידוד &nbsp;
+      <span style={{ fontSize: 30, fontWeight: 700 }}>פ</span>וטנציאל &nbsp;
+      <span style={{ fontSize: 30, fontWeight: 700 }}>ק</span> צונה&nbsp;
+    </h3>
     <p>האפליקציה שעוזרת לך ולמפקד/ת שלך להכין אותך לקק"ץ.</p>
   </>
 );
