@@ -1,11 +1,15 @@
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import styles from "../styles/ProfessionalQuiz.module.css";
 
-const ProfessionalQuizImpl = React.lazy(() => import("./ProfessionalQuizImpl"));
+const ProfessionalQuizImpl = React.lazy(() => import("./ProfessionalQuizPage"));
 import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
 
-export default function ProfessionalQuiz(props: { onClose?: () => void }) {
-  const [showGuide, setShowGuide] = useState(true);
+export default function ProfessionalGuidePage(props: {
+  onStart: () => void;
+  onClose: () => void;
+  onOpenResults?: () => void;
+}) {
+  const [showGuide] = useState(true);
   const [blockMsgVisible] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
@@ -54,28 +58,7 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
       } catch {}
     };
   }, []);
-
-  // Start pressed on guide -> show quiz
-  const handleStart = useCallback(() => {
-    try {
-      localStorage.setItem("professional_quiz_open", "1");
-    } catch {}
-    setShowGuide(false);
-  }, []);
-
-  // Cancel/close guide -> close overlay
-  const handleCancel = useCallback(() => {
-    try {
-      localStorage.removeItem("professional_quiz_open");
-    } catch {}
-    props.onClose?.();
-  }, [props]);
-
-  // open results modal
-  const handleOpenResults = useCallback(() => {
-    setShowResults(true);
-  }, []);
-  const handleCloseResults = useCallback(() => setShowResults(false), []);
+  const handleCloseResults = () => setShowResults(false);
 
   return (
     <div className={styles.overlay}>
@@ -91,17 +74,17 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
             direction: "rtl",
           }}
         >
-          <h2 style={{ marginTop: 0 }}>מדריך המבחן</h2>
+          <h2 style={{ marginTop: 0 }}>מדריך מבחן מקצועי</h2>
 
           <p style={{ color: "#333" }}>
-            לפני שמתחילים — קראו בעיון. ההנחיות חשובות לשמירה על תקינות המבחן ולמניעת איבוד תוצאות.
+            לפני שמתחילים — קראו בעיון. ההנחיות חשובות כדי למנוע איבוד תוצאה ולשמור על תקינות המבחן.
           </p>
 
           <div style={{ marginTop: 10 }}>
             <strong>מה מותר:</strong>
             <ul style={{ direction: "rtl", textAlign: "right", paddingInlineStart: 18 }}>
-              <li>לסמן תשובות ולחזור לשאלות קודמות ולדלג לשאלות הבאות באמצעות הכפתורים.</li>
-              <li>להקדיש תשומת לב לזמן, בסוף הטיימר המבחן יסגר והתוצאה תהיה לפי מה שהספקתם.</li>
+              <li>לסמן תשובות ולחזור לשאלות קודמות או לדלג קדימה.</li>
+              <li>להקפיד על הזמן — בסוף הטיימר המבחן ייסגר והתוצאה תישמר בהתאם.</li>
             </ul>
           </div>
 
@@ -116,17 +99,18 @@ export default function ProfessionalQuiz(props: { onClose?: () => void }) {
           <div style={{ marginTop: 10 }}>
             <strong>איך המבחן עובד:</strong>
             <ul style={{ direction: "rtl", textAlign: "right", paddingInlineStart: 18 }}>
-              <li>שימו לב לבדוק את עצמכם שעניתם על כל התשובות</li>
-              <li>מבחן בן מספר שאלות (נבחרות אקראית). כל שאלה יכולה להיות בחירה יחידה או מרובות.</li>
-              <li>אם מדובר ב-בחירה יחידה — לאחר בחירת תשובה המבחן יעבור לשאלה הבאה אוטומטית.</li>
-              <li>יש לכם כ-60 דקות למבחן הטיימר נמצא בראש המבחן.</li>
+              <li>שאלות נבחרות אקראית מתוך מאגר השאלות של מקצועי.</li>
+              <li>שאלות יכולות להיות בחירה יחידה או מרובות — במבחן מרובה יש לבחור את כל התשובות הנכונות.</li>
+              <li>יש לכם כ-60 דקות למבחן. הטיימר נמצא בראש המבחן.</li>
             </ul>
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
-            <button className="btn" onClick={handleOpenResults}>תוצאות מבחנים</button>
-            <button className="btn" onClick={handleCancel}>ביטול</button>
-            <button className="btn primary" onClick={handleStart}>התחל מבחן</button>
+            {props.onOpenResults ? (
+              <button className="btn" onClick={props.onOpenResults}>תוצאות מבחנים</button>
+            ) : null}
+            <button className="btn" onClick={props.onClose}>ביטול</button>
+            <button className="btn primary" onClick={props.onStart}>התחל מבחן</button>
           </div>
         </div>
       ) : (

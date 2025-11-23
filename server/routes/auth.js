@@ -1,0 +1,176 @@
+// server/routes/auth.js
+import express from "express";
+import bcrypt from "bcrypt";
+import nodemailer from "nodemailer";
+
+import User from "../models/usershema.js";
+import { signToken } from "../config/jwt.js";
+import { seedForNewUser } from "../seedDefaults.js";
+
+const router = express.Router();
+
+/* =========================
+   POST /api/register
+   ========================= */
+router.post("/register", async (req, res) => {
+  try {
+    const { email, password, displayName, unitId, gender, role } = req.body;
+
+    if (!email || !password || !displayName) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(409).json({ error: "User already exists" });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // username מהאימייל
+    const username = email.split("@")[0];
+
+    const newUser = await User.create({
+      email,
+      username,
+      passwordHash,
+      displayName,
+      unitId: unitId || null,
+      gender: gender || null,
+      role: role || "soldier",
+      motivationalMessage: "",
+    });
+
+    // seed ברירת מחדל למשתמש חדש
+    try {
+      await seedForNewUser();
+    } catch (seedErr) {
+      console.error("⚠️  Seed failed after user registration:", seedErr);
+    }
+
+    const token = signToken({
+      userId: newUser._id,
+      email: newUser.email,
+      role: newUser.role,
+    });
+
+    res.json({
+      token,
+      user: {
+        id: newUser._id,
+        email: newUser.email,
+        displayName: newUser.displayName,
+        unitId: newUser.unitId,
+        gender: newUser.gender,
+        role: newUser.role,
+      },
+    });
+  } catch (err) {
+    console.error("Register error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/* =========================
+   POST /api/login
+   ========================= */
+router.post("/login", async (req, res) => {
+  try {
+    const { emailOrUsername, password } = req.body;
+    if (!emailOrUsername || !password) {
+      return res
+        .status(400)
+        .json({ message: "יש להזין אימייל/שם משתמש וסיסמה" });
+    }
+
+    const user = await User.findOne({
+      $or: [{ email: emailOrUsername }, { username: emailOrUsername }],
+    });
+
+    if (!user) return res.status(400).json({ error: "User not found" });
+
+    const match = await bcrypt.compare(password, user.passwordHash);
+    if (!match) return res.status(400).json({ error: "Wrong password" });
+
+    const token = signToken({ userId: user._id, role: user.role });
+
+    res.json({
+      token,
+      user: {
+        email: user.email,
+        username: user.username,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    console.error("Login error:", err);
+    return res.status(500).json({ message: "שגיאת שרת" });
+  }
+});
+
+/* =========================
+   POST /api/request-reset-code
+   ========================= */
+router.post("/request-reset-code", async (req, res) => {
+  try {
+    const { email } = req.body;
+    const user = await User.findOne({ email });
+    // לא חושפים אם המשתמש קיים או לא
+    if (!user) return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    user.resetCode = code;
+    user.resetCodeExpires = Date.now() + 1000 * 60 * 10; // 10 דקות
+    await user.save();
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"Mefaked App Support" <${process.env.GMAIL_USER}>`,
+      to: email,
+      subject: "קוד איפוס סיסמה",
+      text: `קוד האיפוס שלך הוא: ${code}`,
+    });
+
+    res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
+  } catch (err) {
+    console.error("Reset code error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* =========================
+   POST /api/reset-password-with-code
+   ========================= */
+router.post("/reset-password-with-code", async (req, res) => {
+  try {
+    const { email, code, password } = req.body;
+    const user = await User.findOne({
+      email,
+      resetCode: code,
+      resetCodeExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: "קוד לא תקין או פג תוקף" });
+    }
+
+    user.passwordHash = await bcrypt.hash(password, 10);
+    user.resetCode = undefined;
+    user.resetCodeExpires = undefined;
+    await user.save();
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Reset password with code error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+export default router;

@@ -12,9 +12,9 @@ interface SidebarProps {
   onShowNotifications?: () => void;
   notificationCount?: number;
   onShowBookPage?: () => void; // Add this line
-  onShowProfessionalBookPage?: () => void; // <-- add this
-  isAdmin?: boolean; // <-- add this line
-  isCommander?: boolean; // <-- add this line
+  onShowProfessionalBookPage?: () => void;
+  isAdmin?: boolean;
+  isCommander?: boolean;
   onShowChecklist?: () => void;
 }
 
@@ -25,13 +25,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowNotifications,
   notificationCount = 0,
   onShowBookPage,
-  onShowProfessionalBookPage, // <-- add this line
-  isAdmin, // <-- add this line
-  isCommander // <-- add this line
+  onShowProfessionalBookPage,
+  isAdmin,
+  isCommander,
+  onShowChecklist
 }) => {
-  function setShowChecklist(_arg0: boolean): void {
-    throw new Error("Function not implemented.");
-  }
 
   return (
     <>
@@ -39,7 +37,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div style={{
         position: "fixed",
         top: 0,
-        left: 0,
+        left: -5,
         width: "100%",
         height: 65,
         background: "#f8f8f8",
@@ -51,7 +49,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <button
             style={{
               position: "absolute",
-              left: 16,
+              left: 4,
               top: "50%",
               transform: "translateY(-50%)",
               background: "none",
@@ -79,7 +77,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             )}
           </button>
         )}
-        {/* מרכז: חוברת מקראות וחוברת מקצועי */}
+        {/* מרכז: חוברת מקראות, חוברת מקצועית וכפתור מעקב משימות */}
         {!(isAdmin || isCommander) && (
           <div style={{
             display: "flex",
@@ -89,8 +87,29 @@ const Sidebar: React.FC<SidebarProps> = ({
             height: "100%",
             gap: 16
           }}>
+            {/* כפתור מעקב משימות - עם מרווח כמו השאר */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
+              <button
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer"
+                }}
+                onClick={onShowChecklist}
+                aria-label="מעקב משימות"
+              >
+                <FaBars style={{ fontSize: "1.7em", color: "#27ae60" }} />
+              </button>
+              <span style={{
+                fontSize: "0.9em",
+                color: "#27ae60",
+                marginTop: -10
+              }}>
+                מעקב משימות
+              </span>
+            </div>
             {/* חוברת מקראות */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
               <button
                 style={{
                   background: "none",
@@ -107,11 +126,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                 color: "#8e44ad",
                 marginTop: -10
               }}>
-                חוברת מקראות ישראל
+                מקראות ישראל
               </span>
             </div>
             {/* חוברת מקצועי */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
               <button
                 style={{
                   background: "none",
@@ -216,29 +235,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           >
             <FaUsers />
           </button>
-        )}
-        {/* כפתור מעקב משימות לחייל בלבד */}
-        {!(isAdmin || isCommander) && (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <button
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer"
-              }}
-              onClick={() => setShowChecklist(true)}
-              aria-label="מעקב משימות"
-            >
-              <FaBars style={{ fontSize: "1.7em", color: "#27ae60" }} />
-            </button>
-            <span style={{
-              fontSize: "0.9em",
-              color: "#27ae60",
-              marginTop: -10
-            }}>
-              מעקב משימות
-            </span>
-          </div>
         )}
       </div>
     </>

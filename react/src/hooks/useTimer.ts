@@ -21,7 +21,7 @@ export default function useTimer(initialSeconds: number, onExpire?: () => void) 
       runningRef.current = false;
       clearInterval(id);
     };
-  }, [initialSeconds, onExpire]);
+  }, []);
 
   const reset = (newSeconds?: number) => {
     setSecondsLeft(newSeconds ?? initialSeconds);

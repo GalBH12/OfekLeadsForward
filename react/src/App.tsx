@@ -166,208 +166,217 @@ const App: React.FC = () => {
 
   return (
     <>
-      {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage) && (
-        <Sidebar
-          onLogout={handleLogout}
-          onShowProfile={() => {
-            setShowProfilePage(true);
-            setShowUnitProfilesPage(false);
-            // Optionally refresh in background:
-            fetch("/api/me", {
-              headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-            })
-              .then(res => res.json())
-              .then(data => setProfile(data));
-          }}
-          onGoHome={() => {
-            setShowStartPage(true);
-            setShowProfilePage(false);
-            setShowUnitProfilesPage(false);
-            setShowArticlesManagement(false);
-            setShowBookPage(false);
-          }}
-          onShowUnitProfiles={
-            profile?.role === "commander" || profile?.role === "admin"
-              ? () => {
-                  setShowUnitProfilesPage(true);
-                  setShowProfilePage(false);
-                }
-              : undefined
-          }
-          onShowArticles={profile?.role === "admin" ? () => {
-            setShowArticlesManagement(true);
-            setShowProfilePage(false);
-            setShowUnitProfilesPage(false);
-          } : undefined}
-          onShowBookPage={() => {
-            setShowBookPage(true);
-            setShowProfessionalBookPage(false);
-            setShowProfilePage(false);
-            setShowUnitProfilesPage(false);
-            setShowArticlesManagement(false);
-            setShowStartPage(false);
-          }}
-          onShowProfessionalBookPage={() => {
-            setShowProfessionalBookPage(true);
-            setShowBookPage(false);
-            setShowProfilePage(false);
-            setShowUnitProfilesPage(false);
-            setShowArticlesManagement(false);
-            setShowStartPage(false);
-          }}
-          onShowChecklist={() => setShowChecklist(true)}
-          notificationCount={notifications.length}
-          onShowNotifications={() => setShowNotificationsModal(true)}
-          isAdmin={profile?.role === "admin"}
-          isCommander={profile?.role === "commander"}
-        />
-      )}
-
-      {showBookPage ? (
-        <>
-          <Sidebar
-            onGoHome={() => {
-              setShowBookPage(false);
-              setShowStartPage(true);
-            }}
-            onShowProfile={() => {
-              setShowBookPage(false);
-              setShowProfilePage(true);
-            }}
-            onShowUnitProfiles={() => {
-              setShowBookPage(false);
-              setShowUnitProfilesPage(true);
-            }}
-            onLogout={handleLogout}
-            onShowArticles={profile?.role === "admin" ? () => {
-              setShowArticlesManagement(true);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-            } : undefined}
-            onShowBookPage={() => {
-              setShowBookPage(true);
-              setShowProfessionalBookPage(false);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-              setShowArticlesManagement(false);
-              setShowStartPage(false);
-            }}
-            onShowProfessionalBookPage={() => {
-              setShowProfessionalBookPage(true);
-              setShowBookPage(false);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-              setShowArticlesManagement(false);
-              setShowStartPage(false);
-            }}
-            notificationCount={notifications.length}
-            onShowNotifications={() => setShowNotificationsModal(true)}
-            isAdmin={profile?.role === "admin"}
-            isCommander={profile?.role === "commander"}
-          />
-          <BookPagemikrahot />
-        </>
-      ) : showProfessionalBookPage ? (
-        <>
-          <Sidebar
-            onGoHome={() => {
-              setShowProfessionalBookPage(false);
-              setShowStartPage(true);
-            }}
-            onShowProfile={() => {
-              setShowProfessionalBookPage(false);
-              setShowProfilePage(true);
-            }}
-            onShowUnitProfiles={() => {
-              setShowProfessionalBookPage(false);
-              setShowUnitProfilesPage(true);
-            }}
-            onLogout={handleLogout}
-            onShowArticles={profile?.role === "admin" ? () => {
-              setShowArticlesManagement(true);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-            } : undefined}
-            onShowBookPage={() => {
-              setShowBookPage(true);
-              setShowProfessionalBookPage(false);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-              setShowArticlesManagement(false);
-              setShowStartPage(false);
-            }}
-            onShowProfessionalBookPage={() => {
-              setShowProfessionalBookPage(true);
-              setShowBookPage(false);
-              setShowProfilePage(false);
-              setShowUnitProfilesPage(false);
-              setShowArticlesManagement(false);
-              setShowStartPage(false);
-            }}
-            notificationCount={notifications.length}
-            onShowNotifications={() => setShowNotificationsModal(true)}
-            isAdmin={profile?.role === "admin"}
-            isCommander={profile?.role === "commander"}
-          />
-          <BookPagemiktzohi />
-        </>
-      ) : showProfilePage && profile ? (
-        <UserProfileCard
-          profile={profile}
-          onClose={() => setShowProfilePage(false)}
-          onLogout={handleLogout}
-        />
-      ) : showUnitProfilesPage && profile?.unitId ? (
-        <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
-      ) : showArticlesManagement && profile?.role === "admin" ? (
-        <ArticlesManagement />
-      ) : showMotivationForm ? (
-        <>
-          <HomeHeader />
-          <MotivationForm onSuccess={handleMotivationalSubmit} />
-        </>
-      ) : loggedIn || showStartPage ? (
-        <>
-          <StartPage
-            displayName={profile?.displayName ?? ""}
-            onLogout={handleLogout}
-            onShowProfile={() => setShowProfilePage(true)}
-            gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
-            isAdmin={profile?.role === "admin"}
-            isCommander={profile?.role === "commander"}
-            onShowUnitProfiles={
-              profile?.role === "commander" || profile?.role === "admin"
-                ? () => {
-                    setShowUnitProfilesPage(true);
-                    setShowProfilePage(false);
-                  }
-                : undefined
-            }
-            onShowBookPage={() => setShowBookPage(true)}
-            onShowNotifications={() => setShowNotificationsModal(true)}
-            onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
-            notificationCount={notifications.length}
-          />
-        </>
+      {showChecklist ? (
+        <ChecklistPage onClose={() => setShowChecklist(false)} />
       ) : (
         <>
-          <HomeHeader />
-          <AuthFlow onLoginSuccess={() => {
-            // לאחר login מוצלח, טען את הפרופיל מחדש
-            const token = localStorage.getItem("token");
-            fetch("/api/me", {
-              headers: { Authorization: `Bearer ${token}` }
-            })
-              .then(res => res.json())
-              .then(user => {
-                setProfile(user);
-                if (user.role === "soldier" && !user.motivationCompleted) {
-                  setShowMotivationForm(true);
-                } else {
-                  setLoggedIn(true);
+          {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage) && (
+            <Sidebar
+              onLogout={handleLogout}
+              onShowProfile={() => {
+                setShowProfilePage(true);
+                setShowUnitProfilesPage(false);
+                // Optionally refresh in background:
+                fetch("/api/me", {
+                  headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+                })
+                  .then(res => res.json())
+                  .then(data => setProfile(data));
+              }}
+              onGoHome={() => {
+                setShowStartPage(true);
+                setShowProfilePage(false);
+                setShowUnitProfilesPage(false);
+                setShowArticlesManagement(false);
+                setShowBookPage(false);
+              }}
+              onShowUnitProfiles={
+                profile?.role === "commander" || profile?.role === "admin"
+                  ? () => {
+                      setShowUnitProfilesPage(true);
+                      setShowProfilePage(false);
+                    }
+                  : undefined
+              }
+              onShowArticles={profile?.role === "admin" ? () => {
+                setShowArticlesManagement(true);
+                setShowProfilePage(false);
+                setShowUnitProfilesPage(false);
+              } : undefined}
+              onShowBookPage={() => {
+                setShowBookPage(true);
+                setShowProfessionalBookPage(false);
+                setShowProfilePage(false);
+                setShowUnitProfilesPage(false);
+                setShowArticlesManagement(false);
+                setShowStartPage(false);
+              }}
+              onShowProfessionalBookPage={() => {
+                setShowProfessionalBookPage(true);
+                setShowBookPage(false);
+                setShowProfilePage(false);
+                setShowUnitProfilesPage(false);
+                setShowArticlesManagement(false);
+                setShowStartPage(false);
+              }}
+              onShowChecklist={() => setShowChecklist(true)}
+              notificationCount={notifications.length}
+              onShowNotifications={() => setShowNotificationsModal(true)}
+              isAdmin={profile?.role === "admin"}
+              isCommander={profile?.role === "commander"}
+            />
+          )}
+
+          {showBookPage ? (
+            <>
+              <Sidebar
+                onGoHome={() => {
+                  setShowBookPage(false);
+                  setShowStartPage(true);
+                }}
+                onShowProfile={() => {
+                  setShowBookPage(false);
+                  setShowProfilePage(true);
+                }}
+                onShowUnitProfiles={() => {
+                  setShowBookPage(false);
+                  setShowUnitProfilesPage(true);
+                }}
+                onLogout={handleLogout}
+                onShowArticles={profile?.role === "admin" ? () => {
+                  setShowArticlesManagement(true);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                } : undefined}
+                onShowBookPage={() => {
+                  setShowBookPage(true);
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
+                onShowProfessionalBookPage={() => {
+                  setShowProfessionalBookPage(true);
+                  setShowBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
+                onShowChecklist={() => setShowChecklist(true)}
+                notificationCount={notifications.length}
+                onShowNotifications={() => setShowNotificationsModal(true)}
+                isAdmin={profile?.role === "admin"}
+                isCommander={profile?.role === "commander"}
+              />
+              <BookPagemikrahot />
+            </>
+          ) : showProfessionalBookPage ? (
+            <>
+              <Sidebar
+                onGoHome={() => {
+                  setShowProfessionalBookPage(false);
+                  setShowStartPage(true);
+                }}
+                onShowProfile={() => {
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(true);
+                }}
+                onShowUnitProfiles={() => {
+                  setShowProfessionalBookPage(false);
+                  setShowUnitProfilesPage(true);
+                }}
+                onLogout={handleLogout}
+                onShowArticles={profile?.role === "admin" ? () => {
+                  setShowArticlesManagement(true);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                } : undefined}
+                onShowBookPage={() => {
+                  setShowBookPage(true);
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
+                onShowProfessionalBookPage={() => {
+                  setShowProfessionalBookPage(true);
+                  setShowBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
+                onShowChecklist={() => setShowChecklist(true)}
+                notificationCount={notifications.length}
+                onShowNotifications={() => setShowNotificationsModal(true)}
+                isAdmin={profile?.role === "admin"}
+                isCommander={profile?.role === "commander"}
+              />
+              <BookPagemiktzohi />
+            </>
+          ) : showProfilePage && profile ? (
+            <UserProfileCard
+              profile={profile}
+              onClose={() => setShowProfilePage(false)}
+              onLogout={handleLogout}
+            />
+          ) : showUnitProfilesPage && profile?.unitId ? (
+            <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
+          ) : showArticlesManagement && profile?.role === "admin" ? (
+            <ArticlesManagement />
+          ) : showMotivationForm ? (
+            <>
+              <HomeHeader />
+              <MotivationForm onSuccess={handleMotivationalSubmit} />
+            </>
+          ) : loggedIn || showStartPage ? (
+            <>
+              <StartPage
+                displayName={profile?.displayName ?? ""}
+                onLogout={handleLogout}
+                onShowProfile={() => setShowProfilePage(true)}
+                gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
+                isAdmin={profile?.role === "admin"}
+                isCommander={profile?.role === "commander"}
+                onShowUnitProfiles={
+                  profile?.role === "commander" || profile?.role === "admin"
+                    ? () => {
+                        setShowUnitProfilesPage(true);
+                        setShowProfilePage(false);
+                      }
+                    : undefined
                 }
-              });
-          }} />
+                onShowBookPage={() => setShowBookPage(true)}
+                onShowNotifications={() => setShowNotificationsModal(true)}
+                onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
+                notificationCount={notifications.length}
+                onShowChecklist={() => setShowChecklist(true)}
+              />
+            </>
+          ) : (
+            <>
+              <HomeHeader />
+              <AuthFlow onLoginSuccess={() => {
+                // לאחר login מוצלח, טען את הפרופיל מחדש
+                const token = localStorage.getItem("token");
+                fetch("/api/me", {
+                  headers: { Authorization: `Bearer ${token}` }
+                })
+                  .then(res => res.json())
+                  .then(user => {
+                    setProfile(user);
+                    if (user.role === "soldier" && !user.motivationCompleted) {
+                      setShowMotivationForm(true);
+                    } else {
+                      setLoggedIn(true);
+                    }
+                  });
+              }} />
+            </>
+          )}
         </>
       )}
 
@@ -377,7 +386,6 @@ const App: React.FC = () => {
           isAdmin={profile?.role === "admin"}
         />
       )}
-      {showChecklist && <ChecklistPage onClose={() => setShowChecklist(false)} />}
     </>
   );
 };

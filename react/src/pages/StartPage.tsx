@@ -5,10 +5,9 @@ import SportTest from "./SportTest";
 import { FaRunning, FaBook, FaBroadcastTower } from "react-icons/fa";
 import AlternatingArticles from "./AlternatingArticles";
 import Sidebar from "./sidebar";
-import ProfessionalQuiz from "./ProfessionalQuiz";
+import ProfessionalIndexPage from "./ProfessionalIndexPage";
 import MikrahotQuizPage from "./MikrahotQuizPage";
 import MikrahotIndexPage from "./MikrahotIndexPage";
-
 
 interface StartPageProps {
   displayName: string;
@@ -22,6 +21,7 @@ interface StartPageProps {
   onShowNotifications?: () => void;
   notificationCount?: number;
   onShowProfessionalBookPage?: () => void;
+  onShowChecklist: () => void;
 }
 
 export default function StartPage({
@@ -36,6 +36,7 @@ export default function StartPage({
   onShowNotifications,
   notificationCount = 0, // <-- add this
   onShowProfessionalBookPage,
+  onShowChecklist,
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(null);
 
@@ -144,6 +145,7 @@ export default function StartPage({
         onShowNotifications={onShowNotifications}
         isAdmin={isAdmin}
         isCommander={isCommander}
+        onShowChecklist={onShowChecklist}
         notificationCount={notificationCount}
         onShowProfessionalBookPage={onShowProfessionalBookPage}
       />
@@ -393,7 +395,7 @@ export default function StartPage({
 
       {showProfessionalTest && (
         <Modal onClose={() => setShowProfessionalTest(false)}>
-          <ProfessionalQuiz onClose={() => setShowProfessionalTest(false)} />
+          <ProfessionalIndexPage onClose={() => setShowProfessionalTest(false)} />
         </Modal>
       )}
 

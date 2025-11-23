@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
+import type { Task } from "../types";
 
 const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [tasks, setTasks] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
+  const [openGroup, setOpenGroup] = useState<number | null>(null);
 
   useEffect(() => {
-    // כאן תביא את כל המשימות מהשרת (רעיונות אישיים, סטטוס חוברות, סטטוס מבחנים)
-    // דוגמה:
     const token = localStorage.getItem("token");
     fetch("/api/my-checklist", {
       headers: { Authorization: `Bearer ${token}` }
@@ -15,31 +15,201 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       .then(data => {
         setTasks(data.tasks || []);
         setLoading(false);
-      });
+    });
   }, []);
 
-  if (loading) return <div>טוען...</div>;
+  // חישוב התקדמות
+  const totalTasks = tasks.reduce((sum, t) => {
+    if (t.type === "group" && Array.isArray(t.items)) {
+      return sum + t.items.length;
+    }
+    return sum + 1;
+  }, 0);
+
+  const doneTasks = tasks.reduce((sum, t) => {
+    if (t.type === "group" && Array.isArray(t.items)) {
+      return sum + t.items.filter((item: any) => item.done).length;
+    }
+    return sum + (t.done ? 1 : 0);
+  }, 0);
+
+  const progress = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+  if (loading)
+    return (
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(255,255,255,0.9)",
+          zIndex: 9999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          direction: "rtl"
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתונים...</div>
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              border: "4px solid #eee",
+              borderTopColor: "#3498db",
+              animation: "spin 1s linear infinite",
+              margin: "0 auto"
+            }}
+          />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+      </div>
+    );
 
   return (
-    <div style={{ padding: 32 }}>
-      <button onClick={onClose} style={{ float: "left", marginBottom: 16 }}>סגור</button>
-      <h2 style={{ textAlign: "center" }}>מעקב משימות אישי</h2>
-      <ul style={{ listStyle: "none", padding: 0 }}>
-        {tasks.map((task, idx) => (
-          <li key={idx} style={{ marginBottom: 18 }}>
-            <span style={{
-              fontWeight: 600,
-              color: task.done ? "#27ae60" : "#e74c3c"
-            }}>
-              {task.title}
-            </span>
-            <span style={{ marginRight: 12 }}>
-              {task.done ? "✔️" : "❌"}
-            </span>
-            {task.details && <div style={{ fontSize: "0.95em", color: "#555" }}>{task.details}</div>}
-          </li>
-        ))}
-      </ul>
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100vw",
+        height: "100vh",
+        background: "#f9f9f9",
+        direction: "rtl",
+        zIndex: 1000
+      }}
+    >
+      <div
+        style={{
+          maxWidth: 600,
+          margin: "48px auto",
+          borderRadius: 16,
+          boxShadow: "0 4px 24px rgba(0,0,0,0.08)",
+          padding: 32,
+          background: "#fff",
+          position: "relative",
+          display: "flex"
+        }}
+      >
+        {/* סרגל התקדמות עבר לצד שמאל */}
+        <div style={{
+          order: 2, // מעביר לצד שמאל ב-flex
+          width: 48,
+          minWidth: 48,
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: 24 // מרווח מצד שמאל
+        }}>
+          <div style={{
+            width: 24,
+            height: 500,
+            background: "#eee",
+            borderRadius: 12,
+            position: "relative",
+            overflow: "hidden",
+            border: "2px solid #4caf50"
+          }}>
+            <div style={{
+              width: "100%",
+              height: `${progress}%`,
+              background: "#4caf50",
+              position: "absolute",
+              top: 0,
+              left: 0,
+              transition: "height 0.3s",
+              borderRadius: progress > 95 ? "12px" : "0 0 12px 12px" // עיגול רק בתחתית, אלא אם הבר מלא
+            }} />
+          </div>
+          <div style={{ marginTop: 12, fontSize: 14, color: "#4caf50", fontWeight: 600 }}>
+            {progress}%
+          </div>
+        </div>
+        {/* תוכן המשימות */}
+        <div style={{ flex: 1, order: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: 8, marginTop: -16 }}>
+            <h2 style={{ margin: 0, fontSize: 22, marginLeft: "auto" }}>מעקב משימות אישיות</h2>
+            <button
+              onClick={onClose}
+              style={{
+                background: "transparent",
+                color: "#000000ff",
+                border: "none",
+                borderRadius: "50%",
+                width: 32,
+                height: 32,
+                fontSize: 40,
+                cursor: "pointer",
+                marginRight: 12,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center"
+              }}
+              aria-label="סגור"
+            >
+              ×
+            </button>
+          </div>
+          <p style={{ textAlign: "center", color: "#555", marginBottom: 32 }}>
+            כאן תוכל לראות את כל המשימות שעליך להשלים בדרך לקצונה.
+          </p>
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              maxHeight: 350,
+              overflowY: "auto"
+            }}
+          >
+            {tasks.length === 0 && (
+              <li style={{ textAlign: "center", color: "#888" }}>אין משימות להצגה כרגע.</li>
+            )}
+            {tasks.map((task, idx) => (
+              <div key={idx} style={{ marginBottom: 18 }}>
+                <div
+                  style={{
+                    background: "#fff",
+                    borderRadius: 10,
+                    boxShadow: "0 1px 6px rgba(0,0,0,0.04)",
+                    padding: "16px 18px",
+                    cursor: task.type === "group" ? "pointer" : "default",
+                    textAlign: "right",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12
+                  }}
+                  onClick={() => task.type === "group" && setOpenGroup(idx)}
+                >
+                  <span style={{ fontSize: 22 }}>
+                    {task.done ? "✅" : "⬜"}
+                  </span>
+                  <div>
+                    <span style={{ fontWeight: 600 }}>{task.title}</span>
+                    <div style={{ marginTop: 4, color: "#888", fontSize: 15 }}>{task.details}</div>
+                  </div>
+                </div>
+                {/* ליסט פנימי לפרקים */}
+                {task.type === "group" && openGroup === idx && (
+                  <ul style={{ listStyle: "none", padding: "8px 0 0 0" }}>
+                    {Array.isArray(task.items) &&
+                      (task.items as unknown as Array<{ done: boolean; title: string; details: string }>).map((item, i) => (
+                        <li key={i} style={{ display: "flex", alignItems: "flex-start", marginBottom: 6, textAlign: "right" }}>
+                          <span style={{ fontSize: 18, marginRight: 8 }}>{item.done ? "✅" : "⬜"}</span>
+                          <div>
+                            <span style={{ fontWeight: 500 }}>{item.title}</span>
+                            <div style={{ marginTop: 2, color: "#888", fontSize: 14 }}>{item.details}</div>
+                          </div>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
 };

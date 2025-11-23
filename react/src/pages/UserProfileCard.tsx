@@ -277,7 +277,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           
           {/* HOD - array */}
           <div style={{ marginBottom: 16 }}>
-            <strong style={{ display: "block", marginBottom: 8 }}>חו"ד:</strong>
+            <strong style={{ display: "block", marginBottom: 8 }}>חו"דים:</strong>
             {Array.isArray(docs?.hod) && docs.hod.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {docs.hod.map((doc: any, idx: number) => (
@@ -323,7 +323,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           
           {/* Interview - array */}
           <div style={{ marginBottom: 16 }}>
-            <strong style={{ display: "block", marginBottom: 8 }}>ראיון שימור:</strong>
+            <strong style={{ display: "block", marginBottom: 8 }}>ראיונות:</strong>
             {Array.isArray(docs?.interview) && docs.interview.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {docs.interview.map((doc: any, idx: number) => (

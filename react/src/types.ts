@@ -73,3 +73,20 @@ export type Question = {
   options: Option[];
   shuffle_options?: boolean;
 };
+
+export type Task = {
+  type: "single";
+  title: string;
+  details: string;
+  done: boolean;
+} | {
+  type: "group";
+  title: string;
+  details: string;
+  done: boolean;
+  items: Array<{
+    title: string;
+    details: string;
+    done: boolean;
+  }>;
+};

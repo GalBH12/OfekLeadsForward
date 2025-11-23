@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import * as yup from "yup";
 import "../styles/RegisterForm.css";
 
@@ -73,6 +73,25 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      fetch("/api/protected", {
+        headers: {
+          "Authorization": "Bearer " + token
+        }
+      })
+        .then(res => res.json())
+        .then(data => {
+          // כאן תוכל לבדוק את התגובה
+          console.log("Protected data:", data);
+        })
+        .catch(err => {
+          console.error("Protected fetch error:", err);
+        });
+    }
+  }, []);
 
   return (
     <div className="register-form-container">
