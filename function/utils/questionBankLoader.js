@@ -1,25 +1,13 @@
 // server/utils/questionBankLoader.js
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const fsp = fs.promises;
 
 // טוען בנק שאלות לפי שם (name בלי סיומת)
 export async function loadQuestionBankByName(name) {
-  // 🟢 רשימת תיקיות אפשריות לחיפוש
-  const dirCandidates = [
-    // 1. הנתיב המוחלט שביקשת
-    "C:\\appdev\\WebAppForPhone\\function\\data",
-
-    // 2. אם מריצים את השרת מתיקיית server
-    path.resolve(process.cwd(), "src", "data"),
-
-    // 3. יחסית ל־utils → ../src/data
-    path.resolve(__dirname, "..", "src", "data"),
-  ];
+  // 📁 תיקיית data שיושבת בתוך תיקיית ה-functions (בענן זה יהיה /workspace/data)
+  const QUESTIONS_DIR = path.join(process.cwd(), "data");
 
   const candidateFiles = [
     `${name}.json`,
@@ -28,12 +16,10 @@ export async function loadQuestionBankByName(name) {
     `question_bank_${name}.jsonl`,
   ];
 
-  const tryPaths = [];
-  for (const d of dirCandidates)
-    for (const f of candidateFiles)
-      tryPaths.push(path.join(d, f));
+  const tryPaths = candidateFiles.map((f) => path.join(QUESTIONS_DIR, f));
 
   for (const p of tryPaths) {
+    console.log(`[question-bank] Trying path: ${p}`);
     try {
       const stat = await fsp.stat(p).catch(() => null);
       if (!stat) continue;
@@ -41,7 +27,7 @@ export async function loadQuestionBankByName(name) {
       const txt = await fsp.readFile(p, "utf8");
       const content = txt.trim();
 
-      // JSONL
+      // --- JSONL ---
       if (p.endsWith(".jsonl")) {
         try {
           const lines = content
@@ -71,19 +57,19 @@ export async function loadQuestionBankByName(name) {
             `[question-bank] JSONL parse failed for ${p}:`,
             err.message
           );
-          continue;
+          // ננסה פורמטים אחרים
         }
       }
 
-      // JSON רגיל
+      // --- JSON רגיל ---
       try {
         const parsed = JSON.parse(content);
         return Array.isArray(parsed) ? parsed : [parsed];
       } catch {
-        // נמשיך לפולבאקים
+        // נמשיך לפולבאקים הבאים
       }
 
-      // איברים מופרדים בפסיקים
+      // --- איברים מופרדים בפסיקים / פורמט קצת שבור ---
       try {
         let working = content;
 
@@ -116,7 +102,12 @@ export async function loadQuestionBankByName(name) {
           }
         }
 
-        if (items.length) return items;
+        if (items.length) {
+          console.log(
+            `[question-bank] ✅ Loaded ${items.length} items from split-recovery: ${p}`
+          );
+          return items;
+        }
       } catch (err) {
         console.warn(
           `[question-bank] splitting parse failed for ${p}:`,
@@ -124,7 +115,7 @@ export async function loadQuestionBankByName(name) {
         );
       }
 
-      // ניסיון אחרון – לאסוף כל {...}
+      // --- ניסיון אחרון – לאסוף כל {...} מהטקסט ---
       try {
         const objMatches = [];
         let buf = "";
@@ -153,7 +144,12 @@ export async function loadQuestionBankByName(name) {
             // דלג
           }
         }
-        if (items.length) return items;
+        if (items.length) {
+          console.log(
+            `[question-bank] ✅ Loaded ${items.length} items from brace-recovery: ${p}`
+          );
+          return items;
+        }
       } catch (err) {
         console.warn(
           `[question-bank] recovery parse failed for ${p}:`,

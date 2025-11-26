@@ -51,29 +51,45 @@
     opacity: 0.6;
 }
 
-/* Radio button container - פשוט */
+/* Radio button container - משופר */
 .register-form-radio-group {
     margin: 15px 0;
     padding: 0;
     background: transparent;
     text-align: right;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
 }
 
+.register-form-radio-group > .register-form-label {
+    margin-left: 0;
+    margin-bottom: 4px;
+}
+
+/* כל label של radio */
 .register-form-radio-group label {
-    display: inline-block;
-    margin-left: 20px;
+    display: inline-flex;
+    align-items: center;
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     color: #000;
+    gap: 6px;
 }
 
+/* הרדיואים עצמם – גדולים וברורים */
 .register-form-radio-group input[type="radio"] {
-    margin-left: 5px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
     cursor: pointer;
+    accent-color: #000; /* צבע שחור יפה לעיגול */
 }
 
 .register-form-radio-group input[type="radio"]:disabled {
     cursor: not-allowed;
+    opacity: 0.5;
 }
 
 /* Link styling - טקסט פשוט */

@@ -1,11 +1,19 @@
+// src/lib/AuthFlow.tsx
 import { useState, useEffect } from "react";
 import RegisterForm from "../pages/RegisterForm";
 import MotivationForm from "../pages/MotivationForm";
 import LoginForm from "../pages/LoginForm";
 import ResetPasswordForm from "../pages/ResetPasswordForm";
+import SetNewPasswordForm from "../pages/SetNewPasswordForm";
 
-const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
-  const [step, setStep] = useState<"register" | "login" | "motivation" | "done" | "reset">("register");
+interface AuthFlowProps {
+  onLoginSuccess: () => void;
+}
+
+const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
+  const [step, setStep] = useState<
+    "register" | "login" | "motivation" | "done" | "reset" | "setNewPassword"
+  >("register");
 
   const handleRegisterSuccess = (role: string) => {
     if (role === "commander") {
@@ -28,8 +36,10 @@ const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
         <RegisterForm
           onGoToLogin={() => setStep("login")}
           onRegisterSuccess={handleRegisterSuccess}
+          onLoginSuccess={onLoginSuccess}
         />
       )}
+
       {step === "login" && (
         <LoginForm
           onLoginSuccess={onLoginSuccess}
@@ -37,12 +47,22 @@ const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
           onForgotPassword={() => setStep("reset")}
         />
       )}
+
       {step === "motivation" && (
         <MotivationForm onSuccess={() => setStep("login")} />
       )}
+
       {step === "reset" && (
-        <ResetPasswordForm onGoToLogin={() => setStep("login")} />
+        <ResetPasswordForm
+          onGoToLogin={() => setStep("login")}
+          onGoToSetNewPassword={() => setStep("setNewPassword")}
+        />
       )}
+
+      {step === "setNewPassword" && (
+        <SetNewPasswordForm onGoToLogin={() => setStep("login")} />
+      )}
+
       {step === "done" && (
         <div>
           ההרשמה הושלמה! אפשר להמשיך לאפליקציה.

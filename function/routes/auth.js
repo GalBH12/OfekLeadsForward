@@ -7,6 +7,7 @@ import { verifyToken } from "../config/jwt.js";
 import User from "../models/usershema.js";
 import { signToken } from "../config/jwt.js";
 import { seedForNewUser } from "../seedDefaults.js";
+import { GMAIL_USER, GMAIL_PASS } from "../config/params.js";
 
 const router = express.Router();
 
@@ -118,34 +119,57 @@ router.post("/request-reset-code", async (req, res) => {
   console.log("[REQUEST RESET CODE] body:", JSON.stringify(req.body, null, 2));
   try {
     const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: "חסר אימייל" });
+    }
+
     const user = await User.findOne({ email });
+
     // לא חושפים אם המשתמש קיים או לא
-    if (!user) return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
+    if (!user) {
+      return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
+    }
 
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     user.resetCode = code;
     user.resetCodeExpires = Date.now() + 1000 * 60 * 10; // 10 דקות
     await user.save();
 
+    const gmailUser = process.env.GMAIL_USER || GMAIL_USER.value();
+    const gmailPass = process.env.GMAIL_PASS || GMAIL_PASS.value();
+
+    if (!gmailUser || !gmailPass) {
+      console.error(
+        "❌ GMAIL_USER / GMAIL_PASS missing in environment",
+        { gmailUserExists: !!gmailUser, gmailPassExists: !!gmailPass }
+      );
+      return res.status(500).json({
+        error: "Email configuration error on server",
+      });
+    }
+
     const transporter = nodemailer.createTransport({
       service: "gmail",
       auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_PASS,
+        user: gmailUser,
+        pass: gmailPass,
       },
     });
 
     await transporter.sendMail({
-      from: `"Mefaked App Support" <${process.env.GMAIL_USER}>`,
+      from: `"Mefaked App Support" <${gmailUser}>`,
       to: email,
       subject: "קוד איפוס סיסמה",
       text: `קוד האיפוס שלך הוא: ${code}`,
     });
 
-    res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
+    return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
   } catch (err) {
     console.error("Reset code error:", err);
-    res.status(500).json({ error: "Server error" });
+    return res
+      .status(500)
+      .json({ error: "Server error", details: String(err) });
   }
 });
 
@@ -153,9 +177,17 @@ router.post("/request-reset-code", async (req, res) => {
    POST /api/reset-password-with-code
    ========================= */
 router.post("/reset-password-with-code", async (req, res) => {
-  console.log("[RESET PASSWORD WITH CODE] body:", JSON.stringify(req.body, null, 2));
+  console.log(
+    "[RESET PASSWORD WITH CODE] body:",
+    JSON.stringify(req.body, null, 2)
+  );
   try {
     const { email, code, password } = req.body;
+
+    if (!email || !code || !password) {
+      return res.status(400).json({ error: "שדות חסרים" });
+    }
+
     const user = await User.findOne({
       email,
       resetCode: code,

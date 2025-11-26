@@ -2,6 +2,7 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import { loadQuestionBankByName } from "../utils/questionBankLoader.js";
 
 import MikrahotTest from "../models/MikrahotTest.js";
 import authMiddleware from "../Middleware/auth.js";
@@ -9,177 +10,19 @@ import authMiddleware from "../Middleware/auth.js";
 const router = express.Router();
 const fsp = fs.promises;
 
-// 🟢 תיקייה מוחלטת שבה נמצאים כל קבצי בנקי השאלות
-const QUESTIONS_DIR = "C:\\appdev\\WebAppForPhone\\function\\data";
-
 /* =========================================================
    GET /api/question-bank/:name
    טוען קובץ JSON / JSONL (גם כשיש פורמט שבור) ומחזיר מערך שאלות
    ========================================================= */
 router.get("/question-bank/:name", async (req, res) => {
   const name = req.params.name;
-
-  const candidateFiles = [
-    `${name}.json`,
-    `${name}.jsonl`,
-    `question_bank_${name}.json`,
-    `question_bank_${name}.jsonl`,
-  ];
-
-  const tryPaths = candidateFiles.map((f) => path.join(QUESTIONS_DIR, f));
-
-  for (const p of tryPaths) {
-    try {
-      const stat = await fsp.stat(p).catch(() => null);
-      if (!stat) continue;
-
-      const txt = await fsp.readFile(p, "utf8");
-      const content = txt.trim();
-
-      // 1) JSONL – כל שורה היא אובייקט JSON
-      if (p.endsWith(".jsonl")) {
-        try {
-          const lines = content
-            .split("\n")
-            .map((line) => line.trim())
-            .filter((line) => line && !line.startsWith("//"));
-
-          const items = [];
-          for (const line of lines) {
-            try {
-              const obj = JSON.parse(line);
-              items.push(obj);
-            } catch (err) {
-              console.warn(
-                "[question-bank] Failed to parse JSONL line:",
-                line.substring(0, 80)
-              );
-            }
-          }
-
-          if (items.length > 0) {
-            console.log(
-              `[question-bank] ✅ Loaded ${items.length} items from JSONL: ${p}`
-            );
-            return res.json(items);
-          }
-        } catch (err) {
-          console.warn(
-            `[question-bank] JSONL parse failed for ${p}:`,
-            err.message
-          );
-          // ננסה פורמטים אחרים
-        }
-      }
-
-      // 2) ניסיון רגיל כ־JSON מלא
-      try {
-        const parsed = JSON.parse(content);
-        return res.json(Array.isArray(parsed) ? parsed : [parsed]);
-      } catch {
-        // לא JSON תקין, נעבור לפורמטים "שבורים"
-      }
-
-      // 3) אוסף של אובייקטים עם פסיקים – ננקה ונפצל
-      try {
-        let working = content;
-
-        if (working.startsWith("[")) working = working.replace(/^\s*\[/, "");
-        if (working.endsWith("]")) working = working.replace(/\]\s*$/, "");
-
-        working = working.replace(/}\s*,\s*{/g, "}@@@{");
-
-        const parts = working
-          .split("@@@")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((s) =>
-            s
-              .replace(/^[,\[\]]+/, "")
-              .replace(/[,\[\]]+$/, "")
-              .trim()
-          )
-          .filter(Boolean);
-
-        const items = [];
-        for (const part of parts) {
-          try {
-            items.push(JSON.parse(part));
-          } catch (e) {
-            const recovered = part.replace(/^[,\[\]\s]+|[,\[\]\s]+$/g, "");
-            try {
-              items.push(JSON.parse(recovered));
-            } catch (ee) {
-              console.warn(
-                `[question-bank] failed to parse part from ${p}:`,
-                ee.message
-              );
-              throw ee;
-            }
-          }
-        }
-
-        if (items.length) {
-          return res.json(items);
-        }
-      } catch (err) {
-        console.warn(
-          `[question-bank] splitting parse failed for ${p}:`,
-          err.message
-        );
-      }
-
-      // 4) מוצא את כל ה"אובייקטים" {...} בתוכן
-      try {
-        const objMatches = [];
-        let buf = "";
-        let depth = 0;
-        for (let i = 0; i < content.length; i++) {
-          const ch = content[i];
-          if (ch === "{") {
-            depth++;
-            buf += ch;
-          } else if (ch === "}") {
-            buf += ch;
-            depth--;
-            if (depth === 0) {
-              objMatches.push(buf);
-              buf = "";
-            }
-          } else {
-            if (depth > 0) buf += ch;
-          }
-        }
-        const items = [];
-        for (const m of objMatches) {
-          try {
-            items.push(JSON.parse(m));
-          } catch {
-            // נמשיך הלאה
-          }
-        }
-        if (items.length) {
-          return res.json(items);
-        }
-      } catch (err) {
-        console.warn(
-          `[question-bank] recovery parse failed for ${p}:`,
-          err.message
-        );
-      }
-    } catch (err) {
-      console.warn(
-        `[question-bank] access error ${p}:`,
-        err.message || err
-      );
-      continue;
-    }
+  try {
+    const items = await loadQuestionBankByName(name);
+    return res.json(items);
+  } catch (err) {
+    console.error("[question-bank] not found / failed to parse:", err);
+    return res.status(404).json({ error: "question bank not found" });
   }
-
-  console.error("[question-bank] not found / failed to parse. tried:", tryPaths);
-  return res
-    .status(404)
-    .json({ error: "question bank not found", tried: tryPaths });
 });
 
 /* =========================================================
@@ -190,25 +33,8 @@ router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
   try {
     const userId = req.user.userId;
 
-    const jsonlPath = path.join(
-      QUESTIONS_DIR,
-      "question_bank_mikrahot.jsonl"
-    );
-    const fileContent = await fsp.readFile(jsonlPath, "utf8");
-
-    const lines = fileContent
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("//"));
-
-    const allQuestions = [];
-    for (const line of lines) {
-      try {
-        allQuestions.push(JSON.parse(line));
-      } catch (err) {
-        console.warn("Failed to parse line:", line.substring(0, 80));
-      }
-    }
+    // טען את כל השאלות מקובץ mikrahot דרך ה-loader
+    const allQuestions = await loadQuestionBankByName("mikrahot");
 
     const userTests = await MikrahotTest.find({ userId })
       .select("details")
@@ -290,42 +116,11 @@ router.get("/quiz", authMiddleware, async (req, res) => {
     const userId = req.user.userId;
     console.log(`\n📝 GET /api/quiz - User: ${userId}`);
 
-    const jsonlPath = path.join(
-      QUESTIONS_DIR,
-      "question_bank_mikrahot.jsonl"
+    // ✅ השתמש ב-loader במקום לקרוא ידנית מהקובץ
+    const allQuestionsFromFile = await loadQuestionBankByName("mikrahot");
+    console.log(
+      `   📚 Loaded ${allQuestionsFromFile.length} questions from loader(mikrahot)`
     );
-    let allQuestionsFromFile = [];
-
-    try {
-      console.log(`   📂 Loading from: ${jsonlPath}`);
-      const fileContent = await fsp.readFile(jsonlPath, "utf8");
-
-      const lines = fileContent
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith("//"));
-
-      console.log(`   📊 Found ${lines.length} non-empty lines`);
-
-      for (const line of lines) {
-        try {
-          const question = JSON.parse(line);
-          allQuestionsFromFile.push(question);
-        } catch (err) {
-          console.error(
-            "   ⚠️  Failed to parse line:",
-            line.substring(0, 80),
-            err.message
-          );
-        }
-      }
-      console.log(
-        `   📚 Loaded ${allQuestionsFromFile.length} questions from JSONL file`
-      );
-    } catch (err) {
-      console.error("   ❌ Failed to load questions file:", err.message);
-      return res.status(500).json({ error: "Failed to load questions" });
-    }
 
     const userTests = await MikrahotTest.find({ userId })
       .select("details")
@@ -431,28 +226,9 @@ router.get("/quiz", authMiddleware, async (req, res) => {
    חידון מקצועי – טען JSONL והחזר את כל השאלות
    ========================================================= */
 router.get("/professional-quiz", async (req, res) => {
-  const filePath = path.join(
-    QUESTIONS_DIR,
-    "question_bank_miktzohi.jsonl"
-  );
-
   try {
-    const content = await fs.promises.readFile(filePath, "utf8");
-    const questions = content
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("//"))
-      .map((line) => {
-        try {
-          return JSON.parse(line);
-        } catch (err) {
-          console.warn("Failed to parse line:", line);
-          return null;
-        }
-      })
-      .filter(Boolean);
-
-    console.log("Loaded questions count:", questions.length);
+    const questions = await loadQuestionBankByName("miktzohi");
+    console.log("Loaded professional questions count:", questions.length);
     res.json(questions);
   } catch (err) {
     console.error("Failed to load questions:", err);

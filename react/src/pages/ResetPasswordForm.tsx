@@ -1,3 +1,4 @@
+// src/pages/ResetPasswordForm.tsx
 import React, { useState } from "react";
 import "../styles/RegisterForm.css";
 
@@ -7,7 +8,10 @@ interface ResetPasswordFormProps {
   onGoToLogin?: () => void;
 }
 
-const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassword, onGoToLogin }) => {
+const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
+  onGoToSetNewPassword,
+  onGoToLogin,
+}) => {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -18,15 +22,15 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
     event.preventDefault();
     setError("");
     setSuccess("");
-    
+
     // Basic email validation
     if (!email.match(/^[^@]+@[^@]+\.[^@]+$/)) {
       setError("אימייל לא תקין");
       return;
     }
-    
+
     setIsLoading(true);
-    
+
     try {
       // Send request to server for password reset
       const res = await fetch("/api/request-reset-code", {
@@ -34,19 +38,25 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      
+
+      let data: any = {};
+      try {
+        data = await res.json();
+      } catch (e) {
+        // אם אין JSON תקין – נתעלם בשקט
+      }
+
       if (!res.ok) {
-        // Handle error response
-        const data = await res.json();
-        setError(data.message || "שגיאה בשליחת מייל");
+        setError(data.error || data.message || "שגיאה בשליחת מייל");
         return;
       }
-      
-      // Handle successful request
-      setSuccess("נשלח מייל לאיפוס סיסמה אם המשתמש קיים");
+
+      // Successful request
+      setSuccess(data.message || "נשלח קוד לאיפוס סיסמה אם המשתמש קיים");
+
       setTimeout(() => {
-        onGoToSetNewPassword && onGoToSetNewPassword();
-      }, 1000);
+        if (onGoToSetNewPassword) onGoToSetNewPassword();
+      }, 1200);
     } catch {
       setError("שגיאת רשת");
     } finally {
@@ -58,28 +68,27 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>
         <h2 className="register-form-title">איפוס סיסמה</h2>
-        
+
         {/* Email input */}
         <input
           className="register-form-input"
-          name="email"
           type="email"
           placeholder="אימייל"
           value={email}
-          onChange={event => setEmail(event.target.value)}
+          onChange={(event) => setEmail(event.target.value)}
           required
           disabled={isLoading}
         />
-        
+
         {/* Link to login page */}
-        <div 
-          className={`register-form-link ${isLoading ? 'disabled' : ''}`}
+        <div
+          className={`register-form-link ${isLoading ? "disabled" : ""}`}
           onClick={isLoading ? undefined : onGoToLogin}
         >
           יש לך משתמש? לחץ כאן
         </div>
 
-        {/* Loading indicator */}
+        {/* Loading */}
         {isLoading && (
           <div className="loading-indicator">
             <div className="spinner"></div>
@@ -88,13 +97,18 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ onGoToSetNewPassw
         )}
 
         {/* Submit button */}
-        <button className="register-form-button" type="submit" disabled={isLoading}>
+        <button
+          className="register-form-button"
+          type="submit"
+          disabled={isLoading}
+        >
           {isLoading ? "שולח..." : "שלח מייל איפוס"}
         </button>
-        
-        {/* Error message */}
+
+        {/* Error */}
         {error && <div className="register-form-error">{error}</div>}
-        {/* Success message */}
+
+        {/* Success */}
         {success && <div className="register-form-success">{success}</div>}
       </form>
     </div>

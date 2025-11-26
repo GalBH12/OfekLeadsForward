@@ -54,12 +54,13 @@ router.post(
 
       res.json({ filename: finalFilename, url });
     } catch (err) {
+      console.error("POST /soldier/:id/documents error:", err);
       res.status(500).json({ error: "Failed to save document" });
     }
   }
 );
 
-// ✅✅✅ תוספת חדשה – ראוט upload שתואם ל־useDocumentUpload.ts
+// ✅ upload תואם ל-hook
 // POST /api/soldier/:soldierId/upload/:type
 router.post(
   "/soldier/:soldierId/upload/:type",
@@ -71,12 +72,10 @@ router.post(
       const { soldierId, type } = req.params;
       const file = req.file;
 
-      // רק admin או commander יכולים להעלות למסמכי חייל
       if (req.user.role !== "admin" && req.user.role !== "commander") {
         return res.status(403).json({ error: "Unauthorized" });
       }
 
-      // אם מפקד – לוודא שהחייל באותה יחידה
       if (req.user.role === "commander") {
         const commander = await User.findById(req.user.userId).lean();
         const soldier = await User.findById(soldierId).lean();
@@ -92,17 +91,13 @@ router.post(
       }
 
       const filename = file.originalname;
-
-      // מצא את המשתמש והוסף מסמך למערך
       const user = await User.findById(soldierId);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
-      // אתחול documents אם לא קיים
       if (!user.documents) user.documents = {};
 
-      // המרה מפורמט ישן (אובייקט יחיד) למערך
       if (user.documents[type] && !Array.isArray(user.documents[type])) {
         const oldDoc = user.documents[type];
         if (oldDoc.data) {
@@ -112,7 +107,6 @@ router.post(
         }
       }
 
-      // לוודא שזה מערך
       if (!Array.isArray(user.documents[type])) {
         user.documents[type] = [];
       }
@@ -140,9 +134,8 @@ router.post(
     }
   }
 );
-// ✅✅✅ סוף התוספת
 
-// GET metadata: /api/soldier/:id/documents  (array-based)
+// GET metadata: /api/soldier/:id/documents
 router.get(
   "/soldier/:id/documents",
   authMiddleware,
@@ -203,31 +196,25 @@ router.get(
 // Serve PDF: /api/soldier/:id/documents/:type/:index
 router.get(
   "/soldier/:id/documents/:type/:index",
+  authMiddleware,
   async (req, res) => {
     try {
       const { id, type, index } = req.params;
 
-      const tokenFromHeader =
-        req.headers.authorization &&
-        req.headers.authorization.split(" ")[1];
-      const token = tokenFromHeader || (req.query && req.query.token);
-      const decoded = token ? verifyToken(String(token)) : null;
+      const requesterId = req.user.userId;
+      const requesterRole = req.user.role;
 
-      if (!decoded) {
-        return res.status(401).json({ error: "Unauthorized - missing or invalid token" });
-      }
-
-      const requester = await User.findById(decoded.userId).lean();
+      const requester = await User.findById(requesterId).lean();
       const targetUser = await User.findById(id).lean();
 
       if (!targetUser) {
         return res.status(404).json({ error: "Not found" });
       }
 
-      const isOwner = String(decoded.userId) === String(id);
-      const isAdminUser = decoded.role === "admin";
+      const isOwner = String(requesterId) === String(id);
+      const isAdminUser = requesterRole === "admin";
       const isCommanderSameUnit =
-        decoded.role === "commander" &&
+        requesterRole === "commander" &&
         requester &&
         requester.unitId &&
         requester.unitId === targetUser.unitId;
@@ -247,7 +234,6 @@ router.get(
       }
 
       const doc = docsArray[idx];
-
       if (!doc || !doc.data) {
         return res.status(404).json({ error: "Document not found" });
       }

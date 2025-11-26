@@ -1,17 +1,15 @@
 // server/routes/importantMessages.js
 import express from "express";
-import multer from "multer";
 
 import ImportantMessage from "../models/ImportantMessage.js";
 import ImportantMessageSeen from "../models/ImportantMessageSeen.js";
 import authMiddleware from "../Middleware/auth.js";
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
 
 /* =========================
    GET /api/important-message
-   הודעה אחרונה + תמונה (אם יש)
+   ההודעה האחרונה + תמונה (אם יש)
    ========================= */
 router.get("/important-message", async (req, res) => {
   try {
@@ -26,7 +24,6 @@ router.get("/important-message", async (req, res) => {
       } else if (doc.image.data?.buffer) {
         buf = Buffer.from(doc.image.data.buffer);
       } else if (typeof doc.image.data === "string") {
-        // נשמר כמחרוזת base64
         buf = Buffer.from(doc.image.data, "base64");
       }
 
@@ -56,36 +53,91 @@ router.get("/important-message", async (req, res) => {
 });
 
 /* =========================
-   POST /api/important-message
-   יצירת הודעה חדשה (אדמין בלבד)
+   רק אדמין
    ========================= */
 function isAdmin(req, res, next) {
   if (req.user && req.user.role === "admin") return next();
   return res.status(403).json({ error: "Unauthorized" });
 }
 
+/* =========================
+   POST /api/important-message
+   JSON בלבד:
+   {
+     message: string,
+     imageButtonText?: string,
+     pinActive?: boolean,
+     pinUntil?: string | null,
+     imageBase64?: string,      // אופציונלי
+     imageType?: string         // אופציונלי, למשל "image/png"
+   }
+   ========================= */
 router.post(
   "/important-message",
   authMiddleware,
   isAdmin,
-  upload.single("image"),
   async (req, res) => {
     try {
-      if (!req.body.message) {
+      console.log("📩 /api/important-message JSON body:", req.body);
+
+      let {
+        message,
+        imageButtonText,
+        pinActive,
+        pinUntil,
+        imageBase64,
+        imageType,
+      } = req.body;
+
+      if (!message || typeof message !== "string" || !message.trim()) {
         return res.status(400).json({ error: "Missing message" });
+      }
+      message = message.trim();
+
+      if (!imageButtonText || typeof imageButtonText !== "string") {
+        imageButtonText = "צפה בתמונה";
+      }
+
+      // בוליאן
+      pinActive = !!pinActive;
+
+      // תאריך
+      let pinUntilDate = null;
+      if (typeof pinUntil === "string" && pinUntil.trim() !== "") {
+        const d = new Date(pinUntil);
+        if (!isNaN(d.getTime())) {
+          pinUntilDate = d;
+        }
       }
 
       const newMsg = new ImportantMessage({
-        message: req.body.message,
-        imageButtonText: req.body.imageButtonText || "צפה בתמונה",
-        pinActive: req.body.pinActive === "true" || req.body.pinActive === true,
-        pinUntil: req.body.pinUntil ? new Date(req.body.pinUntil) : null,
+        message,
+        imageButtonText,
+        pinActive,
+        pinUntil: pinUntilDate,
       });
 
-      if (req.file) {
+      // אם יש תמונה ב-base64 – נשמור כ-Buffer
+      if (imageBase64 && typeof imageBase64 === "string") {
+        // אם הגיע כ-data URL שלם – נוריד את ה-header
+        const commaIdx = imageBase64.indexOf(",");
+        let pureBase64 = imageBase64;
+        let contentType = imageType || "image/png";
+
+        if (imageBase64.startsWith("data:") && commaIdx !== -1) {
+          const header = imageBase64.slice(0, commaIdx); // data:image/png;base64
+          const match = header.match(/^data:(.*?);base64$/i);
+          if (match && match[1]) {
+            contentType = match[1];
+          }
+          pureBase64 = imageBase64.slice(commaIdx + 1);
+        }
+
+        const buf = Buffer.from(pureBase64, "base64");
+
         newMsg.image = {
-          data: req.file.buffer,
-          contentType: req.file.mimetype,
+          data: buf,
+          contentType,
         };
       }
 
@@ -107,7 +159,7 @@ router.post(
         image: imageUrl,
       });
     } catch (err) {
-      console.error("Failed to save important message:", err);
+      console.error("❌ Failed to save important message:", err);
       res.status(500).json({ error: "Failed to save message" });
     }
   }
@@ -115,7 +167,6 @@ router.post(
 
 /* =========================
    GET /api/important-message/unseen
-   כל ההודעות שהמשתמש לא סימן כנקראו
    ========================= */
 router.get("/important-message/unseen", authMiddleware, async (req, res) => {
   try {
@@ -170,7 +221,6 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
 
 /* =========================
    POST /api/important-message/seen
-   סימון הודעה כנקראה
    ========================= */
 router.post("/important-message/seen", authMiddleware, async (req, res) => {
   try {

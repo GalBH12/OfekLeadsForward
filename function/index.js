@@ -18,127 +18,139 @@ import checklistRoutes from "./routes/checklist.js";
 import sportTestsRouter from "./routes/sportTests.js";
 
 import { onRequest } from "firebase-functions/v2/https";
-import { defineSecret, defineString } from "firebase-functions/params";
+import {
+  MONGO_URI,
+  JWT_SECRET,
+  GMAIL_USER,
+  GMAIL_PASS,
+  FRONTEND_ORIGIN,
+  FRONTEND_ORIGIN_2,
+} from "./config/params.js";
 
 // כלים אדמיניסטרטיביים
 import { runSeed } from "./seedDefaults.js";
 import { fixSlots } from "./fixSlots.js";
 
-// 🔐 Secrets + Runtime Params
-const MONGO_URI = defineSecret("MONGO_URI");
-const JWT_SECRET = defineSecret("JWT_SECRET");
+// =====================================================
+// 📦 יצירת אפליקציית Express פעם אחת (לא בכל בקשה)
+// =====================================================
+const app = express();
 
-// כאן הנחת הבסיס: הגדרת אותם כ-cors.frontend_origin / cors.frontend_origin_2
-// בעזרת:
-// firebase functions:config:set cors.frontend_origin="https://..." cors.frontend_origin_2="https://..."
-const FRONTEND_ORIGIN = defineString("cors.frontend_origin");
-const FRONTEND_ORIGIN_2 = defineString("cors.frontend_origin_2");
+// 🧠 body parsers – JSON + טפסים רגילים (urlencoded)
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// ✅ פונקציית Firebase אחת שמרימה את כל ה-Express API
-export const api = onRequest(
-  {
-    secrets: [MONGO_URI, JWT_SECRET],
-  },
-  async (req, res) => {
-    // ערכים מתוך parameters / Secrets
-    const mongoUri = MONGO_URI.value();
-    const jwtSecret = JWT_SECRET.value();
-    const frontendOrigin = FRONTEND_ORIGIN.value();
-    const frontendOrigin2 = FRONTEND_ORIGIN_2.value();
+// static files אם צריך
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+app.use(express.static(path.join(process.cwd(), "public")));
 
-    // לוגים בלי לחשוף סודות
-    console.log("📦 JWT_SECRET loaded:", !!jwtSecret);
-    console.log(
-      "🌐 Allowed origins:",
-      [frontendOrigin, frontendOrigin2].filter(Boolean)
-    );
-    console.log("🗄️ Using MONGO_URI from Secret");
+// 🌐 CORS – מחשבים origins *בכל בקשה* דרך params.value()
+const corsMiddleware = cors({
+  origin: (origin, callback) => {
+    const allowedOrigins = [
+      FRONTEND_ORIGIN.value(),
+      FRONTEND_ORIGIN_2.value(),
+    ].filter(Boolean);
 
-    // יצירת אפליקציית Express לכל בקשה
-    const app = express();
-    app.use(express.json());
+    // מאפשר גם בקשות בלי Origin (Postman, curl)
+    if (!origin) return callback(null, true);
 
-    const __filename = fileURLToPath(import.meta.url);
-    const __dirname = path.dirname(__filename);
-
-    // Static files (אם צריך)
-    app.use(express.static(path.join(process.cwd(), "public")));
-
-    // ✅ CORS לפי origins מה-params
-    const allowedOrigins = [frontendOrigin, frontendOrigin2].filter(Boolean);
-
-    app.use(
-      cors({
-        origin: (origin, callback) => {
-          // מאפשר גם בקשות בלי Origin (Postman, curl)
-          if (!origin) return callback(null, true);
-          if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-            return callback(null, true);
-          }
-          console.warn("❌ Blocked CORS origin:", origin);
-          return callback(new Error("Not allowed by CORS"));
-        },
-        credentials: true,
-        allowedHeaders: ["Content-Type", "Authorization"],
-        exposedHeaders: ["Content-Length", "Content-Disposition"],
-      })
-    );
-
-    // 🔗 חיבור למסד הנתונים עם URI שבא מה-Secret
-    await connectDB(mongoUri);
-
-    // פונקציה בטוחה להרכבת ראוטרים
-    function safeUse(pathPrefix, handler, name) {
-      if (typeof handler === "function") {
-        console.log(`✅ Mounting router '${name}' on ${pathPrefix}`);
-        app.use(pathPrefix, handler);
-      } else {
-        console.error(`❌ Router '${name}' is NOT a function. Got:`, handler);
-      }
+    if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      return callback(null, true);
     }
 
-    // ✅ חיבור כל הראוטרים
-    safeUse("/api", authRoutes, "authRoutes");
-    safeUse("/api", userRoutes, "userRoutes");
-    safeUse("/api", importantMessageRoutes, "importantMessageRoutes");
-    safeUse("/api/articles", articleRoutes, "articleRoutes");
-    safeUse("/api", documentRoutes, "documentRoutes");
-    safeUse("/api", testsRoutes, "testsRoutes");
-    safeUse("/api", questionBank, "questionBank");
-    safeUse("/api", bookletsRoutes, "bookletsRoutes");
-    safeUse("/api", checklistRoutes, "checklistRoutes");
-    app.use("/api/sport-tests", sportTestsRouter);
+    console.warn("❌ Blocked CORS origin:", origin, "allowed:", allowedOrigins);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+  allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["Content-Length", "Content-Disposition"],
+});
 
-    // 🔐 Endpoint להרצת seed ידנית (מומלץ לשים עליו בדיקת ADMIN ב-JWT)
-    app.post("/api/admin/run-seed", async (req2, res2) => {
-      try {
-        console.log("🚀 Manual seed trigger called");
-        await runSeed(mongoUri);
-        res2.json({ ok: true, message: "Seed completed" });
-      } catch (err) {
-        console.error("❌ Seed error:", err);
-        res2.status(500).json({ error: "Seed failed" });
-      }
-    });
+app.use(corsMiddleware);
 
-    // 🔐 Endpoint נוסף לתיקון slots
-    app.post("/api/admin/fix-slots", async (req2, res2) => {
-      try {
-        console.log("🛠  Manual fixSlots trigger called");
-        await fixSlots(mongoUri);
-        res2.json({ ok: true, message: "Slots fixed successfully" });
-      } catch (err) {
-        console.error("❌ fixSlots error:", err);
-        res2.status(500).json({ error: "Failed to fix slots" });
-      }
-    });
+// 🗄️ חיבור למסד הנתונים – נוודא שזה קורה פעם אחת
+let dbReady = null;
+async function ensureDB() {
+  if (!dbReady) {
+    const mongoUri = MONGO_URI.value();
+    console.log("🗄️ Connecting to Mongo via Secret (MONGO_URI)...");
+    dbReady = connectDB(mongoUri);
+  }
+  return dbReady;
+}
 
-    // בדיקה אם ה-API פועל
-    app.get("/", (req, res) => {
-      res.json({ message: "API is running" });
-    });
+// פונקציה בטוחה להרכבת ראוטרים
+function safeUse(pathPrefix, handler, name) {
+  if (typeof handler === "function") {
+    console.log(`✅ Mounting router '${name}' on ${pathPrefix}`);
+    app.use(pathPrefix, handler);
+  } else {
+    console.error(`❌ Router '${name}' is NOT a function. Got:`, handler);
+  }
+}
 
-    // מעביר את הבקשה ל-Express
+// ✅ חיבור כל הראוטרים
+safeUse("/api", authRoutes, "authRoutes");
+safeUse("/api", userRoutes, "userRoutes");
+safeUse("/api", importantMessageRoutes, "importantMessageRoutes");
+safeUse("/api/articles", articleRoutes, "articleRoutes");
+safeUse("/api", documentRoutes, "documentRoutes");
+safeUse("/api", testsRoutes, "testsRoutes");
+safeUse("/api", questionBank, "questionBank");
+safeUse("/api", bookletsRoutes, "bookletsRoutes");
+safeUse("/api", checklistRoutes, "checklistRoutes");
+app.use("/api/sport-tests", sportTestsRouter);
+
+// 🔐 Endpoint להרצת seed ידנית
+app.post("/api/admin/run-seed", async (req, res) => {
+  try {
+    console.log("🚀 Manual seed trigger called");
+    await runSeed(MONGO_URI.value());
+    res.json({ ok: true, message: "Seed completed" });
+  } catch (err) {
+    console.error("❌ Seed error:", err);
+    res.status(500).json({ error: "Seed failed" });
+  }
+});
+
+// 🔐 Endpoint נוסף לתיקון slots
+app.post("/api/admin/fix-slots", async (req, res) => {
+  try {
+    console.log("🛠  Manual fixSlots trigger called");
+    await fixSlots(MONGO_URI.value());
+    res.json({ ok: true, message: "Slots fixed successfully" });
+  } catch (err) {
+    console.error("❌ fixSlots error:", err);
+    res.status(500).json({ error: "Failed to fix slots" });
+  }
+});
+
+// בדיקה אם ה-API פועל
+app.get("/", (req, res) => {
+  res.json({ message: "API is running" });
+});
+
+// =====================================================
+// ✅ Firebase Function – עוטפת את אפליקציית ה-Express
+// =====================================================
+export const api = onRequest(
+  {
+    secrets: [MONGO_URI, JWT_SECRET, GMAIL_USER, GMAIL_PASS],
+  },
+  async (req, res) => {
+    const currentOrigins = [
+      FRONTEND_ORIGIN.value(),
+      FRONTEND_ORIGIN_2.value(),
+    ].filter(Boolean);
+
+    console.log("📦 JWT_SECRET loaded:", !!JWT_SECRET.value());
+    console.log("🌐 Allowed origins (runtime):", currentOrigins);
+    console.log("📧 GMAIL_USER loaded:", !!GMAIL_USER.value());
+    console.log("🔑 GMAIL_PASS loaded:", !!GMAIL_PASS.value());
+
+    await ensureDB();
     app(req, res);
   }
 );

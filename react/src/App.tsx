@@ -32,6 +32,9 @@ type ImportantMessage = {
   createdAt: string;
 };
 
+// 👇 עוקף טיפוס כדי ש-TS יפסיק להתלונן על RegisterFormProps
+const AuthFlowAny: any = AuthFlow;
+
 const HomeHeader = () => (
   <>
     <img
@@ -68,54 +71,54 @@ const App: React.FC = () => {
   // 🔴 הורדנו את apiUrl – אנחנו עובדים ישירות מול /api לפי firebase.json
 
   // ✅ אוטו-לוגין לפי הטוקן + /api/me
-useEffect(() => {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    setLoading(false);
-    return;
-  }
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
 
-  fetch("/api/me", {
-    headers: { Authorization: `Bearer ${token}` }
-  })
-    .then(res => {
-      // ⬅️ אם הטוקן לא תקף / פג תוקף
-      if (res.status === 401) {
-        console.warn("Auto-login: token unauthorized, clearing it");
-        localStorage.removeItem("token");
-        setLoggedIn(false);
-        setProfile(null);
+    fetch("/api/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => {
+        // ⬅️ אם הטוקן לא תקף / פג תוקף
+        if (res.status === 401) {
+          console.warn("Auto-login: token unauthorized, clearing it");
+          localStorage.removeItem("token");
+          setLoggedIn(false);
+          setProfile(null);
+          setLoading(false);
+          // נעצור כאן – לא ננסה לקרוא res.json()
+          throw new Error("Unauthorized");
+        }
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch /api/me, status " + res.status);
+        }
+
+        return res.json();
+      })
+      .then(user => {
+        console.log("Auto /api/me user:", user);
+        setProfile(user);
+
+        if (user.role === "soldier" && !user.motivationCompleted) {
+          setShowMotivationForm(true);
+          setLoggedIn(false);
+        } else {
+          setLoggedIn(true);
+        }
+
         setLoading(false);
-        // נעצור כאן – לא ננסה לקרוא res.json()
-        throw new Error("Unauthorized");
-      }
-
-      if (!res.ok) {
-        throw new Error("Failed to fetch /api/me, status " + res.status);
-      }
-
-      return res.json();
-    })
-    .then(user => {
-      console.log("Auto /api/me user:", user);
-      setProfile(user);
-
-      if (user.role === "soldier" && !user.motivationCompleted) {
-        setShowMotivationForm(true);
-        setLoggedIn(false);
-      } else {
-        setLoggedIn(true);
-      }
-
-      setLoading(false);
-    })
-    .catch(err => {
-      console.error("Auto-login /api/me error:", err);
-      // ⬅️ שים לב: פה **לא** מוחקים טוקן
-      // זו יכולה להיות בעיית רשת, CORS, באג זמני בשרת וכו'
-      setLoading(false);
-    });
-}, []);
+      })
+      .catch(err => {
+        console.error("Auto-login /api/me error:", err);
+        // ⬅️ שים לב: פה **לא** מוחקים טוקן
+        // זו יכולה להיות בעיית רשת, CORS, באג זמני בשרת וכו'
+        setLoading(false);
+      });
+  }, []);
 
   // Fetch notifications
   useEffect(() => {
@@ -388,15 +391,15 @@ useEffect(() => {
           ) : (
             <>
               <HomeHeader />
-              <AuthFlow
+              <AuthFlowAny
                 onLoginSuccess={() => {
                   const token = localStorage.getItem("token");
                   if (!token) return;
                   fetch("/api/me", {
-                    headers: { Authorization: `Bearer ${token}` }
+                    headers: { Authorization: `Bearer ${token}` },
                   })
-                    .then(res => res.json())
-                    .then(user => {
+                    .then((res) => res.json())
+                    .then((user) => {
                       setProfile(user);
                       if (user.role === "soldier" && !user.motivationCompleted) {
                         setShowMotivationForm(true);

@@ -5,9 +5,14 @@ import "../styles/RegisterForm.css";
 interface RegisterFormProps {
   onGoToLogin: () => void;
   onRegisterSuccess: (role: string) => void;
+  onLoginSuccess?: () => void;
 }
 
-const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSuccess }) => {
+const RegisterForm: React.FC<RegisterFormProps> = ({
+  onGoToLogin,
+  onRegisterSuccess,
+  onLoginSuccess,
+}) => {
   // State for form fields
   const [form, setForm] = useState({
     email: "",
@@ -16,8 +21,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     displayName: "",
     unitId: "",
     gender: "",
-    role: ""
+    role: "",
   });
+
   // State for error message
   const [error, setError] = useState("");
   // State for success message
@@ -30,12 +36,25 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     setForm({ ...form, [event.target.name]: event.target.value });
   };
 
+  // Helper to convert response payload to safe string
+  const toMessage = (payload: any, status: number) => {
+    if (!payload) return `שגיאה: ${status}`;
+    if (typeof payload === "string") return payload;
+    if (payload.message) return payload.message;
+    if (payload.error)
+      return typeof payload.error === "string"
+        ? payload.error
+        : JSON.stringify(payload.error);
+    if (payload.errors) return JSON.stringify(payload.errors);
+    return JSON.stringify(payload);
+  };
+
   // Handle form submission
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
     setSuccess("");
-    
+
     // Basic email validation
     if (!form.email.match(/^[^@]+@[^@]+\.[^@]+$/)) {
       setError("אימייל לא תקין");
@@ -67,25 +86,25 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
         data = await res.text();
       }
 
-      // Helper to convert response payload to safe string
-      const toMessage = (payload: any, status: number) => {
-        if (!payload) return `שגיאה: ${status}`;
-        if (typeof payload === "string") return payload;
-        if (payload.message) return payload.message;
-        if (payload.error) return typeof payload.error === "string" ? payload.error : JSON.stringify(payload.error);
-        if (payload.errors) return JSON.stringify(payload.errors);
-        return JSON.stringify(payload);
-      };
-
       if (!res.ok) {
         console.error("Register failed:", res.status, data);
         setError(toMessage(data, res.status));
         return;
       }
 
-      // success
-      if (data?.token) localStorage.setItem("token", data.token);
+      // ✅ success – שמירת הטוקן
+      if (data?.token) {
+        localStorage.setItem("token", data.token);
+      }
+
       setSuccess("נרשמת בהצלחה!");
+
+      // ✅ מנסים ישר להיכנס פנימה (App יעשה /api/me ויעדכן loggedIn/profile)
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      }
+
+      // ✅ מעבירים ל-AuthFlow את התפקיד (אם עדיין רלוונטי שם)
       setTimeout(() => onRegisterSuccess(data?.user?.role || ""), 1200);
     } catch (err) {
       console.error("Network/register error:", err);
@@ -99,64 +118,64 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>
         <h2 className="register-form-title">הרשמה</h2>
-        
-        {/* Email input */}
-        <input 
+
+        <input
+          id="email"
           className="register-form-input"
-          name="email" 
-          type="email" 
-          placeholder="אימייל" 
-          value={form.email} 
-          onChange={handleChange} 
-          required 
+          name="email"
+          type="email"
+          placeholder="אימייל"
+          value={form.email}
+          onChange={handleChange}
+          required
           disabled={isLoading}
         />
-        
-        {/* Username input */}
-        <input 
+
+        <input
+          id="username"
           className="register-form-input"
-          name="username" 
-          placeholder="שם משתמש" 
-          value={form.username} 
-          onChange={handleChange} 
-          required 
+          name="username"
+          placeholder="שם משתמש"
+          value={form.username}
+          onChange={handleChange}
+          required
           disabled={isLoading}
         />
-        
-        {/* Password input */}
-        <input 
+
+        <input
+          id="password"
           className="register-form-input"
-          name="password" 
-          type="password" 
-          placeholder="סיסמה" 
-          value={form.password} 
-          onChange={handleChange} 
-          required 
+          name="password"
+          type="password"
+          placeholder="סיסמה"
+          value={form.password}
+          onChange={handleChange}
+          required
           disabled={isLoading}
         />
-        
-        {/* Display name input */}
-        <input 
+
+        <input
+          id="displayName"
           className="register-form-input"
-          name="displayName" 
-          placeholder="שם מלא" 
-          value={form.displayName} 
-          onChange={handleChange} 
-          required 
+          name="displayName"
+          placeholder="שם מלא"
+          value={form.displayName}
+          onChange={handleChange}
+          required
           disabled={isLoading}
         />
-        
-        {/* Unit ID input */}
-        <input 
+
+        <input
+          id="unitId"
           className="register-form-input"
-          name="unitId" 
-          placeholder="מסגרת" 
-          value={form.unitId} 
-          onChange={handleChange} 
-          required 
+          name="unitId"
+          placeholder="מסגרת"
+          value={form.unitId}
+          onChange={handleChange}
+          required
           disabled={isLoading}
         />
-        
+
         {/* Gender selection */}
         <div className="register-form-radio-group">
           <label className="register-form-label">מין:</label>
@@ -198,7 +217,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
               required
               disabled={isLoading}
             />
-            מפקד
+            מפקד/ת
           </label>
           <label>
             <input
@@ -209,13 +228,13 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
               onChange={handleChange}
               disabled={isLoading}
             />
-            חייל
+            חייל/ת
           </label>
         </div>
-        
+
         {/* Link to login page */}
-        <div 
-          className={`register-form-link ${isLoading ? 'disabled' : ''}`}
+        <div
+          className={`register-form-link ${isLoading ? "disabled" : ""}`}
           onClick={isLoading ? undefined : onGoToLogin}
         >
           יש לך משתמש? לחץ כאן
@@ -230,13 +249,17 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onGoToLogin, onRegisterSucc
         )}
 
         {/* Submit button */}
-        <button className="register-form-button" type="submit" disabled={isLoading}>
+        <button
+          className="register-form-button"
+          type="submit"
+          disabled={isLoading}
+        >
           {isLoading ? "מבצע רישום..." : "הרשמה"}
         </button>
-        
+
         {/* Error message */}
         {error && <div className="register-form-error">{error}</div>}
-        
+
         {/* Success message */}
         {success && <div className="register-form-success">{success}</div>}
       </form>
