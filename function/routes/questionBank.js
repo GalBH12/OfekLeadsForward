@@ -10,7 +10,7 @@ const router = express.Router();
 const fsp = fs.promises;
 
 // 🟢 תיקייה מוחלטת שבה נמצאים כל קבצי בנקי השאלות
-const QUESTIONS_DIR = "C:\\appdev\\WebAppForPhone\\server\\data";
+const QUESTIONS_DIR = "C:\\appdev\\WebAppForPhone\\function\\data";
 
 /* =========================================================
    GET /api/question-bank/:name

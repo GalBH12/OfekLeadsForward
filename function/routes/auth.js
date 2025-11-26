@@ -2,6 +2,7 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
+import { verifyToken } from "../config/jwt.js";
 
 import User from "../models/usershema.js";
 import { signToken } from "../config/jwt.js";
@@ -13,6 +14,7 @@ const router = express.Router();
    POST /api/register
    ========================= */
 router.post("/register", async (req, res) => {
+  console.log("[REGISTER] body:", JSON.stringify(req.body, null, 2));
   try {
     const { email, password, displayName, unitId, gender, role } = req.body;
 
@@ -75,6 +77,7 @@ router.post("/register", async (req, res) => {
    POST /api/login
    ========================= */
 router.post("/login", async (req, res) => {
+  console.log("[LOGIN] body:", JSON.stringify(req.body, null, 2));
   try {
     const { emailOrUsername, password } = req.body;
     if (!emailOrUsername || !password) {
@@ -112,6 +115,7 @@ router.post("/login", async (req, res) => {
    POST /api/request-reset-code
    ========================= */
 router.post("/request-reset-code", async (req, res) => {
+  console.log("[REQUEST RESET CODE] body:", JSON.stringify(req.body, null, 2));
   try {
     const { email } = req.body;
     const user = await User.findOne({ email });
@@ -149,6 +153,7 @@ router.post("/request-reset-code", async (req, res) => {
    POST /api/reset-password-with-code
    ========================= */
 router.post("/reset-password-with-code", async (req, res) => {
+  console.log("[RESET PASSWORD WITH CODE] body:", JSON.stringify(req.body, null, 2));
   try {
     const { email, code, password } = req.body;
     const user = await User.findOne({
@@ -171,6 +176,21 @@ router.post("/reset-password-with-code", async (req, res) => {
     console.error("Reset password with code error:", err);
     res.status(500).json({ error: "Server error" });
   }
+});
+
+/* =========================
+   GET /api/protected
+   ========================= */
+router.get("/protected", (req, res) => {
+  console.log("[PROTECTED] headers:", JSON.stringify(req.headers, null, 2));
+  const authHeader = req.headers.authorization;
+  if (!authHeader) return res.status(401).json({ error: "Missing token" });
+
+  const token = authHeader.replace("Bearer ", "");
+  const payload = verifyToken(token);
+  if (!payload) return res.status(401).json({ error: "Invalid token" });
+
+  res.json({ message: "Protected data", user: payload });
 });
 
 export default router;

@@ -34,7 +34,7 @@ export default function StartPage({
   onShowUnitProfiles,
   onShowBookPage,
   onShowNotifications,
-  notificationCount = 0, // <-- add this
+  notificationCount = 0,
   onShowProfessionalBookPage,
   onShowChecklist,
 }: StartPageProps) {

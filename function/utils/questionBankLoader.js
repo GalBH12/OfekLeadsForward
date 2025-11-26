@@ -12,7 +12,7 @@ export async function loadQuestionBankByName(name) {
   // 🟢 רשימת תיקיות אפשריות לחיפוש
   const dirCandidates = [
     // 1. הנתיב המוחלט שביקשת
-    "C:\\appdev\\WebAppForPhone\\server\\data",
+    "C:\\appdev\\WebAppForPhone\\function\\data",
 
     // 2. אם מריצים את השרת מתיקיית server
     path.resolve(process.cwd(), "src", "data"),

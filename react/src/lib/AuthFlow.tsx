@@ -5,58 +5,55 @@ import LoginForm from "../pages/LoginForm";
 import ResetPasswordForm from "../pages/ResetPasswordForm";
 
 const AuthFlow = ({ onLoginSuccess }: { onLoginSuccess: () => void }) => {
-    const [step, setStep] = useState<"register" | "login" | "motivation" | "done" | "reset">("register");
+  const [step, setStep] = useState<"register" | "login" | "motivation" | "done" | "reset">("register");
 
-    const handleRegisterSuccess = (role: string) => {
-        if (role === "commander") {
-            setStep("done");
-        } else {
-            setStep("motivation");
-        }
-    };
+  const handleRegisterSuccess = (role: string) => {
+    if (role === "commander") {
+      setStep("done");
+    } else {
+      setStep("motivation");
+    }
+  };
 
-    // מעבר אוטומטי ללוגין אחרי ההרשמה
-    useEffect(() => {
-        if (step === "done") {
-            const timer = setTimeout(() => setStep("login"), 2000); // 2 שניות
-            return () => clearTimeout(timer);
-        }
-    }, [step]);
+  useEffect(() => {
+    if (step === "done") {
+      const timer = setTimeout(() => setStep("login"), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [step]);
 
-    return (
-        <>
-            {step === "register" && (
-                <RegisterForm
-                    onGoToLogin={() => setStep("login")}
-                    onRegisterSuccess={handleRegisterSuccess}
-                />
-            )}
-            {step === "login" && (
-                <LoginForm
-                    onLoginSuccess={onLoginSuccess}
-                    onGoToRegister={() => setStep("register")}
-                    onForgotPassword={() => setStep("reset")}
-                />
-            )}
-            {step === "motivation" && (
-                <MotivationForm onSuccess={() => setStep("login")} />
-            )}
-            {step === "reset" && (
-                <ResetPasswordForm
-                    onGoToLogin={() => setStep("login")}
-                />
-            )}
-            {step === "done" && (
-                <div>
-                    ההרשמה הושלמה! אפשר להמשיך לאפליקציה.
-                    <br />
-                    <span style={{ fontSize: "0.9em", color: "#888" }}>
-                        מעביר אותך למסך התחברות...
-                    </span>
-                </div>
-            )}
-        </>
-    );
+  return (
+    <>
+      {step === "register" && (
+        <RegisterForm
+          onGoToLogin={() => setStep("login")}
+          onRegisterSuccess={handleRegisterSuccess}
+        />
+      )}
+      {step === "login" && (
+        <LoginForm
+          onLoginSuccess={onLoginSuccess}
+          onGoToRegister={() => setStep("register")}
+          onForgotPassword={() => setStep("reset")}
+        />
+      )}
+      {step === "motivation" && (
+        <MotivationForm onSuccess={() => setStep("login")} />
+      )}
+      {step === "reset" && (
+        <ResetPasswordForm onGoToLogin={() => setStep("login")} />
+      )}
+      {step === "done" && (
+        <div>
+          ההרשמה הושלמה! אפשר להמשיך לאפליקציה.
+          <br />
+          <span style={{ fontSize: "0.9em", color: "#888" }}>
+            מעביר אותך למסך התחברות...
+          </span>
+        </div>
+      )}
+    </>
+  );
 };
 
 export default AuthFlow;

@@ -7,12 +7,10 @@ const Sidebar: any = SidebarOriginal;
 import UnitProfilesPage from "./pages/UnitProfilesPage";
 import ArticlesManagement from "./pages/ArticlesManagement";
 import UserProfileCard from "./pages/UserProfileCard";
-import BookPagemikrahot from "./pages/BookPagemikrahot"; // Add this import
+import BookPagemikrahot from "./pages/BookPagemikrahot";
 import NotificationsPage from "./components/NotificationsPage";
 import BookPagemiktzohi from "./pages/BookPagemiktzohi";
 import ChecklistPage from "./pages/SoliderChecklist";
-
-// MotivationalMessage component (inlined to avoid missing module)
 
 type UserProfile = {
   _id: string;
@@ -67,34 +65,59 @@ const App: React.FC = () => {
   const [showProfessionalBookPage, setShowProfessionalBookPage] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
 
-  // איחוד שני ה-useEffect לאחד - זו הבעיה!
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      fetch("/api/me", {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-        .then(res => res.json())
-        .then(user => {
-          setProfile(user);
+  // 🔴 הורדנו את apiUrl – אנחנו עובדים ישירות מול /api לפי firebase.json
 
-          // בדיקה אם חייל שלא השלים מוטיבציה
-          if (user.role === "soldier" && !user.motivationCompleted) {
-            setShowMotivationForm(true);
-            setLoggedIn(false);
-          } else {
-            setLoggedIn(true);
-          }
+  // ✅ אוטו-לוגין לפי הטוקן + /api/me
+useEffect(() => {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    setLoading(false);
+    return;
+  }
 
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
-    } else {
+  fetch("/api/me", {
+    headers: { Authorization: `Bearer ${token}` }
+  })
+    .then(res => {
+      // ⬅️ אם הטוקן לא תקף / פג תוקף
+      if (res.status === 401) {
+        console.warn("Auto-login: token unauthorized, clearing it");
+        localStorage.removeItem("token");
+        setLoggedIn(false);
+        setProfile(null);
+        setLoading(false);
+        // נעצור כאן – לא ננסה לקרוא res.json()
+        throw new Error("Unauthorized");
+      }
+
+      if (!res.ok) {
+        throw new Error("Failed to fetch /api/me, status " + res.status);
+      }
+
+      return res.json();
+    })
+    .then(user => {
+      console.log("Auto /api/me user:", user);
+      setProfile(user);
+
+      if (user.role === "soldier" && !user.motivationCompleted) {
+        setShowMotivationForm(true);
+        setLoggedIn(false);
+      } else {
+        setLoggedIn(true);
+      }
+
       setLoading(false);
-    }
-  }, []);
+    })
+    .catch(err => {
+      console.error("Auto-login /api/me error:", err);
+      // ⬅️ שים לב: פה **לא** מוחקים טוקן
+      // זו יכולה להיות בעיית רשת, CORS, באג זמני בשרת וכו'
+      setLoading(false);
+    });
+}, []);
 
-  // Fetch notifications (move your useEffect from StartPage here)
+  // Fetch notifications
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -121,8 +144,6 @@ const App: React.FC = () => {
       }
     }
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 15000);
-    return () => clearInterval(interval);
   }, [loggedIn]);
 
   const handleLogout = () => {
@@ -135,6 +156,7 @@ const App: React.FC = () => {
     setShowUnitProfilesPage(false);
     setShowArticlesManagement(false);
     setShowBookPage(false);
+    setShowProfessionalBookPage(false);
     setProfile(null);
   };
 
@@ -145,6 +167,7 @@ const App: React.FC = () => {
       setProfile({ ...profile, motivationCompleted: true });
     }
   };
+
   if (loading) {
     return (
       <div style={{
@@ -176,13 +199,12 @@ const App: React.FC = () => {
         <ChecklistPage onClose={() => setShowChecklist(false)} />
       ) : (
         <>
-          {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage) && (
+          {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage || showProfessionalBookPage) && (
             <Sidebar
               onLogout={handleLogout}
               onShowProfile={() => {
                 setShowProfilePage(true);
                 setShowUnitProfilesPage(false);
-                // Optionally refresh in background:
                 fetch("/api/me", {
                   headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
                 })
@@ -195,6 +217,7 @@ const App: React.FC = () => {
                 setShowUnitProfilesPage(false);
                 setShowArticlesManagement(false);
                 setShowBookPage(false);
+                setShowProfessionalBookPage(false);
               }}
               onShowUnitProfiles={
                 profile?.role === "commander" || profile?.role === "admin"
@@ -365,30 +388,35 @@ const App: React.FC = () => {
           ) : (
             <>
               <HomeHeader />
-              <AuthFlow onLoginSuccess={() => {
-                // לאחר login מוצלח, טען את הפרופיל מחדש
-                const token = localStorage.getItem("token");
-                fetch("/api/me", {
-                  headers: { Authorization: `Bearer ${token}` }
-                })
-                  .then(res => res.json())
-                  .then(user => {
-                    setProfile(user);
-                    if (user.role === "soldier" && !user.motivationCompleted) {
-                      setShowMotivationForm(true);
-                    } else {
-                      setLoggedIn(true);
-                    }
-                  });
-              }} />
+              <AuthFlow
+                onLoginSuccess={() => {
+                  const token = localStorage.getItem("token");
+                  if (!token) return;
+                  fetch("/api/me", {
+                    headers: { Authorization: `Bearer ${token}` }
+                  })
+                    .then(res => res.json())
+                    .then(user => {
+                      setProfile(user);
+                      if (user.role === "soldier" && !user.motivationCompleted) {
+                        setShowMotivationForm(true);
+                      } else {
+                        setLoggedIn(true);
+                      }
+                    })
+                    .catch(err => {
+                      console.error("Login /api/me error:", err);
+                    });
+                }}
+              />
             </>
           )}
         </>
       )}
 
       {showNotificationsModal && (
-        <NotificationsPage 
-          onClose={() => setShowNotificationsModal(false)} 
+        <NotificationsPage
+          onClose={() => setShowNotificationsModal(false)}
           isAdmin={profile?.role === "admin"}
         />
       )}
