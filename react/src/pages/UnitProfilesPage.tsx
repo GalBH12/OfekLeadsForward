@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useCallback,
+} from "react";
 import type { DocEntry, Soldier } from "../types";
 import SoldierCard from "../components/SoldierCard";
 import SoldierModal from "../components/SoldierModal";
 import ProfessionalTestsResultsPage from "./ProfessionalTestsResultsPage";
 import ReactDOM from "react-dom";
-import StatisticsofSoldiers from "./StatisticsofSoldiers ";
+import StatisticsofSoldiers from "./StatisticsofSoldiers";
 import { episodesProfessional } from "../data/miktzohiEpisodes";
 import { episodesMikrahot } from "../data/mikrahotEpisodes";
 
@@ -13,347 +18,582 @@ interface UnitProfilesPageProps {
   isAdmin?: boolean;
 }
 
-const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = false }) => {
+// מחושב סינכרונית מה־localStorage / token בשביל טען UI מהיר
+const getInitialViewer = () => {
+  try {
+    const raw = localStorage.getItem("user");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        role:
+          (parsed.role || parsed.Role || "")
+            .toString()
+            .toLowerCase() || undefined,
+        unitId:
+          (parsed.unitId || parsed.unit || "")
+            .toString()
+            .trim() || undefined,
+      };
+    }
+  } catch {}
+  try {
+    const token = localStorage.getItem("token");
+    if (token) {
+      const payload = token.split(".")[1] || "";
+      const json = JSON.parse(
+        decodeURIComponent(
+          atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+            .split("")
+            .map(
+              (char) =>
+                "%" +
+                ("00" + char.charCodeAt(0).toString(16)).slice(-2)
+            )
+            .join("")
+        )
+      );
+      return {
+        role:
+          (json.role || json.Role || "")
+            .toString()
+            .toLowerCase() || undefined,
+        unitId:
+          (json.unitId || json.unit || json.unit_id || "")
+            .toString()
+            .trim() || undefined,
+      };
+    }
+  } catch {}
+  return { role: undefined, unitId: undefined };
+};
+
+const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
+  unitId,
+  isAdmin = false,
+}) => {
   const [soldiers, setSoldiers] = useState<Soldier[]>([]);
-  const [selectedSoldier, setSelectedSoldier] = useState<Soldier | null>(null);
+  const [selectedSoldier, setSelectedSoldier] =
+    useState<Soldier | null>(null);
   const [search, setSearch] = useState("");
   const [commanderImgError, setCommanderImgError] = useState(false);
-  const [commanders, setCommanders] = useState<Record<string, Soldier>>({});
+  const [commanders, setCommanders] = useState<
+    Record<string, Soldier>
+  >({});
   const [loading, setLoading] = useState(true);
   const [modalLoading, setModalLoading] = useState(false);
-  const [showSoldierTests, setShowSoldierTests] = useState(false); // new
+  const [showSoldierTests, setShowSoldierTests] = useState(false);
   const [activeTab, setActiveTab] = useState<"unit" | "stats">("unit");
 
-  // compute viewer info synchronously (try localStorage.user then token) so UI shows immediately
-  const getInitialViewer = () => {
-    try {
-      const raw = localStorage.getItem("user");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          role: (parsed.role || parsed.Role || "").toString().toLowerCase() || undefined,
-          unitId: (parsed.unitId || parsed.unit || "").toString().trim() || undefined
-        };
-      }
-    } catch {}
-    try {
-      const token = localStorage.getItem("token");
-      if (token) {
-        const payload = token.split(".")[1] || "";
-        const json = JSON.parse(decodeURIComponent(atob(payload.replace(/-/g, "+").replace(/_/g, "/")).split("").map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2)).join("")));
-        return {
-          role: (json.role || json.Role || "").toString().toLowerCase() || undefined,
-          unitId: (json.unitId || json.unit || json.unit_id || "").toString().trim() || undefined
-        };
-      }
-    } catch {}
-    return { role: undefined, unitId: undefined };
-  };
+  const initialViewer = useMemo(() => getInitialViewer(), []);
+  const [viewerRole, setViewerRole] = useState<string | undefined>(
+    initialViewer.role
+  );
+  const [viewerUnitId, setViewerUnitId] = useState<string | undefined>(
+    initialViewer.unitId
+  );
 
-  const initialViewer = getInitialViewer();
-  const [viewerRole, setViewerRole] = useState<string | undefined>(initialViewer.role);
-  const [viewerUnitId, setViewerUnitId] = useState<string | undefined>(initialViewer.unitId);
-
-  // keep the effect as a fallback to refresh from /api/me if needed
+  // fallback ל־/api/me בשביל רענון עדכני מהשרת
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
         const token = localStorage.getItem("token");
         if (!token) return;
-        const res = await fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch("/api/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (!res.ok) return;
         const me = await res.json();
         if (!mounted) return;
-        setViewerRole((me.role || me.Role || "").toString().toLowerCase() || undefined);
-        setViewerUnitId((me.unitId || me.unit || "").toString().trim() || undefined);
+        setViewerRole(
+          (me.role || me.Role || "")
+            .toString()
+            .toLowerCase() || undefined
+        );
+        setViewerUnitId(
+          (me.unitId || me.unit || "")
+            .toString()
+            .trim() || undefined
+        );
       } catch (error) {}
     })();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  // computed permission to show search: admin prop OR commander viewing their own unit
-  const canSearch = isAdmin || (viewerRole === "commander" && viewerUnitId && String(viewerUnitId) === String(unitId));
+  const canSearch =
+    isAdmin ||
+    (viewerRole === "commander" &&
+      viewerUnitId &&
+      String(viewerUnitId) === String(unitId));
 
-  // update soldier in-memory + persist small cache to localStorage
-  const handleDocUploaded = (soldierId: string, type: "hod" | "interview", entry: DocEntry) => {
-    setSoldiers(previousSoldiers => {
-      const next = previousSoldiers.map(s => s._id === soldierId ? { ...s, documents: { ...(s.documents || {}), [type]: entry } } : s);
-      try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(next)); } catch {}
-      return next;
-    });
-    setSelectedSoldier(previousSelected => {
-      if (!previousSelected || previousSelected._id !== soldierId) return previousSelected;
-      return { ...previousSelected, documents: { ...(previousSelected.documents || {}), [type]: entry } };
-    });
-  };
+  // ✅ עדכון soldier בזיכרון + cache, תואם ל־onDocUploaded החדש (entries: DocEntry[])
+  const handleDocUploaded = useCallback(
+    (
+      soldierId: string,
+      type: "hod" | "interview",
+      entries: DocEntry[]
+    ) => {
+      setSoldiers((previousSoldiers) => {
+        const next = previousSoldiers.map((s) =>
+          s._id === soldierId
+            ? {
+                ...s,
+                documents: {
+                  ...(s.documents || {}),
+                  [type]: entries,
+                },
+              }
+            : s
+        );
+        try {
+          localStorage.setItem(
+            `soldiers_${unitId}`,
+            JSON.stringify(next)
+          );
+        } catch {}
+        return next;
+      });
 
-  // On mount load either server result OR local cache then refresh from server
+      setSelectedSoldier((previousSelected) => {
+        if (!previousSelected || previousSelected._id !== soldierId)
+          return previousSelected;
+        return {
+          ...previousSelected,
+          documents: {
+            ...(previousSelected.documents || {}),
+            [type]: entries,
+          },
+        };
+      });
+    },
+    [unitId]
+  );
+
+  // טעינת חיילים מהשרת (עם cache)
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+
     const cached = localStorage.getItem(`soldiers_${unitId}`);
     if (cached) {
-      try { setSoldiers(JSON.parse(cached)); } catch {}
+      try {
+        setSoldiers(JSON.parse(cached));
+      } catch {}
     }
 
     (async () => {
       const token = localStorage.getItem("token");
-      const url = isAdmin ? `/api/all-users` : `/api/unit/${unitId}/soldiers`;
+      const url = isAdmin
+        ? `/api/all-users`
+        : `/api/unit/${unitId}/soldiers`;
       try {
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         const fetchedData = await res.json();
         if (!mounted) return;
         setSoldiers(fetchedData);
-        try { localStorage.setItem(`soldiers_${unitId}`, JSON.stringify(fetchedData)); } catch {}
+        try {
+          localStorage.setItem(
+            `soldiers_${unitId}`,
+            JSON.stringify(fetchedData)
+          );
+        } catch {}
 
-        // if admin view, derive commanders map from returned users
         if (isAdmin) {
           const commanderMap: Record<string, Soldier> = {};
           (fetchedData || []).forEach((user: Soldier) => {
-            if (user.role === "commander" && user.unitId) commanderMap[user.unitId] = user;
+            if (user.role === "commander" && user.unitId) {
+              commanderMap[user.unitId] = user;
+            }
           });
           if (mounted) setCommanders(commanderMap);
         }
       } catch (fetchError) {
-        // ignore / show fallback
+        // fallback כבר מה־cache
       } finally {
         if (mounted) setLoading(false);
       }
     })();
 
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [unitId, isAdmin]);
 
-  // Helper to render avatar
-  const renderAvatar = (soldier: Soldier) => {
-    if (soldier.avatar && soldier._id) {
-      const avatarUrl = `/api/profile/avatar/${soldier._id}`;
+  // ✅ Avatar לפי dataUrl (כמו SoldierCard)
+  const renderAvatar = useCallback((soldier: Soldier) => {
+    const avatarSrc: string | null =
+      (soldier as any).avatar?.dataUrl ?? null;
+
+    if (avatarSrc) {
       return (
         <img
-          src={avatarUrl}
+          src={avatarSrc}
           alt="avatar"
-          style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
-          onError={event => {
-            (event.currentTarget as HTMLImageElement).style.display = "none";
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: "50%",
+            objectFit: "cover",
+          }}
+          onError={(event) => {
+            (event.currentTarget as HTMLImageElement).style.display =
+              "none";
           }}
         />
       );
     }
-    // Default avatar
+
     return (
-      <div style={{
-        width: 48, height: 48, borderRadius: "50%",
-        background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center"
-      }}>
-        <span role="img" aria-label="avatar" style={{ fontSize: 32 }}>👤</span>
+      <div
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: "50%",
+          background: "#ccc",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <span
+          role="img"
+          aria-label="avatar"
+          style={{ fontSize: 32 }}
+        >
+          👤
+        </span>
       </div>
     );
-  };
+  }, []);
 
-
-  // Group soldiers by unitId (for admin, this is all units)
-  const groupedSoldiers: Record<string, Soldier[]> = {};
-  soldiers.forEach(soldierItem => {
-    if (soldierItem.role === "admin") return;
-    const key = soldierItem.unitId ?? "לא ידוע";
-    if (!groupedSoldiers[key]) groupedSoldiers[key] = [];
-    groupedSoldiers[key].push(soldierItem);
-  });
-
-  // Filter by search (name or unit)
-  const filteredGroupedSoldiers: Record<string, Soldier[]> = {};
-  Object.entries(groupedSoldiers).forEach(([unitName, soldiersInUnit]) => {
-    const queryLower = search.toLowerCase();
-    const filtered = soldiersInUnit.filter(soldierInUnit =>
-      (soldierInUnit.displayName || "").toLowerCase().includes(queryLower) ||
-      ((soldierInUnit.unitId || "").toLowerCase().includes(queryLower))
-    );
-    if (filtered.length > 0) {
-      filteredGroupedSoldiers[unitName] = filtered;
-    }
-  });
-
-  // after groupedSoldiers is computed
   const searchTrim = search.trim();
   const searchLower = searchTrim.toLowerCase();
 
-  // detect if the search refers to a unit (מסגרת) by matching unit names/ids
-  const matchingUnitNames = searchTrim
-    ? Object.keys(groupedSoldiers).filter(unitName => unitName.toLowerCase().includes(searchLower))
-    : [];
+  // Group soldiers by unitId
+  const groupedSoldiers = useMemo(() => {
+    const grouped: Record<string, Soldier[]> = {};
+    soldiers.forEach((soldierItem) => {
+      if (soldierItem.role === "admin") return;
+      const key = soldierItem.unitId ?? "לא ידוע";
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(soldierItem);
+    });
+    return grouped;
+  }, [soldiers]);
 
-  const isSearchingUnit = searchTrim !== "" && matchingUnitNames.length > 0;
+  // Filtered grouped soldiers (search by name / unit)
+  const filteredGroupedSoldiers = useMemo(() => {
+    if (!searchTrim) return groupedSoldiers;
+    const result: Record<string, Soldier[]> = {};
+    Object.entries(groupedSoldiers).forEach(
+      ([unitName, soldiersInUnit]) => {
+        const filtered = soldiersInUnit.filter(
+          (soldierInUnit) =>
+            (soldierInUnit.displayName || "")
+              .toLowerCase()
+              .includes(searchLower) ||
+            (soldierInUnit.unitId || "")
+              .toLowerCase()
+              .includes(searchLower)
+        );
+        if (filtered.length > 0) {
+          result[unitName] = filtered;
+        }
+      }
+    );
+    return result;
+  }, [groupedSoldiers, searchTrim, searchLower]);
 
-  // soldier search results (exclude admin/commander)
-  const searchResults: Soldier[] = searchTrim
-    ? soldiers.filter(soldierItem =>
-        soldierItem.role !== "admin" &&
-        soldierItem.role !== "commander" &&
-        soldierItem.displayName.toLowerCase().includes(searchLower)
-      )
-    : [];
+  const matchingUnitNames = useMemo(
+    () =>
+      searchTrim
+        ? Object.keys(groupedSoldiers).filter((unitName) =>
+            unitName.toLowerCase().includes(searchLower)
+          )
+        : [],
+    [groupedSoldiers, searchTrim, searchLower]
+  );
 
-  // helper to render a single unit block (reuse existing layout)
-  const renderUnitBlock = (unitName: string, soldiersInUnit: Soldier[]) => {
-    const soldiersWithoutCommander = soldiersInUnit.filter(soldierInUnit => soldierInUnit.role !== "commander");
-    return (
-      <div key={unitName} style={{ marginBottom: 32 }}>
-        <h3 style={{ margin: "16px 0 8px 0", color: "#3498db" }}>{unitName}</h3>
+  const isSearchingUnit =
+    searchTrim !== "" && matchingUnitNames.length > 0;
 
-        {isAdmin && commanders[unitName] && (
-          <div
+  const searchResults: Soldier[] = useMemo(
+    () =>
+      searchTrim
+        ? soldiers.filter(
+            (soldierItem) =>
+              soldierItem.role !== "admin" &&
+              soldierItem.role !== "commander" &&
+              (soldierItem.displayName || "")
+                .toLowerCase()
+                .includes(searchLower)
+          )
+        : [],
+    [soldiers, searchTrim, searchLower]
+  );
+
+  const openSoldier = useCallback(
+    async (soldierToOpen: Soldier) => {
+      if (modalLoading) return;
+
+      if (!soldierToOpen._id) {
+        setSelectedSoldier(soldierToOpen);
+        return;
+      }
+
+      setModalLoading(true);
+      try {
+        const token = localStorage.getItem("token");
+        const res = await fetch(
+          `/api/soldier/${soldierToOpen._id}/documents`,
+          {
+            headers: token
+              ? { Authorization: `Bearer ${token}` }
+              : {},
+          }
+        );
+
+        if (res.ok) {
+          const docs = await res.json();
+          setSelectedSoldier({
+            ...soldierToOpen,
+            documents: {
+              hod: Array.isArray(docs?.hod) ? docs.hod : [],
+              interview: Array.isArray(docs?.interview)
+                ? docs.interview
+                : [],
+            },
+          });
+        } else {
+          console.warn(
+            "[openSoldier] Failed to fetch docs, status:",
+            res.status
+          );
+          setSelectedSoldier({
+            ...soldierToOpen,
+            documents: { hod: [], interview: [] },
+          });
+        }
+      } catch (requestError) {
+        console.error(
+          "[openSoldier] Error fetching docs:",
+          requestError
+        );
+        setSelectedSoldier({
+          ...soldierToOpen,
+          documents: { hod: [], interview: [] },
+        });
+      } finally {
+        setModalLoading(false);
+      }
+    },
+    [modalLoading]
+  );
+
+  const renderUnitBlock = useCallback(
+    (unitName: string, soldiersInUnit: Soldier[]) => {
+      const soldiersWithoutCommander = soldiersInUnit.filter(
+        (soldierInUnit) => soldierInUnit.role !== "commander"
+      );
+      const commander = commanders[unitName];
+      const commanderAvatarSrc: string | null =
+        commander && (commander as any).avatar?.dataUrl
+          ? (commander as any).avatar.dataUrl
+          : null;
+
+      return (
+        <div key={unitName} style={{ marginBottom: 32 }}>
+          <h3
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-              background: "#f3f8ff",
-              border: "2px solid #3498db",
-              borderRadius: 12,
-              padding: "12px 18px",
-              marginBottom: 18,
-              maxWidth: 340
+              margin: "16px 0 8px 0",
+              color: "#3498db",
             }}
           >
-            {(!commanderImgError && commanders[unitName].avatar && commanders[unitName]._id) ? (
-              <img
-                src={`/api/profile/avatar/${commanders[unitName]._id}`}
-                alt="commander avatar"
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: "50%",
-                  objectFit: "cover",
-                  marginLeft: 8
-                }}
-                onError={() => setCommanderImgError(true)}
-              />
-            ) : (
-              <div style={{
-                width: 64, height: 64, borderRadius: "50%",
-                background: "#ccc", display: "flex", alignItems: "center", justifyContent: "center", marginLeft: 8
-              }}>
-                <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>👤</span>
+            {unitName}
+          </h3>
+
+          {isAdmin && commander && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 16,
+                background: "#f3f8ff",
+                border: "2px solid #3498db",
+                borderRadius: 12,
+                padding: "12px 18px",
+                marginBottom: 18,
+                maxWidth: 340,
+              }}
+            >
+              {!commanderImgError && commanderAvatarSrc ? (
+                <img
+                  src={commanderAvatarSrc}
+                  alt="commander avatar"
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    marginLeft: 8,
+                  }}
+                  onError={() => setCommanderImgError(true)}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: "50%",
+                    background: "#ccc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginLeft: 8,
+                  }}
+                >
+                  <span
+                    role="img"
+                    aria-label="avatar"
+                    style={{ fontSize: 40 }}
+                  >
+                    👤
+                  </span>
+                </div>
+              )}
+              <div>
+                <div
+                  style={{ fontWeight: "bold", fontSize: 18 }}
+                >
+                  {commander.displayName}
+                </div>
+                <div
+                  style={{
+                    color: "#3498db",
+                    fontWeight: "bold",
+                  }}
+                >
+                  מפקד/ת מסגרת
+                </div>
+                <div
+                  style={{ fontSize: 13, color: "#888" }}
+                >
+                  {commander.email}
+                </div>
+                <div
+                  style={{ fontSize: 13, color: "#888" }}
+                >
+                  {commander.rank}
+                </div>
               </div>
-            )}
-            <div>
-              <div style={{ fontWeight: "bold", fontSize: 18 }}>
-                {commanders[unitName].displayName}
-              </div>
-              <div style={{ color: "#3498db", fontWeight: "bold" }}>מפקד/ת מסגרת</div>
-              <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].email}</div>
-              <div style={{ fontSize: 13, color: "#888" }}>{commanders[unitName].rank}</div>
             </div>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, 1fr)",
+              gap: 16,
+            }}
+          >
+            {soldiersWithoutCommander.map((soldierCard) => (
+              <SoldierCard
+                key={soldierCard._id}
+                soldier={soldierCard}
+                onClick={(clickedSoldier) =>
+                  openSoldier(clickedSoldier)
+                }
+              />
+            ))}
           </div>
-        )}
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, 1fr)",
-            gap: 16,
-          }}
-        >
-          {soldiersWithoutCommander.map(soldierCard => (
-            <SoldierCard key={soldierCard._id} soldier={soldierCard} onClick={clickedSoldier => openSoldier(clickedSoldier)} />
-          ))}
         </div>
-      </div>
-    );
-  };
-
-  // replace in render where you setSelectedSoldier(s) with this helper:
-  const openSoldier = async (soldierToOpen: Soldier) => {
-    if (modalLoading) return; // prevent duplicate opens
-    
-    // if no id, just open the data we have
-    if (!soldierToOpen._id) {
-      setSelectedSoldier(soldierToOpen);
-      return;
-    }
-    
-    setModalLoading(true);
-    try {
-      const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${soldierToOpen._id}/documents`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      
-      if (res.ok) {
-        const docs = await res.json();
-        // Ensure docs has the expected structure
-        setSelectedSoldier({ 
-          ...soldierToOpen, 
-          documents: {
-            hod: Array.isArray(docs?.hod) ? docs.hod : [],
-            interview: Array.isArray(docs?.interview) ? docs.interview : []
-          }
-        });
-      } else {
-        console.warn("[openSoldier] Failed to fetch docs, status:", res.status);
-        // Still open the soldier with empty documents
-        setSelectedSoldier({ 
-          ...soldierToOpen, 
-          documents: { hod: [], interview: [] }
-        });
-      }
-    } catch (requestError) {
-      console.error("[openSoldier] Error fetching docs:", requestError);
-      // Still open the soldier with empty documents
-      setSelectedSoldier({ 
-        ...soldierToOpen, 
-        documents: { hod: [], interview: [] }
-      });
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  // pass handler down to modal / soldier component
-  // example when opening modal:
-  // <SoldierModal soldier={selectedSoldier} onClose={() => setSelectedSoldier(null)} onDocUploaded={(type, entry) => handleDocUploaded(selectedSoldier!._id, type, entry)} />
+      );
+    },
+    [isAdmin, commanders, commanderImgError, openSoldier]
+  );
 
   return (
     <>
       {loading && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(255,255,255,0.9)",
-          zIndex: 9999,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          direction: "rtl"
-        }}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(255,255,255,0.9)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            direction: "rtl",
+          }}
+        >
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתונים...</div>
-            <div style={{ width: 48, height: 48, borderRadius: 24, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
+            <div style={{ fontSize: 20, marginBottom: 12 }}>
+              טוען נתונים...
+            </div>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                border: "4px solid #eee",
+                borderTopColor: "#3498db",
+                animation: "spin 1s linear infinite",
+                margin: "0 auto",
+              }}
+            />
             <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
           </div>
         </div>
       )}
+
       {modalLoading && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(255,255,255,0.85)",
-          zIndex: 10000,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          direction: "rtl"
-        }}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(255,255,255,0.85)",
+            zIndex: 10000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            direction: "rtl",
+          }}
+        >
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 18, marginBottom: 10 }}>טוען פרופיל חייל...</div>
-            <div style={{ width: 40, height: 40, borderRadius: 20, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
+            <div style={{ fontSize: 18, marginBottom: 10 }}>
+              טוען פרופיל חייל...
+            </div>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                border: "4px solid #eee",
+                borderTopColor: "#3498db",
+                animation: "spin 1s linear infinite",
+                margin: "0 auto",
+              }}
+            />
             <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
           </div>
         </div>
       )}
+
       <div>
         {/* Tab Switcher */}
-        <div style={{ direction: "rtl", margin: "24px 0 28px 0", display: "flex", justifyContent: "center" }}>
+        <div
+          style={{
+            direction: "rtl",
+            margin: "24px 0 28px 0",
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
           <div
             style={{
               direction: "ltr",
@@ -361,13 +601,13 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
               display: "inline-flex",
               border: "2px solid #3498db",
               borderRadius: 48,
-              background: "linear-gradient(145deg,#f2f9ff,#e9f4fd)",
+              background:
+                "linear-gradient(145deg,#f2f9ff,#e9f4fd)",
               overflow: "hidden",
               boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
-              userSelect: "none"
+              userSelect: "none",
             }}
           >
-            {/* Indicator */}
             <div
               style={{
                 position: "absolute",
@@ -375,11 +615,17 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                 bottom: 0,
                 left: 0,
                 width: "50%",
-                background: "linear-gradient(135deg,#3498db,#2679b1)",
+                background:
+                  "linear-gradient(135deg,#3498db,#2679b1)",
                 borderRadius: 44,
-                transform: activeTab === "unit" ? "translateX(0%)" : "translateX(100%)",
-                transition: "transform .45s cubic-bezier(.65,.05,.36,1)",
-                boxShadow: "inset 0 0 10px rgba(255,255,255,0.25)"
+                transform:
+                  activeTab === "unit"
+                    ? "translateX(0%)"
+                    : "translateX(100%)",
+                transition:
+                  "transform .45s cubic-bezier(.65,.05,.36,1)",
+                boxShadow:
+                  "inset 0 0 10px rgba(255,255,255,0.25)",
               }}
             />
             <button
@@ -393,16 +639,19 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                 fontSize: 15,
                 fontWeight: 600,
                 cursor: "pointer",
-                color: activeTab === "unit" ? "#fff" : "#1f4e68",
+                color:
+                  activeTab === "unit" ? "#fff" : "#1f4e68",
                 letterSpacing: ".5px",
                 transition: "color .35s",
-                minWidth: 140
+                minWidth: 140,
               }}
               aria-selected={activeTab === "unit"}
             >
               חיילי היחידה
             </button>
-            {(isAdmin || viewerRole === "admin" || viewerRole === "commander") && (
+            {(isAdmin ||
+              viewerRole === "admin" ||
+              viewerRole === "commander") && (
               <button
                 onClick={() => setActiveTab("stats")}
                 style={{
@@ -414,10 +663,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                   fontSize: 15,
                   fontWeight: 600,
                   cursor: "pointer",
-                  color: activeTab === "stats" ? "#fff" : "#1f4e68",
+                  color:
+                    activeTab === "stats" ? "#fff" : "#1f4e68",
                   letterSpacing: ".5px",
                   transition: "color .35s",
-                  minWidth: 140
+                  minWidth: 140,
                 }}
                 aria-selected={activeTab === "stats"}
               >
@@ -436,101 +686,142 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                 type="text"
                 placeholder="חפש לפי שם או מסגרת"
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
                 style={{
                   marginBottom: 16,
                   padding: "8px 12px",
                   borderRadius: 6,
                   border: "1px solid #ccc",
-                  width: 220
+                  width: 220,
                 }}
               />
             )}
-            {/* ...שאר הקוד של הטאב... */}
+
             {searchTrim ? (
               isSearchingUnit ? (
-                // show grouped view for matched units (full unit content)
-                matchingUnitNames.map(unitName => renderUnitBlock(unitName, groupedSoldiers[unitName] || []))
+                matchingUnitNames.map((unitName) =>
+                  renderUnitBlock(
+                    unitName,
+                    groupedSoldiers[unitName] || []
+                  )
+                )
+              ) : searchResults.length === 0 ? (
+                <div>לא נמצאו חיילים בשם זה.</div>
               ) : (
-                // show flat grid of matched soldiers (exclude commanders/admin)
-                searchResults.length === 0 ? (
-                  <div>לא נמצאו חיילים בשם זה.</div>
-                ) : (
-                  <div style={{
+                <div
+                  style={{
                     display: "grid",
                     gridTemplateColumns: "repeat(2, 1fr)",
                     gap: 16,
-                    marginBottom: 24
-                  }}>
-                    {searchResults.map(resultSoldier => (
-                      <div
-                        key={resultSoldier._id}
-                        style={{
-                          border: "1px solid #eee",
-                          padding: 8,
-                          borderRadius: 8,
-                          cursor: "pointer",
-                          textAlign: "center",
-                        }}
-                        onClick={() => openSoldier(resultSoldier)}
-                      >
-                        {renderAvatar(resultSoldier)}
-                        <div style={{ marginTop: 8 }}><strong>{resultSoldier.displayName}</strong></div>
-                        <div style={{ fontSize: 12, color: "#888" }}>{resultSoldier.unitId}</div>
+                    marginBottom: 24,
+                  }}
+                >
+                  {searchResults.map((resultSoldier) => (
+                    <div
+                      key={resultSoldier._id}
+                      style={{
+                        border: "1px solid #eee",
+                        padding: 8,
+                        borderRadius: 8,
+                        cursor: "pointer",
+                        textAlign: "center",
+                      }}
+                      onClick={() =>
+                        openSoldier(resultSoldier)
+                      }
+                    >
+                      {renderAvatar(resultSoldier)}
+                      <div style={{ marginTop: 8 }}>
+                        <strong>
+                          {resultSoldier.displayName}
+                        </strong>
                       </div>
-                    ))}
-                  </div>
-                )
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "#888",
+                        }}
+                      >
+                        {resultSoldier.unitId}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )
             ) : (
-              // no search -> original grouped display (filteredGroupedSoldiers)
-              Object.entries(filteredGroupedSoldiers).map(([unitName, soldiersInUnit]) => renderUnitBlock(unitName, soldiersInUnit))
+              Object.entries(filteredGroupedSoldiers).map(
+                ([unitName, soldiersInUnit]) =>
+                  renderUnitBlock(unitName, soldiersInUnit)
+              )
             )}
           </>
+        ) : isAdmin ||
+          viewerRole === "admin" ||
+          viewerRole === "commander" ? (
+          <StatisticsofSoldiers
+            soldiers={soldiers}
+            currentUser={{
+              isAdmin: isAdmin || viewerRole === "admin",
+              unit: viewerUnitId || unitId,
+            }}
+            episodesProfessional={episodesProfessional.map(
+              (e) => ({
+                ...e,
+                id: String(e.id),
+                name: e.title,
+                questions: e.questions
+                  ? JSON.stringify(e.questions)
+                  : "",
+              })
+            )}
+            episodesMikrahot={episodesMikrahot.map((e) => ({
+              ...e,
+              id: String(e.id),
+              name: e.title,
+              questions: e.questions
+                ? JSON.stringify(e.questions)
+                : "",
+            }))}
+          />
         ) : (
-          // Statistics Table
-          (isAdmin || viewerRole === "admin" || viewerRole === "commander") ? (
-            <>
-              {/* כאן אל תשים את ה-input! */}
-              <StatisticsofSoldiers
-                soldiers={soldiers}
-                currentUser={{
-                  isAdmin: isAdmin || viewerRole === "admin",
-                  unit: viewerUnitId || unitId,
-                }}
-                episodesProfessional={episodesProfessional.map(e => ({
-                  ...e,
-                  id: String(e.id),
-                  name: e.title,
-                  questions: e.questions ? JSON.stringify(e.questions) : ""
-                }))}
-                episodesMikrahot={episodesMikrahot.map(e => ({
-                  ...e,
-                  id: String(e.id),
-                  name: e.title,
-                  questions: e.questions ? JSON.stringify(e.questions) : ""
-                }))}
-              />
-            </>
-          ) : (
-            <div style={{ color: "red", textAlign: "center", marginTop: 40 }}>
-              אין לך הרשאה לצפות בנתוני החיילים
-            </div>
-          )
+          <div
+            style={{
+              color: "red",
+              textAlign: "center",
+              marginTop: 40,
+            }}
+          >
+            אין לך הרשאה לצפות בנתוני החיילים
+          </div>
         )}
 
-        {/* Soldier details modal/page - מחוץ ל-tab content */}
+        {/* Soldier details modal/page */}
         {selectedSoldier && (
           <>
             <SoldierModal
               soldier={selectedSoldier}
               onClose={() => setSelectedSoldier(null)}
-              onDocUploaded={(type: "hod" | "interview", entry: DocEntry) => {
+              onDocUploaded={(
+                type: "hod" | "interview",
+                entries: DocEntry[]
+              ) => {
                 if (!selectedSoldier?._id) return;
-                handleDocUploaded(selectedSoldier._id, type, entry);
+                handleDocUploaded(
+                  selectedSoldier._id,
+                  type,
+                  entries
+                );
               }}
               extraActions={
-                <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+                <div
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    justifyContent: "center",
+                  }}
+                >
                   <button
                     className="btn primary"
                     onClick={() => setShowSoldierTests(true)}
@@ -542,8 +833,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
               }
             />
 
-            {/* modal for soldier tests */}
-            {showSoldierTests && selectedSoldier &&
+            {showSoldierTests &&
+              selectedSoldier &&
               ReactDOM.createPortal(
                 <div
                   style={{
@@ -558,58 +849,31 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({ unitId, isAdmin = f
                     direction: "rtl",
                   }}
                 >
-                  <div style={{ width: "min(1100px,96%)", maxHeight: "90vh", overflow: "auto", background: "#fff", borderRadius: 10 }}>
-                    <ProfessionalTestsResultsPage userId={selectedSoldier._id} displayName={selectedSoldier.displayName} onClose={() => setShowSoldierTests(false)} />
+                  <div
+                    style={{
+                      width: "min(1100px,96%)",
+                      maxHeight: "90vh",
+                      overflow: "auto",
+                      background: "#fff",
+                      borderRadius: 10,
+                    }}
+                  >
+                    <ProfessionalTestsResultsPage
+                      userId={selectedSoldier._id}
+                      displayName={
+                        selectedSoldier.displayName
+                      }
+                      onClose={() =>
+                        setShowSoldierTests(false)
+                      }
+                    />
                   </div>
                 </div>,
                 document.body
-              )
-            }
+              )}
           </>
         )}
       </div>
-
-      {/* New modal style example - מחוץ ל-tab content */}
-      {selectedSoldier && (
-        <div
-          style={{
-            position: "fixed",
-            top: 60, // תן מרווח מהטאבים
-            left: "50%",
-            transform: "translateX(-50%)",
-            background: "#fff",
-            zIndex: 10000,
-            borderRadius: 12,
-            boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-            padding: 24,
-            minWidth: 340,
-            maxWidth: "90vw",
-            maxHeight: "80vh",
-            overflowY: "auto"
-          }}
-        >
-          {/* תוכן המודל */}
-          <SoldierModal
-            soldier={selectedSoldier}
-            onClose={() => setSelectedSoldier(null)}
-            onDocUploaded={(type: "hod" | "interview", entry: DocEntry) => {
-              if (!selectedSoldier?._id) return;
-              handleDocUploaded(selectedSoldier._id, type, entry);
-            }}
-            extraActions={
-              <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
-                <button
-                  className="btn primary"
-                  onClick={() => setShowSoldierTests(true)}
-                  aria-label="Open professional tests for soldier"
-                >
-                  תוצאות מבחנים מקצועיים
-                </button>
-              </div>
-            }
-          />
-        </div>
-      )}
     </>
   );
 };

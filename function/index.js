@@ -16,6 +16,7 @@ import questionBank from "./routes/questionBank.js";
 import bookletsRoutes from "./routes/booklets.js";
 import checklistRoutes from "./routes/checklist.js";
 import sportTestsRouter from "./routes/sportTests.js";
+import startsRouter from "./routes/solidersstats.js";
 
 import { onRequest } from "firebase-functions/v2/https";
 import {
@@ -102,6 +103,7 @@ safeUse("/api", questionBank, "questionBank");
 safeUse("/api", bookletsRoutes, "bookletsRoutes");
 safeUse("/api", checklistRoutes, "checklistRoutes");
 app.use("/api/sport-tests", sportTestsRouter);
+app.use("/api/stats", startsRouter);
 
 // 🔐 Endpoint להרצת seed ידנית
 app.post("/api/admin/run-seed", async (req, res) => {

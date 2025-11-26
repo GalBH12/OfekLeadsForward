@@ -31,8 +31,7 @@ router.post("/register", async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // username מהאימייל
-    const username = email.split("@")[0];
-
+    const username = req.body.username;
     const newUser = await User.create({
       email,
       username,

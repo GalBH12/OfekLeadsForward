@@ -6,13 +6,14 @@ import addTokenToUrl from "../utils/addTokenToUrl";
 
 // User profile interface
 interface UserProfile {
-  _id?: string;      // 👈 עשה אופציונלי
-  userId?: string;   // 👈 הוסף userId
+  _id?: string;      // 👈 אופציונלי
+  userId?: string;   // 👈 userId מהשרת / טוקן
   displayName: string;
   email: string;
   avatar?: {
-    data?: any;
+    base64?: string;
     contentType?: string;
+    dataUrl?: string; // 👈 מגיע מ-buildAvatarPayload בשרת
   };
   unitId?: string;
   rank?: string;
@@ -33,51 +34,16 @@ interface UserProfileCardProps {
 // UserProfileCard component displays user profile info
 const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) => {
   const profileId = profile._id || profile.userId;
-  const publicUrl = profileId ? `/api/profile/avatar/${profileId}` : undefined;
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [, setHasError] = useState(false);
-  const [refreshAvatar, setRefreshAvatar] = useState(0);
 
-  // Fetch avatar with token if available
+  // 👇 ניהול ה־URL של האווטאר לפי מה שהשרת מחזיר (dataUrl)
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
+    (profile as any).avatar?.dataUrl
+  );
+
   useEffect(() => {
-    let obj: string | null = null;
-    let cancelled = false;
-    setBlobUrl(null);
-    setHasError(false);
-
-    if (!profileId) return;
-
-    const token = localStorage.getItem("token");
-    if (token) {
-      (async () => {
-        try {
-          const res = await fetch(`/api/profile/avatar/${profileId}`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (!res.ok) {
-            setHasError(true);
-            return;
-          }
-          const contentType = (res.headers.get("content-type") || "").toLowerCase();
-          if (!contentType.startsWith("image/")) {
-            setHasError(true);
-            return;
-          }
-          const blob = await res.blob();
-          obj = URL.createObjectURL(blob);
-          if (!cancelled) setBlobUrl(obj);
-        } catch (e) {
-          setHasError(true);
-        }
-      })();
-    }
-    return () => {
-      cancelled = true;
-      if (obj) URL.revokeObjectURL(obj);
-    };
-  }, [profileId, refreshAvatar]);
-
-  const src = blobUrl ?? publicUrl;
+    // בכל פעם שה־profile משתנה (לדוגמה אחרי /api/me) נעדכן את האווטאר
+    setAvatarUrl((profile as any).avatar?.dataUrl);
+  }, [profile]);
 
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
@@ -191,22 +157,45 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       });
   }, [profileId, isOwner, isAdminOrCommander]);
 
-  // Handles avatar image upload
+  // ✅ Handles avatar image upload – בשיטה של base64 JSON, לא FormData
   const handleAvatarUpload = (file: File) => {
-    const formData = new FormData();
-    formData.append("avatar", file);
+    const reader = new FileReader();
 
-    fetch("/api/profile/avatar", {
-      method: "POST",
-      body: formData,
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`
+    reader.onloadend = async () => {
+      try {
+        const result = reader.result as string | null;
+        if (!result) return;
+
+        const token = localStorage.getItem("token");
+
+        const res = await fetch("/api/profile/avatar", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            avatarBase64: result,     // data:image/...;base64,XXXX
+            avatarType: file.type,    // image/jpeg, image/png...
+          }),
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          console.error("❌ Avatar upload failed:", res.status, text);
+          return;
+        }
+
+        const data = await res.json();
+        if (data?.avatar?.dataUrl) {
+          setAvatarUrl(data.avatar.dataUrl); // 👈 מיד מראה את התמונה החדשה
+        }
+      } catch (err) {
+        console.error("❌ Error in handleAvatarUpload:", err);
       }
-    })
-      .then(res => res.json())
-      .then(() => {
-        setRefreshAvatar(x => x + 1); // 👈 trigger re-fetch
-      });
+    };
+
+    reader.readAsDataURL(file);
   };
 
   // Safely access testTaken with default value
@@ -249,7 +238,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* User display name */}
       <h2 style={{ marginBottom: 8 }}>{profile.displayName}</h2>
       {/* Avatar component */}
-      <ProfileAvatar avatarUrl={src} onUpload={handleAvatarUpload} />
+      <ProfileAvatar avatarUrl={avatarUrl} onUpload={handleAvatarUpload} />
       {/* User email */}
       <div>{profile.email}</div>
       {/* Unit ID */}
@@ -440,7 +429,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           }}
           onClick={() => {
             localStorage.removeItem("token");
-            localStorage.removeItem("user"); // הוסף שורה זו!
+            localStorage.removeItem("user");
             if (onLogout) onLogout();
             window.location.reload();
           }}

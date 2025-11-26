@@ -2,63 +2,39 @@ import { useEffect, useState } from "react";
 import type { SoldierCardProps } from "../types";
 
 export default function SoldierCard({ soldier, onClick }: SoldierCardProps) {
-  const publicUrl = soldier._id ? `/api/profile/avatar/${soldier._id}` : undefined;
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
 
+  // אם עדכנת את הטיפוס ב-types, אפשר פשוט: const avatarSrc = soldier.avatar?.dataUrl ?? null;
+  const avatarSrc: string | null =
+    (soldier as any).avatar?.dataUrl ?? null;
+
+  // בכל פעם שמחליפים חייל – מאפסים שגיאה
   useEffect(() => {
-    let obj: string | null = null;
-    let cancelled = false;
-    setBlobUrl(null);
     setHasError(false);
-
-    if (!soldier._id) return;
-
-    const token = localStorage.getItem("token");
-    // If server requires Authorization header, fetch the image as blob
-    if (token) {
-      (async () => {
-        try {
-          const res = await fetch(`/api/profile/avatar/${soldier._id}`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (!res.ok) {
-            setHasError(true);
-            return;
-          }
-          const contentType = (res.headers.get("content-type") || "").toLowerCase();
-          if (!contentType.startsWith("image/")) {
-            setHasError(true);
-            return;
-          }
-          const blob = await res.blob();
-          obj = URL.createObjectURL(blob);
-          if (!cancelled) setBlobUrl(obj);
-        } catch (e) {
-          setHasError(true);
-        }
-      })();
-    }
-    // cleanup
-    return () => {
-      cancelled = true;
-      if (obj) URL.revokeObjectURL(obj);
-    };
   }, [soldier._id]);
-
-  const src = blobUrl ?? publicUrl;
 
   return (
     <div
       onClick={() => onClick?.(soldier)}
-      style={{ border: "1px solid #eee", padding: 8, borderRadius: 8, cursor: "pointer", textAlign: "center" }}
+      style={{
+        border: "1px solid #eee",
+        padding: 8,
+        borderRadius: 8,
+        cursor: "pointer",
+        textAlign: "center",
+      }}
     >
-      {src && !hasError ? (
+      {avatarSrc && !hasError ? (
         <img
-          src={src}
+          src={avatarSrc}
           alt="avatar"
-          style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }}
-          onError={e => {
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: "50%",
+            objectFit: "cover",
+          }}
+          onError={(e) => {
             (e.currentTarget as HTMLImageElement).style.display = "none";
             setHasError(true);
           }}
@@ -73,14 +49,16 @@ export default function SoldierCard({ soldier, onClick }: SoldierCardProps) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 30 /* increased "man" size */,
-            lineHeight: 1
+            fontSize: 30,
+            lineHeight: 1,
           }}
         >
           👤
         </div>
       )}
-      <div style={{ marginTop: 8 }}><strong>{soldier.displayName}</strong></div>
+      <div style={{ marginTop: 8 }}>
+        <strong>{soldier.displayName}</strong>
+      </div>
       <div style={{ fontSize: 12, color: "#888" }}>{soldier.unitId}</div>
     </div>
   );

@@ -37,20 +37,33 @@ router.post("/", authMiddleware, async (req, res) => {
       existingGroupIds.length > 0 ? Math.max(...existingGroupIds) + 1 : 0;
     const articleGroupId = `article_${nextIndex}`;
 
+    const slotStr = String(slot); // "0", "1", "6432", "6432_1", ...
+    const isGlobalSlot = slotStr === "0" || slotStr === "1";
+
     if (user.role === "admin") {
+      // נשמור את 0/1 כמספרים, ושאר ה-slots כפי שהם (String)
+      const normalizedSlot = isGlobalSlot ? Number(slotStr) : slot;
+
       // אדמין: יוצר כתבה בסיסית ב-slot שנשלח
-      const article = new Article({ title, text, image, link, slot, articleGroupId });
+      const article = new Article({
+        title,
+        text,
+        image,
+        link,
+        slot: normalizedSlot,
+        articleGroupId,
+      });
       await article.save();
 
       // אם זה slot כללי (0 או 1) – לשכפל לכל היחידות
-      if (slot === 0 || slot === 1) {
+      if (isGlobalSlot) {
         const allUsers = await User.find({
           unitId: { $exists: true, $ne: null, $ne: "" },
         });
         const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
 
         for (const unitId of uniqueUnits) {
-          const unitSlot = slot === 0 ? unitId : `${unitId}_1`;
+          const unitSlot = slotStr === "0" ? unitId : `${unitId}_1`;
 
           const exists = await Article.findOne({
             articleGroupId,
@@ -82,7 +95,6 @@ router.post("/", authMiddleware, async (req, res) => {
           .json({ error: "אין הרשאה - unitId לא נמצא" });
       }
 
-      const slotStr = String(slot);
       const commanderUnit = String(commander.unitId);
 
       if (
@@ -99,7 +111,7 @@ router.post("/", authMiddleware, async (req, res) => {
         text,
         image,
         link,
-        slot,
+        slot, // כאן נשמור כמו שהגיע (לרוב "6432" או "6432_1")
         articleGroupId,
       });
       await article.save();
@@ -116,31 +128,30 @@ router.post("/", authMiddleware, async (req, res) => {
 /**
  * GET /api/articles
  * אפשר להעביר ?slot=... כדי לסנן על פי slot
+ * תומך גם במספר וגם בטקסט (6432 / "6432")
  */
 router.get("/", async (req, res) => {
   try {
-    let { slot } = req.query;
-    // אם זה מספר – להמיר למספר (0 / 1)
+    const { slot } = req.query;
+    const query = {};
+
     if (slot !== undefined) {
-      const parsedSlot = Number(slot);
-      if (!isNaN(parsedSlot) && String(parsedSlot) === String(slot)) {
-        slot = parsedSlot;
+      const slotStr = String(slot);      // לדוגמה "6432"
+      const slotNum = Number(slotStr);   // 6432 או NaN
+
+      if (!Number.isNaN(slotNum)) {
+        // מחפש גם כמספר וגם כמחרוזת – כדי לתפוס רשומות ישנות וחדשות
+        query.$or = [
+          { slot: slotNum },
+          { slot: slotStr },
+        ];
+      } else {
+        // ערכים כמו "6432_1"
+        query.slot = slotStr;
       }
     }
 
-    const query = slot !== undefined ? { slot } : {};
     const articles = await Article.find(query).sort({ createdAt: 1 });
-
-    if (articles.length > 0) {
-        articles.map((a) => ({
-          id: a._id,
-          slot: a.slot,
-          slotType: typeof a.slot,
-          groupId: a.articleGroupId,
-          title: a.title.substring(0, 30),
-        }));
-    }
-
     res.json(articles);
   } catch (err) {
     console.error("❌ Error fetching articles:", err);
@@ -175,17 +186,20 @@ router.put("/:id", authMiddleware, async (req, res) => {
 
     const articleGroupId = article.articleGroupId;
     const originalSlot = article.slot;
+    const originalSlotStr = String(originalSlot);
+    const isGlobalSlot =
+      originalSlotStr === "0" || originalSlotStr === "1";
 
     if (user.role === "admin") {
-      // אם זה 0/1 עם groupId → עדכן גם את כל ה-slots היחידתיים
-      if ((originalSlot === 0 || originalSlot === 1) && articleGroupId) {
+      // אם זה 0/1 (גם כמספר וגם כמחרוזת) עם groupId → עדכן גם את כל ה-slots היחידתיים
+      if (isGlobalSlot && articleGroupId) {
         const allUsers = await User.find({
           unitId: { $exists: true, $ne: null, $ne: "" },
         });
         const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
 
         for (const unitId of uniqueUnits) {
-          const unitSlot = originalSlot === 0 ? unitId : `${unitId}_1`;
+          const unitSlot = originalSlotStr === "0" ? unitId : `${unitId}_1`;
 
           await Article.updateMany(
             {
@@ -267,18 +281,21 @@ router.delete("/:id", authMiddleware, async (req, res) => {
 
     const articleGroupId = article.articleGroupId;
     const originalSlot = article.slot;
+    const originalSlotStr = String(originalSlot);
+    const isGlobalSlot =
+      originalSlotStr === "0" || originalSlotStr === "1";
 
     if (user.role === "admin") {
       await Article.findByIdAndDelete(id);
 
-      if ((originalSlot === 0 || originalSlot === 1) && articleGroupId) {
+      if (isGlobalSlot && articleGroupId) {
         const allUsers = await User.find({
           unitId: { $exists: true, $ne: null, $ne: "" },
         });
         const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
 
         for (const unitId of uniqueUnits) {
-          const unitSlot = originalSlot === 0 ? unitId : `${unitId}_1`;
+          const unitSlot = originalSlotStr === "0" ? unitId : `${unitId}_1`;
           await Article.deleteMany({
             articleGroupId,
             slot: unitSlot,

@@ -22,6 +22,8 @@ interface StartPageProps {
   notificationCount?: number;
   onShowProfessionalBookPage?: () => void;
   onShowChecklist: () => void;
+  /** אופציונלי: unitId מהשרת, כדי להימנע מ-fetch כפול /api/me */
+  unitIdFromServer?: string | number | null;
 }
 
 export default function StartPage({
@@ -37,149 +39,46 @@ export default function StartPage({
   notificationCount = 0,
   onShowProfessionalBookPage,
   onShowChecklist,
+  unitIdFromServer = null,
 }: StartPageProps) {
-  const [userUnitId, setUserUnitId] = useState<string | number | null>(null);
+  const [userUnitId, setUserUnitId] = useState<string | number | null>(
+    unitIdFromServer
+  );
 
+  // טוען unitId רק אם לא הגיע מלמעלה
   useEffect(() => {
+    if (unitIdFromServer != null) return;
+
     const token = localStorage.getItem("token");
-    fetch("/api/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        setUserUnitId(data.unitId);
-      })
-      .catch((err) => {
+    if (!token) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) {
+          setUserUnitId(data.unitId ?? null);
+        }
+      } catch (err) {
         console.error("Failed to load /api/me in StartPage:", err);
-      });
-  }, []);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [unitIdFromServer]);
 
   const [showSportTest, setShowSportTest] = useState(false);
   const [showProfessionalTest, setShowProfessionalTest] = useState(false);
   const [showTheoryTest, setShowTheoryTest] = useState(false);
-
-  // הודעה חשובה + תמונה
-  const [importantMsg, setImportantMsg] = useState<string>("");
-  const [importantMsgImage, setImportantMsgImage] = useState<string | null>(null);
-  const [importantMsgImageButtonText, setImportantMsgImageButtonText] =
-    useState<string>("צפה בתמונה");
-
-  // מצבי עריכה לאדמין
-  const [editMsg, setEditMsg] = useState<string>("");
-  const [editMsgImageFile, setEditMsgImageFile] = useState<File | null>(null);
-  const [editMsgImageBase64, setEditMsgImageBase64] = useState<string | null>(null);
-  const [editMsgImageButtonText, setEditMsgImageButtonText] =
-    useState<string>("צפה בתמונה");
-  const [isEditingMsg, setIsEditingMsg] = useState(false);
-  const [editMsgPinActive, setEditMsgPinActive] = useState(false);
-  const [editMsgPinUntil, setEditMsgPinUntil] = useState<string>("");
-
   const [openMikrahot, setOpenMikrahot] = useState(false);
   const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
-
-  // טוען את ההודעה החשובה (GET /api/important-message)
-  useEffect(() => {
-    async function fetchMessage() {
-      try {
-        const msgRes = await fetch("/api/important-message");
-        const msgData = await msgRes.json();
-
-        // אם יש הודעה נעוצה בתוקף – נציג אותה
-        const now = Date.now();
-        const pinUntilTime = msgData.pinUntil ? new Date(msgData.pinUntil).getTime() : 0;
-        const isPinned = msgData.pinActive && pinUntilTime > now;
-
-        setImportantMsg(msgData.message || "");
-        setImportantMsgImage(msgData.image || null);
-        setImportantMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");
-        setEditMsg(msgData.message || "");
-        setEditMsgImageButtonText(msgData.imageButtonText || "צפה בתמונה");
-        setEditMsgPinActive(!!msgData.pinActive);
-        setEditMsgPinUntil(
-          pinUntilTime > 0
-            ? new Date(pinUntilTime).toISOString().slice(0, 16)
-            : ""
-        );
-
-        // אם אין נעיצה – נעלים את הטיימר
-        if (!isPinned) {
-          setEditMsgPinUntil("");
-        }
-      } catch (err) {
-        console.error("Failed to fetch message:", err);
-      }
-    }
-    fetchMessage();
-  }, []);
-
-  // 🔵 שליחת הודעה חשובה חדשה / מעודכנת (JSON בלבד, עם base64 אם יש תמונה)
-  const handleUpdateMsg = async () => {
-    if (!editMsg || !editMsg.trim()) {
-      alert("אי אפשר לשמור הודעה ריקה");
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        alert("לא נמצא טוקן – יש להתחבר שוב");
-        return;
-      }
-
-      const payload: any = {
-        message: editMsg.trim(),
-        imageButtonText: editMsgImageButtonText || "צפה בתמונה",
-        pinActive: editMsgPinActive,
-        pinUntil: editMsgPinUntil || null,
-      };
-
-      // אם נבחרה תמונה חדשה – שולחים אותה ב-base64
-      if (editMsgImageBase64 && editMsgImageFile) {
-        payload.imageBase64 = editMsgImageBase64;   // data URL מלא
-        payload.imageType = editMsgImageFile.type;  // "image/png" וכו'
-      }
-
-      console.log("📤 Sending important-message JSON:", payload);
-
-      const res = await fetch("/api/important-message", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const txt = await res.text();
-        console.error(
-          "❌ Important message save failed:",
-          res.status,
-          res.statusText,
-          txt
-        );
-        alert(`שמירת ההודעה נכשלה. סטטוס ${res.status}`);
-        return;
-      }
-
-      const data = await res.json();
-      console.log("✅ Important message saved:", data);
-
-      setImportantMsg(data.message?.message || editMsg);
-      setImportantMsgImage(data.image || null);
-      setImportantMsgImageButtonText(
-        data.message?.imageButtonText || editMsgImageButtonText
-      );
-      setIsEditingMsg(false);
-      setEditMsgImageFile(null);
-      setEditMsgImageBase64(null);
-
-      alert("ההודעה נשמרה!");
-    } catch (err) {
-      console.error("❌ Error in handleUpdateMsg:", err);
-      alert("שגיאה בשמירת ההודעה.");
-    }
-  };
 
   function onGoHome(): void {
     setShowSportTest(false);
@@ -196,9 +95,6 @@ export default function StartPage({
       localStorage.removeItem("professional_quiz_open");
     } catch {}
   }, []);
-
-  // האם יש תמונה כלשהי להודעה (קיימת או חדשה)
-  const hasAnyImage = !!(importantMsgImage || editMsgImageBase64);
 
   return (
     <div>
@@ -283,216 +179,9 @@ export default function StartPage({
           </h2>
 
           <article>
-            <Card
-              title=""
-              icon={null}
-              children={
-                <>
-                  {importantMsgImage && (
-                    <div style={{ position: "relative" }}>
-                      <img
-                        src={importantMsgImage}
-                        alt="הודעה חשובה"
-                        onClick={() => setFullScreenImage(importantMsgImage)}
-                        style={{
-                          width: "100%",
-                          maxHeight: "200px",
-                          objectFit: "cover",
-                          borderRadius: "8px",
-                          marginBottom: "8px",
-                          cursor: "pointer",
-                        }}
-                      />
-                      <div
-                        style={{
-                          textAlign: "center",
-                          fontSize: "13px",
-                          color: "#666",
-                          fontStyle: "italic",
-                          marginBottom: "12px",
-                        }}
-                      >
-                        לחץ על התמונה כדי לפתוח אותה
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="importantMsgText">
-                    {importantMsg && importantMsg.trim()
-                      ? importantMsg
-                      : "אין כרגע הודעות"}
-                  </p>
-
-                  {isAdmin && (
-                    <div className="adminControls">
-                      {!isEditingMsg ? (
-                        <button
-                          onClick={() => setIsEditingMsg(true)}
-                          className="adminBtn edit"
-                        >
-                          ערוך הודעה
-                        </button>
-                      ) : (
-                        <>
-                          <textarea
-                            value={editMsg}
-                            onChange={(e) => setEditMsg(e.target.value)}
-                            rows={3}
-                            className="adminTextarea"
-                            placeholder="טקסט ההודעה..."
-                          />
-
-                          {/* בחירת תמונה */}
-                          <div style={{ margin: "12px 0" }}>
-                            <label
-                              htmlFor="message-image-upload"
-                              style={{
-                                display: "block",
-                                marginBottom: "6px",
-                                fontWeight: "bold",
-                                fontSize: "14px",
-                              }}
-                            >
-                              תמונה (אופציונלי):
-                            </label>
-                            <input
-                              id="message-image-upload"
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0] || null;
-                                setEditMsgImageFile(file);
-                                setEditMsgImageBase64(null);
-
-                                if (file) {
-                                  const reader = new FileReader();
-                                  reader.onload = () => {
-                                    const result = reader.result as string; // data URL
-                                    setEditMsgImageBase64(result);
-                                    setImportantMsgImage(result); // תצוגה מקדימה מיד
-                                  };
-                                  reader.readAsDataURL(file);
-                                }
-                              }}
-                              style={{
-                                padding: "8px",
-                                border: "1px solid #ccc",
-                                borderRadius: "4px",
-                                width: "100%",
-                                fontSize: "14px",
-                              }}
-                            />
-                            {editMsgImageFile && (
-                              <p
-                                style={{
-                                  fontSize: "12px",
-                                  color: "#666",
-                                  marginTop: "4px",
-                                }}
-                              >
-                                ✓ נבחר: {editMsgImageFile.name}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* נעיצת הודעה */}
-                          <div style={{ margin: "12px 0" }}>
-                            <label
-                              style={{
-                                fontWeight: "bold",
-                                fontSize: "14px",
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={editMsgPinActive}
-                                onChange={(e) =>
-                                  setEditMsgPinActive(e.target.checked)
-                                }
-                                style={{ marginLeft: 8 }}
-                              />
-                              נעיצת הודעה
-                            </label>
-                            {editMsgPinActive && editMsgPinUntil && (
-                              <input
-                                type="datetime-local"
-                                value={editMsgPinUntil}
-                                onChange={(e) =>
-                                  setEditMsgPinUntil(e.target.value)
-                                }
-                                style={{
-                                  marginTop: 8,
-                                  padding: "8px",
-                                  border: "1px solid #ccc",
-                                  borderRadius: "4px",
-                                  width: "94%",
-                                  fontSize: "14px",
-                                }}
-                              />
-                            )}
-                          </div>
-
-                          {/* טקסט לכפתור התמונה – רק אם יש תמונה */}
-                          {hasAnyImage && (
-                            <div style={{ margin: "12px 0" }}>
-                              <label
-                                htmlFor="button-text-input"
-                                style={{
-                                  display: "block",
-                                  marginBottom: "6px",
-                                  fontWeight: "bold",
-                                  fontSize: "14px",
-                                }}
-                              >
-                                שינוי שם לכפתור התמונה:
-                              </label>
-                              <input
-                                id="button-text-input"
-                                type="text"
-                                value={editMsgImageButtonText}
-                                onChange={(e) =>
-                                  setEditMsgImageButtonText(e.target.value)
-                                }
-                                placeholder="צפה בתמונה"
-                                style={{
-                                  padding: "8px",
-                                  border: "1px solid #ccc",
-                                  borderRadius: "4px",
-                                  width: "100%",
-                                  fontSize: "14px",
-                                }}
-                              />
-                            </div>
-                          )}
-
-                          <div className="adminButtons">
-                            <button
-                              onClick={handleUpdateMsg}
-                              className="adminBtn save"
-                            >
-                              שמור הודעה
-                            </button>
-                            <button
-                              onClick={() => {
-                                setIsEditingMsg(false);
-                                setEditMsg(importantMsg);
-                                setEditMsgImageFile(null);
-                                setEditMsgImageBase64(null);
-                                setEditMsgImageButtonText(
-                                  importantMsgImageButtonText
-                                );
-                              }}
-                              className="adminBtn cancel"
-                            >
-                              ביטול
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </>
-              }
+            <ImportantMessageSection
+              isAdmin={isAdmin}
+              onOpenImageFullScreen={setFullScreenImage}
             />
           </article>
         </section>
@@ -522,10 +211,7 @@ export default function StartPage({
         <div
           style={{
             position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
+            inset: 0,
             backgroundColor: "rgba(0, 0, 0, 0.9)",
             zIndex: 10000,
             display: "flex",
@@ -577,14 +263,350 @@ export default function StartPage({
             overflow: "auto",
           }}
         >
-          <div
-            style={{ maxWidth: 1200, margin: "12px auto", padding: 12 }}
-          >
+          <div style={{ maxWidth: 1200, margin: "12px auto", padding: 12 }}>
             <MikrahotIndexPage onClose={() => setOpenMikrahot(false)} />
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** 🔵 רכיב הודעות חשובות – מבודד, עם fetch + עריכה */
+function ImportantMessageSection({
+  isAdmin,
+  onOpenImageFullScreen,
+}: {
+  isAdmin: boolean;
+  onOpenImageFullScreen: (src: string | null) => void;
+}) {
+  const [importantMsg, setImportantMsg] = useState<string>("");
+  const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [imageButtonText, setImageButtonText] =
+    useState<string>("צפה בתמונה");
+
+  const [isEditingMsg, setIsEditingMsg] = useState(false);
+  const [editMsg, setEditMsg] = useState<string>("");
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
+  const [pinActive, setPinActive] = useState(false);
+  const [pinUntil, setPinUntil] = useState<string>("");
+
+  // טוען את ההודעה החשובה (GET /api/important-message)
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/important-message");
+        if (!res.ok) return;
+        const msgData = await res.json();
+
+        if (cancelled) return;
+
+        const now = Date.now();
+        const pinUntilTime = msgData.pinUntil
+          ? new Date(msgData.pinUntil).getTime()
+          : 0;
+        const isPinned = msgData.pinActive && pinUntilTime > now;
+
+        const messageText = msgData.message || "";
+        const img = msgData.image || null;
+        const btnText = msgData.imageButtonText || "צפה בתמונה";
+
+        setImportantMsg(messageText);
+        setImageSrc(img);
+        setImageButtonText(btnText);
+        setEditMsg(messageText);
+        setPinActive(!!msgData.pinActive);
+        setPinUntil(
+          pinUntilTime > 0
+            ? new Date(pinUntilTime).toISOString().slice(0, 16)
+            : ""
+        );
+
+        if (!isPinned) {
+          setPinUntil("");
+        }
+      } catch (err) {
+        console.error("Failed to fetch message:", err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const hasAnyImage = !!(imageSrc || editImageBase64);
+
+  const handleUpdateMsg = async () => {
+    if (!editMsg || !editMsg.trim()) {
+      alert("אי אפשר לשמור הודעה ריקה");
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        alert("לא נמצא טוקן – יש להתחבר שוב");
+        return;
+      }
+
+      const payload: any = {
+        message: editMsg.trim(),
+        imageButtonText: imageButtonText || "צפה בתמונה",
+        pinActive,
+        pinUntil: pinUntil || null,
+      };
+
+      if (editImageBase64 && editImageFile) {
+        payload.imageBase64 = editImageBase64;
+        payload.imageType = editImageFile.type;
+      }
+
+      const res = await fetch("/api/important-message", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const txt = await res.text();
+        console.error(
+          "❌ Important message save failed:",
+          res.status,
+          res.statusText,
+          txt
+        );
+        alert(`שמירת ההודעה נכשלה. סטטוס ${res.status}`);
+        return;
+      }
+
+      const data = await res.json();
+
+      const newMessage = data.message?.message ?? editMsg;
+      const newImage = data.image ?? imageSrc;
+      const newBtnText =
+        data.message?.imageButtonText ?? imageButtonText;
+
+      setImportantMsg(newMessage);
+      setImageSrc(newImage);
+      setImageButtonText(newBtnText);
+
+      setIsEditingMsg(false);
+      setEditImageFile(null);
+      setEditImageBase64(null);
+
+      alert("ההודעה נשמרה!");
+    } catch (err) {
+      console.error("❌ Error in handleUpdateMsg:", err);
+      alert("שגיאה בשמירת ההודעה.");
+    }
+  };
+
+  return (
+    <Card title="" icon={null}>
+      <>
+        {imageSrc && (
+          <div style={{ position: "relative" }}>
+            <img
+              src={imageSrc}
+              alt="הודעה חשובה"
+              onClick={() => onOpenImageFullScreen(imageSrc)}
+              style={{
+                width: "100%",
+                maxHeight: "200px",
+                objectFit: "cover",
+                borderRadius: "8px",
+                marginBottom: "8px",
+                cursor: "pointer",
+              }}
+            />
+            <div
+              style={{
+                textAlign: "center",
+                fontSize: "13px",
+                color: "#666",
+                fontStyle: "italic",
+                marginBottom: "12px",
+              }}
+            >
+              לחץ על התמונה כדי לפתוח אותה
+            </div>
+          </div>
+        )}
+
+        <p className="importantMsgText">
+          {importantMsg && importantMsg.trim()
+            ? importantMsg
+            : "אין כרגע הודעות"}
+        </p>
+
+        {isAdmin && (
+          <div className="adminControls">
+            {!isEditingMsg ? (
+              <button
+                onClick={() => setIsEditingMsg(true)}
+                className="adminBtn edit"
+              >
+                ערוך הודעה
+              </button>
+            ) : (
+              <>
+                <textarea
+                  value={editMsg}
+                  onChange={(e) => setEditMsg(e.target.value)}
+                  rows={3}
+                  className="adminTextarea"
+                  placeholder="טקסט ההודעה..."
+                />
+
+                {/* בחירת תמונה */}
+                <div style={{ margin: "12px 0" }}>
+                  <label
+                    htmlFor="message-image-upload"
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: "bold",
+                      fontSize: "14px",
+                    }}
+                  >
+                    תמונה (אופציונלי):
+                  </label>
+                  <input
+                    id="message-image-upload"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      setEditImageFile(file);
+                      setEditImageBase64(null);
+
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const result = reader.result as string;
+                          setEditImageBase64(result);
+                          setImageSrc(result); // תצוגה מקדימה מיד
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                    style={{
+                      padding: "8px",
+                      border: "1px solid #ccc",
+                      borderRadius: "4px",
+                      width: "100%",
+                      fontSize: "14px",
+                    }}
+                  />
+                  {editImageFile && (
+                    <p
+                      style={{
+                        fontSize: "12px",
+                        color: "#666",
+                        marginTop: "4px",
+                      }}
+                    >
+                      ✓ נבחר: {editImageFile.name}
+                    </p>
+                  )}
+                </div>
+
+                {/* נעיצת הודעה */}
+                <div style={{ margin: "12px 0" }}>
+                  <label
+                    style={{
+                      fontWeight: "bold",
+                      fontSize: "14px",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pinActive}
+                      onChange={(e) => setPinActive(e.target.checked)}
+                      style={{ marginLeft: 8 }}
+                    />
+                    נעיצת הודעה
+                  </label>
+                  {pinActive && (
+                    <input
+                      type="datetime-local"
+                      value={pinUntil}
+                      onChange={(e) => setPinUntil(e.target.value)}
+                      style={{
+                        marginTop: 8,
+                        padding: "8px",
+                        border: "1px solid #ccc",
+                        borderRadius: "4px",
+                        width: "94%",
+                        fontSize: "14px",
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* טקסט לכפתור התמונה – רק אם יש תמונה */}
+                {hasAnyImage && (
+                  <div style={{ margin: "12px 0" }}>
+                    <label
+                      htmlFor="button-text-input"
+                      style={{
+                        display: "block",
+                        marginBottom: "6px",
+                        fontWeight: "bold",
+                        fontSize: "14px",
+                      }}
+                    >
+                      שינוי שם לכפתור התמונה:
+                    </label>
+                    <input
+                      id="button-text-input"
+                      type="text"
+                      value={imageButtonText}
+                      onChange={(e) => setImageButtonText(e.target.value)}
+                      placeholder="צפה בתמונה"
+                      style={{
+                        padding: "8px",
+                        border: "1px solid #ccc",
+                        borderRadius: "4px",
+                        width: "100%",
+                        fontSize: "14px",
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="adminButtons">
+                  <button
+                    onClick={handleUpdateMsg}
+                    className="adminBtn save"
+                  >
+                    שמור הודעה
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsEditingMsg(false);
+                      setEditMsg(importantMsg);
+                      setEditImageFile(null);
+                      setEditImageBase64(null);
+                    }}
+                    className="adminBtn cancel"
+                  >
+                    ביטול
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </>
+    </Card>
   );
 }
 
