@@ -84,13 +84,6 @@ export default function PdfViewer({
         if (!cancelled) setSrc(objectUrl);
 
         // keep autoFullscreen behavior optional but it may be blocked by browser if not in user gesture
-        if (autoFullscreen && !cancelled) {
-          setTimeout(() => {
-            if (containerRef.current && !document.fullscreenElement) {
-              try { (containerRef.current as any).requestFullscreen?.(); } catch { /* ignore */ }
-            }
-          }, 250);
-        }
       } catch (err: any) {
         if (!cancelled) {
           setError(err?.message || "Failed to load document");
