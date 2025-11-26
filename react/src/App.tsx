@@ -11,6 +11,7 @@ import BookPagemikrahot from "./pages/BookPagemikrahot";
 import NotificationsPage from "./components/NotificationsPage";
 import BookPagemiktzohi from "./pages/BookPagemiktzohi";
 import ChecklistPage from "./pages/SoliderChecklist";
+import { fetchUnseenNotifications } from "./components/UnseenNotifications";
 
 type UserProfile = {
   _id: string;
@@ -127,26 +128,7 @@ const App: React.FC = () => {
       setNotifications([]);
       return;
     }
-    async function fetchNotifications() {
-      try {
-        const unseenRes = await fetch("/api/important-message/unseen", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (unseenRes.status === 401) {
-          setNotifications([]);
-          return;
-        }
-        const unseenData = await unseenRes.json();
-        if (Array.isArray(unseenData.unseen)) {
-          setNotifications(unseenData.unseen);
-        } else {
-          setNotifications([]);
-        }
-      } catch (err) {
-        setNotifications([]);
-      }
-    }
-    fetchNotifications();
+    fetchUnseenNotifications().then(setNotifications);
   }, [loggedIn]);
 
   const handleLogout = () => {
@@ -169,6 +151,11 @@ const App: React.FC = () => {
     if (profile) {
       setProfile({ ...profile, motivationCompleted: true });
     }
+  };
+
+  const refreshNotifications = async () => {
+    const unseen = await fetchUnseenNotifications();
+    setNotifications(unseen);
   };
 
   if (loading) {
@@ -421,6 +408,7 @@ const App: React.FC = () => {
         <NotificationsPage
           onClose={() => setShowNotificationsModal(false)}
           isAdmin={profile?.role === "admin"}
+          refreshNotifications={refreshNotifications}
         />
       )}
     </>

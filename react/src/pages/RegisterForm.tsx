@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import "../styles/RegisterForm.css";
 
 // Props for the RegisterForm component
@@ -30,6 +31,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
   const [success, setSuccess] = useState("");
   // State for loading
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loadingDots, setLoadingDots] = useState(1);
 
   // Handle input field changes
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,6 +117,14 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isLoading) return;
+    const interval = setInterval(() => {
+      setLoadingDots((prev) => (prev < 3 ? prev + 1 : 1));
+    }, 500);
+    return () => clearInterval(interval);
+  }, [isLoading]);
+
   return (
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>
@@ -142,17 +153,46 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
           disabled={isLoading}
         />
 
-        <input
-          id="password"
-          className="register-form-input"
-          name="password"
-          type="password"
-          placeholder="סיסמה"
-          value={form.password}
-          onChange={handleChange}
-          required
-          disabled={isLoading}
-        />
+        <div className="register-form-password-container" style={{ position: "relative" }}>
+          <input
+            id="password"
+            className="register-form-input"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="סיסמה"
+            value={form.password}
+            onChange={handleChange}
+            required
+            disabled={isLoading}
+            style={{ paddingLeft: 38 }}
+          />
+          <button
+            type="button"
+            className="register-form-password-toggle"
+            disabled={isLoading}
+            aria-label={showPassword ? "הסתר סיסמה" : "הצג סיסמה"}
+            style={{
+              position: "absolute",
+              top: -2,
+              left: 8,
+              background: "none",
+              outline: "none",
+              boxShadow: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              margin: 0,
+              width: 24,
+              height: 24,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <AiOutlineEyeInvisible size={22} /> : <AiOutlineEye size={22} />}
+          </button>
+        </div>
 
         <input
           id="displayName"
@@ -244,7 +284,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
         {isLoading && (
           <div className="loading-indicator">
             <div className="spinner"></div>
-            <span>רושם אותך במערכת...</span>
+            <span>רושם אותך במערכת{Array(loadingDots).fill(".")}</span>
           </div>
         )}
 

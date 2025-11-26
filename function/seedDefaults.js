@@ -1,11 +1,5 @@
 // seed.js – גרסה מותאמת ל-Firebase Functions v2 בלבד
 // -----------------------------------------------
-// ❗ אין dotenv
-// ❗ אין process.env
-// ❗ אין הרצה לוקאלית
-// ❗ אין import.meta.url
-// ✔ עובד רק בתוך פונקציית Firebase כשהוא מקבל mongoUri מבחוץ
-
 import mongoose from "mongoose";
 import Article from "./models/Article.js";
 import ImportantMessage from "./models/ImportantMessage.js";
@@ -58,7 +52,7 @@ const baseArticles = [
 ];
 
 // -----------------------------------------------
-// פונקציות עזר
+// פונקציות עזר – נשארות עם אותה לוגיקה
 // -----------------------------------------------
 
 async function getArticlesForSlot(slot, userRole = "soldier") {
@@ -106,13 +100,33 @@ async function getArticlesForSlot(slot, userRole = "soldier") {
   }));
 }
 
-async function updateExistingSlots() {
-  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
+// 🔥 פונקציה קטנה ליצירת map של מחלקה → role
+function buildUnitRoleMap(allUsers) {
+  const unitRoleMap = new Map();
+  for (const user of allUsers) {
+    if (!user.unitId) continue;
+    const unitIdStr = String(user.unitId);
+    // פעם ראשונה שרואים את המחלקה – שומרים role
+    if (!unitRoleMap.has(unitIdStr) && user.role) {
+      unitRoleMap.set(unitIdStr, user.role);
+    }
+  }
+  return unitRoleMap;
+}
+
+// -----------------------------------------------
+// updateExistingSlots – בלי User.findOne בכל איטרציה
+// -----------------------------------------------
+
+async function updateExistingSlots(allUsers) {
   const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  const unitRoleMap = buildUnitRoleMap(allUsers);
 
   const unitSlots = [];
   for (const unitId of uniqueUnits) {
-    unitSlots.push(unitId, `${unitId}_1`);
+    if (!unitId) continue;
+    const unitIdStr = String(unitId);
+    unitSlots.push(unitIdStr, `${unitIdStr}_1`);
   }
 
   for (const slot of unitSlots) {
@@ -120,8 +134,7 @@ async function updateExistingSlots() {
     if (existingArticles.length === 0) continue;
 
     const unitId = String(slot).replace("_1", "");
-    const user = await User.findOne({ unitId });
-    const userRole = user?.role || "soldier";
+    const userRole = unitRoleMap.get(unitId) || "soldier";
 
     const bestArticles = await getArticlesForSlot(slot, userRole);
 
@@ -149,18 +162,21 @@ async function updateExistingSlots() {
 }
 
 // -----------------------------------------------
-// seedForNewUser
+// seedForNewUser – חיפוש יעיל יותר
 // -----------------------------------------------
 
 export async function seedForNewUser() {
-  const existingArticlesCount = await Article.countDocuments();
-
+  // כל המשתמשים עם unitId – רק פעם אחת
   const allUsers = await User.find({
     unitId: { $exists: true, $ne: null, $ne: "" }
-  });
-  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  }).lean();
 
-  const existingSlots = await Article.distinct("slot");
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  const unitRoleMap = buildUnitRoleMap(allUsers);
+
+  // כל הסלוטים הקיימים
+  const existingSlotsRaw = await Article.distinct("slot");
+  const existingSlots = existingSlotsRaw.map(s => String(s));
 
   const allPotentialSlots = [
     0,
@@ -169,16 +185,20 @@ export async function seedForNewUser() {
     ...uniqueUnits.map(u => `${u}_1`)
   ];
 
-  const newSlots = allPotentialSlots.filter(slot => !existingSlots.includes(slot));
+  const newSlots = allPotentialSlots.filter(slot => {
+    const s = String(slot);
+    return !existingSlots.includes(s);
+  });
 
   for (const slot of newSlots) {
+    const slotStr = String(slot);
+
     let articles = baseArticles;
 
-    if (slot !== 0 && slot !== 1) {
-      const unitId = String(slot).replace("_1", "");
-      const user = await User.findOne({ unitId });
-      const role = user?.role || "soldier";
-      articles = await getArticlesForSlot(slot, role);
+    if (slotStr !== "0" && slotStr !== "1") {
+      const unitId = slotStr.replace("_1", "");
+      const role = unitRoleMap.get(unitId) || "soldier";
+      articles = await getArticlesForSlot(slotStr, role);
     }
 
     for (let i = 0; i < articles.length; i++) {
@@ -188,13 +208,13 @@ export async function seedForNewUser() {
         text: base.text,
         image: base.image,
         link: base.link,
-        slot,
+        slot: slotStr,
         articleGroupId: base.articleGroupId || `article_${i}`
       });
     }
   }
 
-  await updateExistingSlots();
+  await updateExistingSlots(allUsers);
 
   const currentMsg = await ImportantMessage.findOne().sort({ createdAt: -1 });
   if (!currentMsg) {
@@ -205,7 +225,7 @@ export async function seedForNewUser() {
 }
 
 // -----------------------------------------------
-// פונקציה שמתחברת ומריצה seed בתוך Firebase בלבד
+// runSeed – כמו שהיה, רק משתמש ב-seedForNewUser המשודרג
 // -----------------------------------------------
 
 export async function runSeed(mongoUri) {

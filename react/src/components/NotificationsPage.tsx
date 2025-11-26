@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { fetchUnseenNotifications } from "./UnseenNotifications";
 
 // טיימר שמציג ימים/שעות/דקות/שניות
 function CountdownTimer({ until }: { until: string }) {
@@ -37,14 +38,16 @@ interface ImportantMessage {
 
 interface NotificationsPageProps {
   onClose: () => void;
-  isAdmin?: boolean; // <-- add this
+  isAdmin?: boolean;
+  refreshNotifications?: () => void; // ← הוסף כאן
 }
 
-const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin }) => {
+const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin, refreshNotifications }) => {
   if (isAdmin) return null; // Hide notifications for admins only
 
   const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
   const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
+  const [loadingSeen, setLoadingSeen] = useState<string | null>(null);
 
   // Force re-render every second for timer
   useEffect(() => {
@@ -53,22 +56,14 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin 
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    fetch("/api/important-message/unseen", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(res => res.json())
-      .then(unseenData => {
-        if (Array.isArray(unseenData.unseen)) {
-          setNotifications(unseenData.unseen);
-        } else {
-          setNotifications([]);
-        }
-      })
-      .catch(() => setNotifications([]));
+    fetchUnseenNotifications().then(setNotifications);
   }, []);
 
   const handleSeenNotification = async (messageId: string) => {
+    // עדכון אופטימיסטי: הסר את ההתראה מהסטייט מיד
+    setNotifications(prev => prev.filter(n => n._id !== messageId));
+    setLoadingSeen(messageId);
+
     const token = localStorage.getItem("token");
     try {
       await fetch("/api/important-message/seen", {
@@ -79,12 +74,16 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin 
         },
         body: JSON.stringify({ messageId }),
       });
-      setNotifications((prev) => prev.filter((p) => p._id !== messageId));
-      if (notifications.length <= 1) {
-        onClose();
+      if (refreshNotifications) {
+        await refreshNotifications();
       }
-    } catch (err) {
-      // Optionally handle error
+      // רענן גם את הסטייט המקומי
+      const unseen = await fetchUnseenNotifications();
+      setNotifications(unseen);
+    } catch {
+      // אפשר להחזיר את ההתראה אם יש שגיאה
+    } finally {
+      setLoadingSeen(null);
     }
   };
 
@@ -244,11 +243,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin 
               >
                 {msgObj.message}
               </div>
-              <div style={{
-                display: 'flex',
-                gap: '8px',
-                width: '100%'
-              }}>
+              <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
                 {msgObj.image && (
                   <button
                     onClick={() => setFullScreenImage(msgObj.image!)}
@@ -286,8 +281,9 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose, isAdmin 
                     fontWeight: '500',
                     minHeight: '44px'
                   }}
+                  disabled={loadingSeen === msgObj._id}
                 >
-                  ראיתי
+                  {loadingSeen === msgObj._id ? "מעבד..." : "ראיתי"}
                 </button>
               </div>
             </div>
