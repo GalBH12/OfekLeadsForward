@@ -28,13 +28,6 @@ import {
   FRONTEND_ORIGIN_2,
 } from "./config/params.js";
 
-// כלים אדמיניסטרטיביים
-// ⬇️ פה אתה שם את ה-runSeed החדש שהבאתי לך (ב-seedDefaults.js)
-import { runSeed } from "./seedDefaults.js";
-import { fixSlots } from "./fixSlots.js";
-// ⬇️ פונקציה שבונה כתבות ל-unit (302 ו-302_1) אם חסר
-import { ensureArticlesForUnit } from "./ensureArticlesForUnit.js";
-
 // =====================================================
 // 📦 יצירת אפליקציית Express פעם אחת (לא בכל בקשה)
 // =====================================================
@@ -107,53 +100,6 @@ safeUse("/api", bookletsRoutes, "bookletsRoutes");
 safeUse("/api", checklistRoutes, "checklistRoutes");
 app.use("/api/sport-tests", sportTestsRouter);
 app.use("/api/stats", startsRouter);
-
-// 🔐 Endpoint להרצת seed ידנית (אדמין – בונה 0 ו-1 + הודעה חשובה)
-app.post("/api/admin/run-seed", async (req, res) => {
-  try {
-    console.log("🚀 Manual seed trigger called");
-    await runSeed(MONGO_URI.value());
-    res.json({ ok: true, message: "Seed completed" });
-  } catch (err) {
-    console.error("❌ Seed error:", err);
-    res.status(500).json({ error: "Seed failed" });
-  }
-});
-
-// 🔐 Endpoint נוסף לתיקון slots
-app.post("/api/admin/fix-slots", async (req, res) => {
-  try {
-    console.log("🛠  Manual fixSlots trigger called");
-    await fixSlots(MONGO_URI.value());
-    res.json({ ok: true, message: "Slots fixed successfully" });
-  } catch (err) {
-    console.error("❌ fixSlots error:", err);
-    res.status(500).json({ error: "Failed to fix slots" });
-  }
-});
-
-// 🔐 Endpoint חדש: seed למחלקה ספציפית (302 ו-302_1)
-app.post("/api/admin/seed-unit", async (req, res) => {
-  try {
-    const { unitId, role } = req.body;
-
-    if (!unitId) {
-      return res.status(400).json({ error: "unitId is required" });
-    }
-
-    console.log(`🚀 Manual unit seed requested for unitId=${unitId}, role=${role || "soldier"}`);
-
-    await ensureArticlesForUnit(MONGO_URI.value(), unitId, role || "soldier");
-
-    res.json({
-      ok: true,
-      message: `Seeded articles for unit ${unitId} (unitId + unitId_1 if empty)`,
-    });
-  } catch (err) {
-    console.error("❌ seed-unit error:", err);
-    res.status(500).json({ error: "Failed to seed unit" });
-  }
-});
 
 // בדיקה אם ה-API פועל
 app.get("/", (req, res) => {

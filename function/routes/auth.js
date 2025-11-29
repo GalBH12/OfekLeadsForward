@@ -54,6 +54,10 @@ router.post("/register", async (req, res) => {
       userId: newUser._id,
       email: newUser.email,
       role: newUser.role,
+      unitId: newUser.unitId,
+      username: newUser.username,
+      displayName: newUser.displayName,
+      gender: newUser.gender,
     });
 
     res.json({
@@ -77,27 +81,51 @@ router.post("/register", async (req, res) => {
    POST /api/login
    ========================= */
 router.post("/login", async (req, res) => {
-  console.log("[LOGIN] body:", JSON.stringify(req.body, null, 2));
+  console.log("[LOGIN] start. body:", JSON.stringify(req.body, null, 2));
   try {
     const { emailOrUsername, password } = req.body;
+
     if (!emailOrUsername || !password) {
+      console.log("[LOGIN] missing emailOrUsername or password");
       return res
         .status(400)
         .json({ message: "יש להזין אימייל/שם משתמש וסיסמה" });
     }
 
+    console.log("[LOGIN] before User.findOne");
     const user = await User.findOne({
       $or: [{ email: emailOrUsername }, { username: emailOrUsername }],
     });
+    console.log("[LOGIN] after User.findOne. user found?", !!user);
 
-    if (!user) return res.status(400).json({ error: "User not found" });
+    if (!user) {
+      console.log("[LOGIN] no user found");
+      return res.status(400).json({ error: "User not found" });
+    }
 
+    console.log("[LOGIN] before bcrypt.compare");
     const match = await bcrypt.compare(password, user.passwordHash);
-    if (!match) return res.status(400).json({ error: "Wrong password" });
+    console.log("[LOGIN] after bcrypt.compare. match?", match);
 
-    const token = signToken({ userId: user._id, role: user.role });
+    if (!match) {
+      console.log("[LOGIN] wrong password");
+      return res.status(400).json({ error: "Wrong password" });
+    }
 
-    res.json({
+    console.log("[LOGIN] before signToken");
+    const token = signToken({
+      userId: user._id,
+      email: user.email,
+      role: user.role,
+      unitId: user.unitId,
+      username: user.username,
+      displayName: user.displayName,
+      gender: user.gender,
+    });
+    console.log("[LOGIN] after signToken");
+
+    console.log("[LOGIN] success, sending response");
+    return res.json({
       token,
       user: {
         email: user.email,

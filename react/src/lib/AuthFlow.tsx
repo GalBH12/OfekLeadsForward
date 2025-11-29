@@ -13,7 +13,7 @@ interface AuthFlowProps {
 const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
   const [step, setStep] = useState<
     "register" | "login" | "motivation" | "done" | "reset" | "setNewPassword"
-  >("register");
+  >("login");
 
   const handleRegisterSuccess = (role: string) => {
     if (role === "commander") {

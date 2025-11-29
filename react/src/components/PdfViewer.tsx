@@ -1,17 +1,20 @@
+// src/components/PdfViewer.tsx
 import { useEffect, useRef, useState } from "react";
 import "../styles/PdfViewer.css";
+
+interface PdfViewerProps {
+  url: string;
+  onClose: () => void;
+  autoFullscreen?: boolean;
+  containerRefProp?: React.RefObject<HTMLDivElement>;
+}
 
 export default function PdfViewer({
   url,
   onClose,
   autoFullscreen = false,
-  containerRefProp
-}: {
-  url: string;
-  onClose: () => void;
-  autoFullscreen?: boolean;
-  containerRefProp?: React.RefObject<HTMLDivElement>;
-}) {
+  containerRefProp,
+}: PdfViewerProps) {
   const [src, setSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,13 @@ export default function PdfViewer({
       try {
         const token = localStorage.getItem("token") ?? "";
         const tryAuthRequest = async (requestUrl: string) =>
-          fetch(requestUrl, { headers: { Accept: "application/pdf", ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+          fetch(requestUrl, {
+            headers: {
+              Accept: "application/pdf",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          });
+
         const tryQueryRequest = async (requestUrl: string) => {
           const qUrl = appendTokenToUrl(requestUrl);
           return fetch(qUrl, { headers: { Accept: "application/pdf" } });
@@ -57,13 +66,18 @@ export default function PdfViewer({
           const ct = (res.headers.get("content-type") || "").toLowerCase();
           let bodyText = "";
           try {
-            bodyText = ct.includes("application/json") ? JSON.stringify(await res.json()) : await res.text();
+            bodyText = ct.includes("application/json")
+              ? JSON.stringify(await res.json())
+              : await res.text();
           } catch (e) {
             bodyText = String(e);
           }
 
-          if (token && !/(\?|&)token=/.test(url)) res = await tryQueryRequest(url);
-          else throw new Error(bodyText || `Server returned ${res.status}`);
+          if (token && !/(\?|&)token=/.test(url)) {
+            res = await tryQueryRequest(url);
+          } else {
+            throw new Error(bodyText || `Server returned ${res.status}`);
+          }
         }
 
         if (!res.ok) throw new Error(`Server returned ${res.status}`);
@@ -71,19 +85,26 @@ export default function PdfViewer({
         const contentType = (res.headers.get("content-type") || "").toLowerCase();
         if (!contentType.includes("pdf")) {
           const text = await res.text();
-          throw new Error("Response is not a PDF: " + (text?.slice ? text.slice(0, 400) : text));
+          throw new Error(
+            "Response is not a PDF: " +
+              (text?.slice ? text.slice(0, 400) : text),
+          );
         }
 
         const cdHeader = res.headers.get("content-disposition") || "";
-        const fnameMatch = cdHeader.match(/filename\*?=(?:UTF-8'')?["']?([^;"']+)["']?/i);
-        const guessedName = fnameMatch ? decodeURIComponent(fnameMatch[1]) : (url.split("/").pop() || "document.pdf");
+        const fnameMatch = cdHeader.match(
+          /filename\*?=(?:UTF-8'')?["']?([^;"']+)["']?/i,
+        );
+        const guessedName = fnameMatch
+          ? decodeURIComponent(fnameMatch[1])
+          : url.split("/").pop() || "document.pdf";
         setFilename(guessedName);
 
         const blob = await res.blob();
         objectUrl = URL.createObjectURL(blob);
         if (!cancelled) setSrc(objectUrl);
 
-        // keep autoFullscreen behavior optional but it may be blocked by browser if not in user gesture
+        // autoFullscreen נשאר אופציונלי – חלק מהדפדפנים יחסמו בלי gesture
       } catch (err: any) {
         if (!cancelled) {
           setError(err?.message || "Failed to load document");
@@ -103,14 +124,13 @@ export default function PdfViewer({
   const downloadUrl = () => appendTokenToUrl(url);
 
   return (
-    <div
-      ref={containerRef}
-      className="pdfOverlay"
-      onClick={onClose}
-    >
-      {/* floating close button (no toolbar) */}
+    <div ref={containerRef} className="pdfOverlay" onClick={onClose}>
+      {/* כפתור סגירה צף */}
       <button
-        onClick={(e) => { e.stopPropagation(); onClose(); }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
         aria-label="Close"
         className="pdfClose"
       >
@@ -128,9 +148,19 @@ export default function PdfViewer({
             <div className="pdfErrorTitle">לא ניתן להציג את הקובץ</div>
             <div className="pdfErrorText">{String(error)}</div>
             <div className="pdfErrorActions">
-              <a href={downloadUrl()} target="_blank" rel="noopener noreferrer" download className="pdfDownloadBtn">הורד את הקובץ</a>
+              <a
+                href={downloadUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                className="pdfDownloadBtn"
+              >
+                הורד את הקובץ
+              </a>
             </div>
-            <div className="pdfNote">אם ההורדה לא מתחילה — נסה לפתוח את הקישור בכרטיסיה חדשה.</div>
+            <div className="pdfNote">
+              אם ההורדה לא מתחילה — נסה לפתוח את הקישור בכרטיסיה חדשה.
+            </div>
           </div>
         ) : (
           <div className="pdfObjectWrap">
@@ -142,9 +172,19 @@ export default function PdfViewer({
             >
               <div className="pdfFallback">
                 <div className="pdfFallbackInner">
-                  <div className="pdfFallbackTitle">הצגת ה-PDF אינה נתמכת בדפדפן זה</div>
+                  <div className="pdfFallbackTitle">
+                    הצגת ה-PDF אינה נתמכת בדפדפן זה
+                  </div>
                   <div className="pdfFallbackActions">
-                    <a href={downloadUrl()} target="_blank" rel="noopener noreferrer" download className="pdfDownloadBtn">הורד את הקובץ</a>
+                    <a
+                      href={downloadUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      className="pdfDownloadBtn"
+                    >
+                      הורד את הקובץ
+                    </a>
                   </div>
                 </div>
               </div>

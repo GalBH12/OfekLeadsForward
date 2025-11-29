@@ -7,6 +7,7 @@ import checklistData from "../data/checklistData.js";
 // למבחנים הגדולים
 import ProfessionalTest from "../models/ProfessionalTest.js";
 import MikrahotTest from "../models/MikrahotTest.js";
+import SportTest from "../models/SportTest.js";
 
 const router = express.Router();
 
@@ -65,13 +66,13 @@ router.get("/my-checklist", authMiddleware, async (req, res) => {
     const personalInterviewDate = user.personalInterviewDate || null;
 
     tasks.push({
-      title: "ראיון אישי מהמפקד האישי",
+      title: "ראיון אישי מפקד ישיר",
       done: personalInterviewDone,
       details: personalInterviewDone
         ? personalInterviewDate
           ? `בוצע בתאריך ${formatDate(personalInterviewDate)}`
           : "בוצע (ללא תאריך שמור)"
-        : "טרם בוצע ראיון אישי מהמפקד האישי",
+        : "טרם בוצע ראיון אישי עם המפקד הישיר",
     });
 
     // --------------------------------------------------
@@ -90,7 +91,7 @@ router.get("/my-checklist", authMiddleware, async (req, res) => {
         ? baseInterviewDate
           ? `בוצע בתאריך ${formatDate(baseInterviewDate)}`
           : "בוצע (ללא תאריך שמור)"
-        : "טרם בוצע ראיון אישי מפקד בסיס",
+        : "טרם בוצע ראיון אישי עם המפקד בסיס",
     });
 
     // --------------------------------------------------
@@ -234,27 +235,35 @@ router.get("/my-checklist", authMiddleware, async (req, res) => {
     });
 
     // --------------------------------------------------
-    // 8. מבחן ספורט – לפי ציון ותאריך
+    // 8. מבחן ספורט – לפי מבחן אמיתי ממסד הנתונים
     // --------------------------------------------------
-    const sportTitle = getTaskTitleByKey("sportTest", "מבחן ספורט");
-    const sportScore = typeof user.sportScore === "number" ? user.sportScore : null;
-    const sportPassed = sportScore !== null && sportScore >= 75;
-    const sportDate = user.sportScoreDate || null;
+    const lastSportTest = await SportTest.findOne({ userId }).sort({ date: -1 }).lean();
+    let sportPassed = false;
+    let sportDetails = "עדיין לא נבחן במבחן הספורט";
+    let sportDate = null;
+    let sportScore = null;
+
+    if (lastSportTest) {
+      sportDate = lastSportTest.date || lastSportTest.createdAt;
+      sportScore = lastSportTest.distance;
+      // בדוק אם עבר לפי הלוגיקה של SportTest.tsx
+      const gender = lastSportTest.gender;
+      const distance = lastSportTest.distance;
+      const time = lastSportTest.time;
+      const [minutes, seconds] = time.split(":").map(Number);
+      const totalSeconds = minutes * 60 + seconds;
+      const passSeconds = gender === "זכר" ? 16 * 60 + 44 : 21 * 60 + 0;
+      sportPassed = distance >= 2 && totalSeconds <= passSeconds;
+
+      sportDetails = sportPassed
+        ? `עבר את מבחן הספורט${sportDate ? " בתאריך " + formatDate(sportDate) : ""} (מרחק: ${distance} ק״מ, זמן: ${time})`
+        : `לא עבר את מבחן הספורט${sportDate ? " בתאריך " + formatDate(sportDate) : ""} (מרחק: ${distance} ק״מ, זמן: ${time})`;
+    }
 
     tasks.push({
-      title: sportTitle,
+      title: getTaskTitleByKey("sportTest", "מבחן ספורט"),
       done: sportPassed,
-      details: sportPassed
-        ? sportDate
-          ? `עבר את מבחן הספורט בתאריך ${formatDate(
-              sportDate
-            )} (ציון: ${sportScore})`
-          : `עבר את מבחן הספורט (ציון: ${sportScore})`
-        : sportScore !== null
-        ? `נבחן במבחן הספורט עם ציון ${sportScore}${
-            sportDate ? " בתאריך " + formatDate(sportDate) : ""
-          }`
-        : "עדיין לא נבחן במבחן הספורט",
+      details: sportDetails,
     });
 
     // --------------------------------------------------
@@ -353,7 +362,7 @@ router.get("/my-checklist", authMiddleware, async (req, res) => {
 
     // בדוק אם יש ראיון אישי
     const hasPersonalInterview = interviews.some(doc =>
-      doc.filename && doc.filename.includes("מפקד אישי")
+      doc.filename && doc.filename.includes("מפקד ישיר")
     );
 
     tasks.forEach(task => {
@@ -364,11 +373,11 @@ router.get("/my-checklist", authMiddleware, async (req, res) => {
           task.details = "הועלה מסמך ראיון מפקד בסיס";
         }
       }
-      if (task.title.includes("מפקד אישי")) {
+      if (task.title.includes("מפקד ישיר")) {
         // יסמן כבוצע אם יש מסמך ראיון מתאים
         task.done = !!user.personalInterviewDone || hasPersonalInterview;
         if (hasPersonalInterview && !user.personalInterviewDone) {
-          task.details = "הועלה מסמך ראיון אישי";
+          task.details = "הועלה מסמך ראיון מפקד ישיר";
         }
       }
     });

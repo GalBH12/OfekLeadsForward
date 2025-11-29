@@ -56,7 +56,15 @@ router.get("/important-message", async (req, res) => {
    רק אדמין
    ========================= */
 function isAdmin(req, res, next) {
+  console.log("isAdmin req.user:", req.user);
   if (req.user && req.user.role === "admin") return next();
+  return res.status(403).json({ error: "Unauthorized" });
+}
+
+function isAdminOrCommander(req, res, next) {
+  console.log("isAdminOrCommander req.user:", req.user);
+  if (req.user?.role === "admin") return next();
+  if (req.user?.role === "commander" && req.user?.unitId) return next();
   return res.status(403).json({ error: "Unauthorized" });
 }
 
@@ -75,11 +83,11 @@ function isAdmin(req, res, next) {
 router.post(
   "/important-message",
   authMiddleware,
-  isAdmin,
+  isAdminOrCommander,
   async (req, res) => {
+    console.log("POST /api/important-message req.user:", req.user);
+    console.log("POST /api/important-message body:", req.body);
     try {
-      console.log("📩 /api/important-message JSON body:", req.body);
-
       let {
         message,
         imageButtonText,
@@ -110,11 +118,18 @@ router.post(
         }
       }
 
+      // שמור את unitId אם זה מפקד
+      let unitId = null;
+      if (req.user.role === "commander" && req.user.unitId) {
+        unitId = req.user.unitId;
+      }
+
       const newMsg = new ImportantMessage({
         message,
         imageButtonText,
         pinActive,
         pinUntil: pinUntilDate,
+        unitId,
       });
 
       // אם יש תמונה ב-base64 – נשמור כ-Buffer
@@ -169,6 +184,7 @@ router.post(
    GET /api/important-message/unseen
    ========================= */
 router.get("/important-message/unseen", authMiddleware, async (req, res) => {
+  console.log("GET /api/important-message/unseen req.user:", req.user);
   try {
     const userId = req.user.userId;
 
@@ -223,6 +239,7 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
    POST /api/important-message/seen
    ========================= */
 router.post("/important-message/seen", authMiddleware, async (req, res) => {
+  console.log("POST /api/important-message/seen req.user:", req.user);
   try {
     const userId = req.user.userId;
     const { messageId } = req.body;

@@ -181,6 +181,8 @@ export default function StartPage({
           <article>
             <ImportantMessageSection
               isAdmin={isAdmin}
+              isCommander={isCommander}
+              userUnitId={userUnitId}
               onOpenImageFullScreen={setFullScreenImage}
             />
           </article>
@@ -271,13 +273,15 @@ export default function StartPage({
     </div>
   );
 }
-
-/** 🔵 רכיב הודעות חשובות – מבודד, עם fetch + עריכה */
 function ImportantMessageSection({
   isAdmin,
+  isCommander,
+  userUnitId,
   onOpenImageFullScreen,
 }: {
   isAdmin: boolean;
+  isCommander: boolean;
+  userUnitId: string | number | null;
   onOpenImageFullScreen: (src: string | null) => void;
 }) {
   const [importantMsg, setImportantMsg] = useState<string>("");
@@ -298,7 +302,17 @@ function ImportantMessageSection({
 
     (async () => {
       try {
-        const res = await fetch("/api/important-message");
+        const token = localStorage.getItem("token");
+        const headers: any = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        // שלח unitId רק אם המשתמש מפקד
+        let url = "/api/important-message";
+        if (isCommander && userUnitId) {
+          url += `?unitId=${userUnitId}`;
+        }
+
+        const res = await fetch(url, { headers });
         if (!res.ok) return;
         const msgData = await res.json();
 
@@ -336,7 +350,7 @@ function ImportantMessageSection({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isCommander, userUnitId]);
 
   const hasAnyImage = !!(imageSrc || editImageBase64);
 
@@ -446,7 +460,7 @@ function ImportantMessageSection({
             : "אין כרגע הודעות"}
         </p>
 
-        {isAdmin && (
+        {(isAdmin || isCommander) && (
           <div className="adminControls">
             {!isEditingMsg ? (
               <button

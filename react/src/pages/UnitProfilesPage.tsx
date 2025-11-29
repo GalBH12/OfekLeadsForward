@@ -821,15 +821,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
                     display: "flex",
                     justifyContent: "center",
                   }}
-                >
-                  <button
-                    className="btn primary"
-                    onClick={() => setShowSoldierTests(true)}
-                    aria-label="Open professional tests for soldier"
-                  >
-                    תוצאות מבחנים מקצועיים
-                  </button>
-                </div>
+              ></div>
               }
             />
 

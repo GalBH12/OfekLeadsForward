@@ -9,6 +9,7 @@ const ImportantMessageSchema = new Schema({
   imageButtonText: { type: String, default: "צפה בתמונה" },
   pinActive: { type: Boolean, default: false },
   pinUntil: { type: Date, default: null },
+  unitId: { type: String, default: null },
 }, { timestamps: true });
 
 export default model("ImportantMessage", ImportantMessageSchema);
