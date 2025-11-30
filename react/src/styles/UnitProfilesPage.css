@@ -1,0 +1,213 @@
+.unitProfilesLoadingOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(255,255,255,0.9);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  direction: rtl;
+}
+.unitProfilesLoadingCenter {
+  text-align: center;
+}
+.unitProfilesLoadingText {
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+.unitProfilesLoadingSpinner {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  border: 4px solid #eee;
+  border-top-color: #3498db;
+  animation: spin 1s linear infinite;
+  margin: 0 auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.unitProfilesModalLoadingOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(255,255,255,0.85);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  direction: rtl;
+}
+.unitProfilesModalLoadingCenter {
+  text-align: center;
+}
+.unitProfilesModalLoadingText {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+.unitProfilesModalLoadingSpinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  border: 4px solid #eee;
+  border-top-color: #3498db;
+  animation: spin 1s linear infinite;
+  margin: 0 auto;
+}
+
+.unitProfilesTabsRow {
+  direction: rtl;
+  margin: 24px 0 28px 0;
+  display: flex;
+  justify-content: center;
+}
+.unitProfilesTabsWrap {
+  direction: ltr;
+  position: relative;
+  display: inline-flex;
+  border: 2px solid #3498db;
+  border-radius: 48px;
+  background: linear-gradient(145deg,#f2f9ff,#e9f4fd);
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  user-select: none;
+}
+.unitProfilesTabsActiveBg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  background: linear-gradient(135deg,#3498db,#2679b1);
+  border-radius: 44px;
+  transition: transform .45s cubic-bezier(.65,.05,.36,1);
+  box-shadow: inset 0 0 10px rgba(255,255,255,0.25);
+}
+.unitProfilesTabBtn {
+  position: relative;
+  z-index: 2;
+  background: none;
+  border: none;
+  padding: 14px 34px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: .5px;
+  transition: color .35s;
+  min-width: 140px;
+}
+.unitProfilesTabBtn.unit {
+  color: #fff;
+}
+.unitProfilesTabBtn.stats {
+  color: #1f4e68;
+}
+.unitProfilesTabBtn.unit.inactive {
+  color: #1f4e68;
+}
+.unitProfilesTabBtn.stats.active {
+  color: #fff;
+}
+
+.unitProfilesUnitTitle {
+  margin: 16px 0 8px 0;
+  color: #3498db;
+}
+
+.unitProfilesCommanderCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #f3f8ff;
+  border: 2px solid #3498db;
+  border-radius: 12px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  max-width: 340px;
+}
+.unitProfilesCommanderAvatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-left: 8px;
+}
+.unitProfilesCommanderAvatarFallback {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  font-size: 40px;
+}
+.unitProfilesCommanderName {
+  font-weight: bold;
+  font-size: 18px;
+}
+.unitProfilesCommanderRole {
+  color: #3498db;
+  font-weight: bold;
+}
+.unitProfilesCommanderEmail,
+.unitProfilesCommanderRank {
+  font-size: 13px;
+  color: #888;
+}
+
+.unitProfilesSoldiersGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.unitProfilesSearchInput {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  width: 220px;
+}
+
+.unitProfilesSearchResultCard {
+  border: 1px solid #eee;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+}
+.unitProfilesSearchResultAvatar {
+  margin-top: 8px;
+}
+.unitProfilesSearchResultName {
+  font-weight: bold;
+}
+.unitProfilesSearchResultUnit {
+  font-size: 12px;
+  color: #888;
+}
+
+.unitProfilesNoPermission {
+  color: red;
+  text-align: center;
+  margin-top: 40px;
+}
+
+.unitProfilesModalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30000;
+  padding: 20px;
+  direction: rtl;
+}
+.unitProfilesModalContent {
+  width: min(1100px,96%);
+  max-height: 90vh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 10px;
+}

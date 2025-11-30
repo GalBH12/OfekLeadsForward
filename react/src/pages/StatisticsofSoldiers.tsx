@@ -1,18 +1,16 @@
 import React, { useEffect, useState, useMemo } from "react";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,} from "recharts";
 import { ResponsiveContainer } from "recharts";
+import "../styles/StatisticsofSoldiers.css";
 
+// קבועים
+const PASS_GRADE = 75;
+const PIE_COLORS = ["#1b7e3c", "#b20909", "#f7b32b", "#2b7af7", "#a32bf7", "#f72b7a"];
+const BAR_COLORS_PROF = ["#1b7e3c", "#b20909"];
+const BAR_COLORS_MIKRAHOT = ["#2b7af7", "#f7b32b"];
+const BAR_COLORS_AVG = ["#1b7e3c", "#2b7af7", "#f7b32b"];
+
+// ממשקים
 interface Booklet {
   id: number;
   name: string;
@@ -25,8 +23,8 @@ interface SoldierStats {
   id: string | number;
   name: string;
   unit: string;
-  booklets: Booklet[];             // חוברות מקצועית
-  mikraotBooklets: Booklet[];      // חוברות מקראות ישראל
+  booklets: Booklet[];
+  mikraotBooklets: Booklet[];
   sportsScores: number[];
   mikraotScores: number[];
   professionalScores: number[];
@@ -41,21 +39,13 @@ interface Episode {
 }
 
 interface StatisticsofSoldiersProps {
-  soldiers?: any[]; // נשאר בשביל תאימות, לא בשימוש בפועל
+  soldiers?: any[];
   currentUser: { isAdmin: boolean; unit: string };
   episodesProfessional: Episode[];
   episodesMikrahot: Episode[];
 }
 
-const PASS_GRADE = 75;
-
-const PIE_COLORS = ["#1b7e3c", "#b20909", "#f7b32b", "#2b7af7", "#a32bf7", "#f72b7a"];
-const BAR_COLORS_PROF = ["#1b7e3c", "#b20909"];
-const BAR_COLORS_MIKRAHOT = ["#2b7af7", "#f7b32b"];
-const BAR_COLORS_AVG = ["#1b7e3c", "#2b7af7", "#f7b32b"];
-
-// const COLORS = ["#1b7e3c", "#b20909"]; // ירוק, אדום
-
+// פונקציות עזר
 const avg = (arr: number[]) =>
   arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
@@ -69,22 +59,22 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   episodesProfessional,
   episodesMikrahot,
 }) => {
+  // סטייטים
   const [stats, setStats] = useState<SoldierStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
+  // אפקט טעינת נתונים
   useEffect(() => {
     let mounted = true;
     setLoading(true);
 
-    // 1. טעינה מה-localStorage לפי יחידה
     const cacheKey = `soldierStats_${currentUser.unit}`;
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
       try { setStats(JSON.parse(cached)); } catch {}
     }
 
-    // 2. טעינה מהשרת ועדכון ברקע
     (async () => {
       try {
         const token = localStorage.getItem("token");
@@ -106,38 +96,35 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     return () => { mounted = false; };
   }, [currentUser.unit]);
 
-  // מי רואה איזה חיילים – אדמין / מפקד
+  // משתנים מחושבים
   const visibleSoldiers = useMemo(
     () =>
       currentUser.isAdmin
         ? stats
-        : stats.filter((s) => s.unit === currentUser.unit),
+        : stats.filter((soldier) => soldier.unit === currentUser.unit),
     [stats, currentUser]
   );
 
-  // חיפוש לפי שם / מסגרת
   const filteredSoldiers = useMemo(
     () =>
       visibleSoldiers.filter(
-        (s) =>
-          s.name.toLowerCase().includes(search.toLowerCase()) ||
-          s.unit.toLowerCase().includes(search.toLowerCase())
+        (soldier) =>
+          soldier.name.toLowerCase().includes(search.toLowerCase()) ||
+          soldier.unit.toLowerCase().includes(search.toLowerCase())
       ),
     [visibleSoldiers, search]
   );
 
-  // קיבוץ לפי מסגרת
   const grouped = useMemo(
     () =>
-      filteredSoldiers.reduce<Record<string, SoldierStats[]>>((acc, s) => {
-        if (!acc[s.unit]) acc[s.unit] = [];
-        acc[s.unit].push(s);
+      filteredSoldiers.reduce<Record<string, SoldierStats[]>>((acc, soldier) => {
+        if (!acc[soldier.unit]) acc[soldier.unit] = [];
+        acc[soldier.unit].push(soldier);
         return acc;
       }, {}),
     [filteredSoldiers]
   );
 
-  // סדר מסגרות
   const sortedUnits = useMemo(() => Object.keys(grouped).sort(), [grouped]);
 
   // Pie: ספורט
@@ -201,29 +188,12 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     };
   });
 
+  // רנדר
   if (loading) return (
-    <div style={{
-      position: "fixed",
-      inset: 0,
-      background: "rgba(255,255,255,0.9)",
-      zIndex: 9999,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      direction: "rtl"
-    }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתונים...</div>
-        <div style={{
-          width: 48,
-          height: 48,
-          borderRadius: 24,
-          border: "4px solid #eee",
-          borderTopColor: "#3498db",
-          animation: "spin 1s linear infinite",
-          margin: "0 auto"
-        }} />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    <div className="soldiersStatsLoadingOverlay">
+      <div className="soldiersStatsLoadingCenter">
+        <div className="soldiersStatsLoadingText">טוען נתונים...</div>
+        <div className="soldiersStatsLoadingSpinner" />
       </div>
     </div>
   );
@@ -231,45 +201,32 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   return (
     <div>
       {/* חיפוש חיילים */}
-      <div style={{ textAlign: "center", margin: "16px 0" }}>
+      <div className="soldiersStatsSearchRow">
         <input
           type="text"
           placeholder="חפש לפי שם או מסגרת"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{
-            padding: "8px 12px",
-            borderRadius: 6,
-            border: "1px solid #ccc",
-            width: 220,
-          }}
+          className="soldiersStatsSearchInput"
         />
       </div>
 
       {/* סקירה גרפית */}
       {!search && (
-        <div style={{ marginTop: 0, marginBottom: 48 }}>
-          <h2 style={{ textAlign: "center", marginBottom: 24 }}>
+        <div className="soldiersStatsGraphSection">
+          <h2 className="soldiersStatsGraphTitle">
             סקירה גרפית
           </h2>
 
           {/* 1. חוברות מקצועית */}
-          <div
-            style={{
-              margin: "0 auto",
-              maxWidth: 1200,
-              overflowX: "auto",
-            }}
-          >
-            <h4 style={{ textAlign: "center" }}>
+          <div className="soldiersStatsBarSection">
+            <h4 className="soldiersStatsBarTitle">
               סטטוס קריאה לפי חוברת מקצועית
             </h4>
             <div
+              className="soldiersStatsBarChartWrap"
               style={{
-                minWidth: Math.max(
-                  episodesProfessional.length * 80,
-                  600
-                ),
+                minWidth: Math.max(episodesProfessional.length * 80, 600),
               }}
             >
               <ResponsiveContainer width="100%" height={320}>
@@ -312,22 +269,14 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
           </div>
 
           {/* 2. חוברות מקראות ישראל */}
-          <div
-            style={{
-              margin: "0 auto",
-              maxWidth: 1200,
-              overflowX: "auto",
-            }}
-          >
-            <h4 style={{ textAlign: "center" }}>
+          <div className="soldiersStatsBarSection">
+            <h4 className="soldiersStatsBarTitle">
               סטטוס צפייה לפי חוברת מקראות ישראל
             </h4>
             <div
+              className="soldiersStatsBarChartWrap"
               style={{
-                minWidth: Math.max(
-                  episodesMikrahot.length * 80,
-                  600
-                ),
+                minWidth: Math.max(episodesMikrahot.length * 80, 600),
               }}
             >
               <ResponsiveContainer width="100%" height={320}>
@@ -370,17 +319,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
           </div>
 
           {/* 3. פאי ספורט + רף */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: 32,
-              flexWrap: "wrap",
-              margin: "32px 0 0",
-            }}
-          >
+          <div className="soldiersStatsPieSection">
             <div>
-              <h4 style={{ textAlign: "center" }}>מעבר מבחני ספורט</h4>
+              <h4 className="soldiersStatsPieTitle">מעבר מבחני ספורט</h4>
               <ResponsiveContainer width={220} height={220}>
                 <PieChart>
                   <Pie
@@ -403,7 +344,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             </div>
 
             <div>
-              <h4 style={{ textAlign: "center" }}>מעבר רף כולל</h4>
+              <h4 className="soldiersStatsPieTitle">מעבר רף כולל</h4>
               <ResponsiveContainer width={220} height={220}>
                 <PieChart>
                   <Pie
@@ -427,14 +368,8 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
           </div>
 
           {/* 5. ממוצע ציונים */}
-          <div
-            style={{
-              margin: "0 auto",
-              maxWidth: 900,
-              marginTop: 40,
-            }}
-          >
-            <h4 style={{ textAlign: "center" }}>
+          <div className="soldiersStatsBarSection" style={{ maxWidth: 900, marginTop: 40 }}>
+            <h4 className="soldiersStatsBarTitle">
               ממוצע מקראות, מקצועיים וציון כולל
             </h4>
             <ResponsiveContainer width="100%" height={320}>
@@ -464,32 +399,16 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
       )}
 
       {/* טבלת נתוני החיילים */}
-      <h2 style={{ textAlign: "center", marginBottom: 24 }}>
+      <h2 className="soldiersStatsTableTitle">
         נתוני החיילים
       </h2>
       {sortedUnits.map((unit) => (
-        <div key={unit} style={{ marginBottom: 32 }}>
-          <h3 style={{ textAlign: "right", margin: "0 0 12px" }}>
-            {unit}
-          </h3>
-          <div
-            style={{
-              overflowX: "auto",
-              border: "1px solid #ddd",
-              borderRadius: 8,
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                direction: "rtl",
-                borderCollapse: "collapse",
-                fontSize: 14,
-                minWidth: 780,
-              }}
-            >
+        <div key={unit} className="soldiersStatsUnitSection">
+          <h3 className="soldiersStatsUnitTitle">{unit}</h3>
+          <div className="soldiersStatsTableWrap">
+            <table className="soldiersStatsTable">
               <thead>
-                <tr style={{ background: "#f0f3f7" }}>
+                <tr className="soldiersStatsTableHeadRow">
                   {[
                     "שם",
                     "חוברות מקצועית",
@@ -502,17 +421,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                   ].map((h) => (
                     <th
                       key={h}
-                      style={{
-                        border: "1px solid #d0d7de",
-                        padding:
-                          h === "שם" ? "12px 20px" : "8px 12px",
-                        textAlign: "center",
-                        fontWeight: 600,
-                        whiteSpace: "nowrap",
-                        letterSpacing:
-                          h === "שם" ? "0.8px" : undefined,
-                        minWidth: h === "שם" ? 140 : undefined,
-                      }}
+                      className={`soldiersStatsTableHeadCell${h === "שם" ? " name" : ""}`}
                     >
                       {h}
                     </th>
@@ -520,61 +429,28 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {grouped[unit].map((s, idx) => {
-                  const total = calcTotal(s);
+                {grouped[unit].map((soldier, index) => {
+                  const total = calcTotal(soldier);
                   return (
                     <tr
-                      key={s.id}
-                      style={{
-                        background:
-                          idx % 2 ? "#fcfcfc" : "#ffffff",
-                        transition: "background .15s",
-                      }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background =
-                          "#fffce8")
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background =
-                          idx % 2 ? "#fcfcfc" : "#ffffff")
-                      }
+                      key={soldier.id}
+                      className={`soldiersStatsTableRow ${index % 2 ? "even" : "odd"}`}
                     >
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "12px 0px",
-                          fontWeight: 600,
-                          letterSpacing: "0.8px",
-                          minWidth: 140,
-                        }}
-                      >
-                        {s.name}
-                      </td>
+                      <td className="soldiersStatsTableCell name">{soldier.name}</td>
                       {/* חוברות מקצועית */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                        }}
-                      >
+                      <td className="soldiersStatsTableCell">
                         {episodesProfessional.length === 0 && (
-                          <div style={{ color: "red" }}>
+                          <div className="soldiersStatsBookletError">
                             לא הוגדרו חוברות מקצועיות
                           </div>
                         )}
                         {episodesProfessional.map((ep) => {
-                          const booklet = s.booklets.find(
-                            (b) =>
-                              String(b.id) === String(ep.id)
+                          const booklet = soldier.booklets.find(
+                            (bookletItem) => String(bookletItem.id) === String(ep.id)
                           );
                           return (
-                            <div
-                              key={ep.id}
-                              style={{ marginBottom: 4 }}
-                            >
-                              <div
-                                style={{ fontWeight: 600 }}
-                              >
+                            <div key={ep.id} className="soldiersStatsBookletStatus">
+                              <div className="soldiersStatsBookletTitle">
                                 {ep.title || ep.name}
                               </div>
                               <div>
@@ -594,26 +470,14 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                         })}
                       </td>
                       {/* חוברות מקראות ישראל */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                        }}
-                      >
+                      <td className="soldiersStatsTableCell">
                         {episodesMikrahot.map((ep) => {
-                          const booklet =
-                            s.mikraotBooklets.find(
-                              (b) =>
-                                String(b.id) === String(ep.id)
-                            );
+                          const booklet = soldier.mikraotBooklets.find(
+                            (bookletItem) => String(bookletItem.id) === String(ep.id)
+                          );
                           return (
-                            <div
-                              key={ep.id}
-                              style={{ marginBottom: 4 }}
-                            >
-                              <div
-                                style={{ fontWeight: 600 }}
-                              >
+                            <div key={ep.id} className="soldiersStatsBookletStatus">
+                              <div className="soldiersStatsBookletTitle">
                                 {ep.name}
                               </div>
                               <div>
@@ -633,63 +497,42 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                         })}
                       </td>
                       {/* ספורט */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                          whiteSpace: "nowrap",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {s.sportsScores.length ? (
-                          Math.max(...s.sportsScores) >=
-                          PASS_GRADE ? (
-                            <span style={{ color: "#1b7e3c" }}>
-                              עבר
-                            </span>
+                      <td className={`soldiersStatsTableCell ${soldier.sportsScores.length ? (Math.max(...soldier.sportsScores) >= PASS_GRADE ? "soldiersStatsSportPassed" : "soldiersStatsSportFailed") : ""}`}>
+                        {soldier.sportsScores.length ? (
+                          Math.max(...soldier.sportsScores) >= PASS_GRADE ? (
+                            <span>עבר</span>
                           ) : (
-                            <span style={{ color: "#b20909" }}>
-                              לא עבר
-                            </span>
+                            <span>לא עבר</span>
                           )
                         ) : (
                           "-"
                         )}
                       </td>
                       {/* מקראות */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
+                      <td className="soldiersStatsTableCell">
                         הציון הכי טוב:{" "}
-                        {s.mikraotScores.length
-                          ? Math.max(...s.mikraotScores)
+                        {soldier.mikraotScores.length
+                          ? Math.max(...soldier.mikraotScores)
                           : "-"}
                         <br />
                         ממוצע כולל:{" "}
-                        {s.mikraotScores.length
-                          ? avg(
-                              s.mikraotScores
-                            ).toFixed(1)
+                        {soldier.mikraotScores.length
+                          ? avg(soldier.mikraotScores).toFixed(1)
                           : "-"}
                         <br />
                         מספר מבחנים:{" "}
-                        {s.mikraotScores.length}
+                        {soldier.mikraotScores.length}
                         <br />
-                        {s.mikraotTests &&
-                        s.mikraotTests.length ? (
+                        {soldier.mikraotTests && soldier.mikraotTests.length ? (
                           <>
                             תאריך אחרון:{" "}
                             {new Date(
                               Math.max(
-                                ...s.mikraotTests.map(
-                                  (t: any) =>
+                                ...soldier.mikraotTests.map(
+                                  (testItem: any) =>
                                     new Date(
-                                      t.createdAt ||
-                                        t.date
+                                      testItem.createdAt ||
+                                        testItem.date
                                     ).getTime()
                                 )
                               )
@@ -700,41 +543,35 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                         ) : null}
                       </td>
                       {/* מקצועיים */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
+                      <td className="soldiersStatsTableCell">
                         הציון הכי טוב:{" "}
-                        {s.professionalScores.length
+                        {soldier.professionalScores.length
                           ? Math.max(
-                              ...s.professionalScores
+                              ...soldier.professionalScores
                             )
                           : "-"}
                         <br />
                         ממוצע כולל:{" "}
-                        {s.professionalScores.length
+                        {soldier.professionalScores.length
                           ? avg(
-                              s.professionalScores
+                              soldier.professionalScores
                             ).toFixed(1)
                           : "-"}
                         <br />
                         מספר מבחנים:{" "}
-                        {s.professionalScores.length}
+                        {soldier.professionalScores.length}
                         <br />
-                        {s.professionalTests &&
-                        s.professionalTests.length ? (
+                        {soldier.professionalTests &&
+                        soldier.professionalTests.length ? (
                           <>
                             תאריך אחרון:{" "}
                             {new Date(
                               Math.max(
-                                ...s.professionalTests.map(
-                                  (t: any) =>
+                                ...soldier.professionalTests.map(
+                                  (testItem: any) =>
                                     new Date(
-                                      t.createdAt ||
-                                        t.date
+                                      testItem.createdAt ||
+                                        testItem.date
                                     ).getTime()
                                 )
                               )
@@ -745,34 +582,14 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                         ) : null}
                       </td>
                       {/* ציון כולל + רף */}
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                          fontWeight: 600,
-                        }}
-                      >
+                      <td className="soldiersStatsTableCell soldiersStatsTotalCell">
                         {total ? total.toFixed(1) : "-"}
                       </td>
-                      <td
-                        style={{
-                          border: "1px solid #e2e6ea",
-                          padding: "6px 10px",
-                          fontWeight: 600,
-                          color:
-                            total >= PASS_GRADE &&
-                            s.sportsScores.length &&
-                            Math.max(
-                              ...s.sportsScores
-                            ) >= PASS_GRADE
-                              ? "#1b7e3c"
-                              : "#b20909",
-                        }}
-                      >
+                      <td className={`soldiersStatsTableCell ${total >= PASS_GRADE && soldier.sportsScores.length && Math.max(...soldier.sportsScores) >= PASS_GRADE ? "soldiersStatsTotalPassed" : "soldiersStatsTotalFailed"}`}>
                         {total >= PASS_GRADE &&
-                        s.sportsScores.length &&
+                        soldier.sportsScores.length &&
                         Math.max(
-                          ...s.sportsScores
+                          ...soldier.sportsScores
                         ) >= PASS_GRADE
                           ? "עבר"
                           : "לא עבר"}

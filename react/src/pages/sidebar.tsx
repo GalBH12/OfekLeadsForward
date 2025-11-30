@@ -1,21 +1,32 @@
 import React from "react";
-import { FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars } from "react-icons/fa"; // Import icons
+import {
+  FaUser,
+  FaHome,
+  FaUsers,
+  FaBell,
+  FaBook,
+  FaBriefcase,
+  FaBars,
+  FaQuestionCircle,
+} from "react-icons/fa";
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
 interface SidebarProps {
-  displayName?: string;         // Optional: Display name of the user
-  onLogout: () => void;         // Callback for logout action
-  onShowProfile: () => void;    // Callback to show profile page
-  onGoHome?: () => void;        // Optional: Callback to go to StartPage
+  displayName?: string;
+  onLogout?: () => void;
+  onShowProfile: () => void;
+  onGoHome?: () => void;
   onShowUnitProfiles?: () => void;
   onShowNotifications?: () => void;
   notificationCount?: number;
-  onShowBookPage?: () => void; // Add this line
+  onShowBookPage?: () => void;
   onShowProfessionalBookPage?: () => void;
   isAdmin?: boolean;
   isCommander?: boolean;
   onShowChecklist?: () => void;
+  /** כפתור הפעלת מדריך Joyride */
+  onStartTour?: () => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -28,125 +39,73 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowProfessionalBookPage,
   isAdmin,
   isCommander,
-  onShowChecklist
+  onShowChecklist,
+  onStartTour,
 }) => {
-
   return (
     <>
-      {/* Header */}
-      <div style={{
-        position: "fixed",
-        top: 0,
-        left: -5,
-        width: "100%",
-        height: 65,
-        background: "#f8f8f8",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-        zIndex: 100
-      }}>
-        {/* פעמון בשמאל */}
+      {/* HEADER BAR */}
+      <div id="ofek-header-bar" className="ofek-header-bar">
+
+        {/* פעמון שמאל */}
         {!isAdmin && (
           <button
-            style={{
-              position: "absolute",
-              left: 4,
-              top: "50%",
-              transform: "translateY(-50%)",
-              background: "none",
-              border: "none",
-              cursor: "pointer"
-            }}
+            id="ofek-btn-notifications"
+            className="ofek-icon-btn ofek-notifications-btn"
             onClick={onShowNotifications}
             aria-label="התראות"
           >
-            <FaBell style={{ fontSize: "1.7em", color: "#e74c3c" }} />
+            <FaBell className="fa-bell" />
             {notificationCount > 0 && (
-              <span style={{
-                position: "absolute",
-                top: -4,
-                right: -12,
-                background: "#e74c3c",
-                color: "#fff",
-                borderRadius: "50%",
-                padding: "2px 7px",
-                fontSize: "0.9em",
-                fontWeight: "bold"
-              }}>
-                {notificationCount}
-              </span>
+              <span className="ofek-badge">{notificationCount}</span>
             )}
           </button>
         )}
-        {/* מרכז: חוברת מקראות, חוברת מקצועית וכפתור מעקב משימות */}
+
+        {/* כפתורי מרכז – רק לחייל */}
         {!(isAdmin || isCommander) && (
-          <div style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100%",
-            gap: 16
-          }}>
-            {/* כפתור מעקב משימות - עם מרווח כמו השאר */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
+          <div className="ofek-center-buttons">
+            <div className="ofek-center-item">
               <button
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer"
-                }}
+                id="ofek-btn-checklist"
+                className="ofek-icon-btn"
                 onClick={onShowChecklist}
                 aria-label="מעקב משימות"
               >
-                <FaBars style={{ fontSize: "1.7em", color: "#27ae60" }} />
+                <FaBars className="fa-bars" />
               </button>
-              <span style={{
-                fontSize: "0.9em",
-                color: "#27ae60",
-                marginTop: -10
-              }}>
+              <span id="ofek-btn-checklist-label" className="ofek-center-label">
                 מעקב משימות
               </span>
             </div>
-            {/* חוברת מקראות */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
+
+            <div className="ofek-center-item">
               <button
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer"
-                }}
+                id="ofek-btn-book"
+                className="ofek-icon-btn"
                 onClick={onShowBookPage}
                 aria-label="חוברת מקראות"
               >
-                <FaBook style={{ fontSize: "1.7em", color: "#8e44ad" }} />
+                <FaBook className="fa-book" />
               </button>
-              <span style={{
-                fontSize: "0.9em",
-                color: "#8e44ad",
-                marginTop: -10
-              }}>
+              <span id="ofek-btn-book-label" className="ofek-center-label">
                 מקראות ישראל
               </span>
             </div>
-            {/* חוברת מקצועי */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginLeft: 0, marginRight: 0 }}>
+
+            <div className="ofek-center-item">
               <button
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer"
-                }}
+                id="ofek-btn-professional-book"
+                className="ofek-icon-btn"
                 onClick={onShowProfessionalBookPage}
                 aria-label="חוברת מקצועית"
               >
-                <FaBriefcase style={{ fontSize: "1.7em", color: "#2980b9" }} />
+                <FaBriefcase className="fa-briefcase" />
               </button>
-              <span style={{
-                fontSize: "0.9em",
-                color: "#2980b9",
-                marginTop: -10
-              }}>
+              <span
+                id="ofek-btn-professional-book-label"
+                className="ofek-center-label"
+              >
                 חוברת מקצועית
               </span>
             </div>
@@ -154,84 +113,48 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      {/* Footer buttons */}
-      <div style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        width: "100%",
-        display: "flex",
-        justifyContent: "center",
-        background: "#f8f8f8",
-        padding: "12px 0",
-        boxShadow: "0 -2px 8px rgba(0,0,0,0.04)",
-        zIndex: 100
-      }}>
+      {/* FOOTER BAR */}
+      <div className="ofek-footer-bar">
+
+        {/* מדריך – עכשיו בצד ימין למטה */}
+        {onStartTour && (
+          <button
+            id="ofek-btn-tour-footer"
+            className="ofek-footer-btn ofek-tour-footer-btn"
+            onClick={onStartTour}
+            aria-label="מדריך"
+          >
+            <FaQuestionCircle />
+          </button>
+        )}
+
+        {/* Home */}
         <button
-          style={{
-            margin: "0 12px",
-            background: "#2ecc71",
-            color: "#fff",
-            border: "none",
-            borderRadius: "50%",
-            padding: "10px",
-            fontWeight: "bold",
-            cursor: "pointer",
-            width: "48px",
-            height: "48px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "1.5em"
-          }}
+          id="ofek-btn-home"
+          className="ofek-footer-btn ofek-home-btn"
           onClick={onGoHome}
+          aria-label="דף הבית"
         >
           <FaHome />
         </button>
+
+        {/* Profile */}
         <button
-          style={{
-            margin: "0 12px",
-            background: "#3498db",
-            color: "#fff",
-            border: "none",
-            borderRadius: "50%",
-            padding: "10px",
-            fontWeight: "bold",
-            cursor: "pointer",
-            width: "48px",
-            height: "48px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "1.5em"
-          }}
-          onClick={() => {
-            onShowProfile();
-          }}
+          id="ofek-btn-profile"
+          className="ofek-footer-btn ofek-profile-btn"
+          onClick={onShowProfile}
+          aria-label="פרופיל אישי"
         >
           <FaUser />
         </button>
-        {/* Commander button */}
+
+        {/* Unit Profiles */}
         {(isAdmin || isCommander) && onShowUnitProfiles && (
           <button
-            style={{
-              margin: "0 12px",
-              background: "#f39c12",
-              color: "#fff",
-              border: "none",
-              borderRadius: "50%",
-              padding: "10px",
-              fontWeight: "bold",
-              cursor: "pointer",
-              width: "48px",
-              height: "48px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "1.5em"
-            }}
+            id="ofek-btn-unit-profiles"
+            className="ofek-footer-btn ofek-unit-btn"
             onClick={onShowUnitProfiles}
-            title="חיילי היחידה"
+            aria-label="חיילי היחידה"
           >
             <FaUsers />
           </button>

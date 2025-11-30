@@ -1,31 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 
 export default function useTimer(initialSeconds: number, onExpire?: () => void) {
-  const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
-  const runningRef = useRef(true);
+  const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
+  const isRunningRef = useRef(true);
 
   useEffect(() => {
-    runningRef.current = true;
-    const id = setInterval(() => {
-      setSecondsLeft(s => {
-        if (!runningRef.current) return s;
-        if (s <= 1) {
-          clearInterval(id);
+    isRunningRef.current = true;
+    const intervalId = setInterval(() => {
+      setRemainingSeconds(currentSeconds => {
+        if (!isRunningRef.current) return currentSeconds;
+        if (currentSeconds <= 1) {
+          clearInterval(intervalId);
           if (onExpire) onExpire();
           return 0;
         }
-        return s - 1;
+        return currentSeconds - 1;
       });
     }, 1000);
     return () => {
-      runningRef.current = false;
-      clearInterval(id);
+      isRunningRef.current = false;
+      clearInterval(intervalId);
     };
   }, []);
 
-  const reset = (newSeconds?: number) => {
-    setSecondsLeft(newSeconds ?? initialSeconds);
+  const resetTimer = (newSeconds?: number) => {
+    setRemainingSeconds(newSeconds ?? initialSeconds);
   };
 
-  return { secondsLeft, reset };
+  return { remainingSeconds, resetTimer };
 }

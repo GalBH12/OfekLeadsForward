@@ -4,19 +4,19 @@ import type { Question } from "../types";
 const MAX_QUESTIONS = 40;
 
 type PoolState = {
-  unused: string[];
-  wrong: string[];
-  correct: string[];
+  unusedIds: string[];
+  wrongIds: string[];
+  correctIds: string[];
   currentRound: number;
 };
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+function shuffleArray<T>(array: T[]): T[] {
+  const arrCopy = array.slice();
+  for (let idx = arrCopy.length - 1; idx > 0; idx--) {
+    const swapIdx = Math.floor(Math.random() * (idx + 1));
+    [arrCopy[idx], arrCopy[swapIdx]] = [arrCopy[swapIdx], arrCopy[idx]];
   }
-  return a;
+  return arrCopy;
 }
 
 export default function useProfessionalQuestionPool() {
@@ -25,9 +25,9 @@ export default function useProfessionalQuestionPool() {
   const [error, setError] = useState<string | null>(null);
 
   const [poolState, setPoolState] = useState<PoolState>({
-    unused: [],
-    wrong: [],
-    correct: [],
+    unusedIds: [],
+    wrongIds: [],
+    correctIds: [],
     currentRound: 0,
   });
 
@@ -35,7 +35,7 @@ export default function useProfessionalQuestionPool() {
     setLoading(true);
     setError(null);
 
-    const candidates = [
+    const candidateUrls = [
       "/api/professional-quiz",
       "/api/question-bank/miktzohi",
       "/api/question-bank/miktzohi.json",
@@ -44,108 +44,112 @@ export default function useProfessionalQuestionPool() {
       "/api/question-bank/question_bank_miktzohi.jsonl",
     ];
 
-    let data = null;
-    let lastError = null;
+    let questionsData = null;
+    let lastErrorMessage = null;
     const token = localStorage.getItem("token");
 
-    for (const url of candidates) {
+    for (const url of candidateUrls) {
       try {
-        const res = await fetch(url, {
+        const response = await fetch(url, {
           headers: {
             "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           }
         });
-        if (res.ok) {
-          data = await res.json();
+        if (response.ok) {
+          questionsData = await response.json();
           break;
         } else {
-          lastError = `Failed to load questions: ${res.status}`;
+          lastErrorMessage = `Failed to load questions: ${response.status}`;
         }
       } catch (err: any) {
-        lastError = err?.message || "Failed to load questions";
+        lastErrorMessage = err?.message || "Failed to load questions";
       }
     }
 
-    if (data) {
-      setRawQuestions(data);
+    if (questionsData) {
+      setRawQuestions(questionsData);
     } else {
-      setError(lastError || "Failed to load questions");
+      setError(lastErrorMessage || "Failed to load questions");
       setRawQuestions([]);
     }
     setLoading(false);
   }, []);
 
-  // אתחל unused אם ריק ויש שאלות
+  // אתחל unusedIds אם ריק ויש שאלות
   useEffect(() => {
     if (!rawQuestions?.length) return;
-    if (poolState.unused.length > 0) return;
+    if (poolState.unusedIds.length > 0) return;
 
-    const allIds = rawQuestions.map(q => String(q.id));
-    const shuffled = shuffleArray(allIds);
-    setPoolState(prev => ({ ...prev, unused: shuffled, currentRound: 1 }));
-  }, [rawQuestions, poolState.unused.length]);
+    const allQuestionIds = rawQuestions.map(question => String(question.id));
+    const shuffledIds = shuffleArray(allQuestionIds);
+    setPoolState(prevState => ({
+      ...prevState,
+      unusedIds: shuffledIds,
+      currentRound: 1
+    }));
+  }, [rawQuestions, poolState.unusedIds.length]);
 
   // בנה סט נוכחי של שאלות
   const currentSet = useMemo(() => {
     if (!rawQuestions?.length) return [];
 
-    const qMap = new Map(rawQuestions.map(q => [String(q.id), q]));
-    let selected: string[] = [];
+    const questionMap = new Map(rawQuestions.map(question => [String(question.id), question]));
+    let selectedIds: string[] = [];
 
-    if (poolState.currentRound === 1 || poolState.unused.length > 0) {
-      selected = poolState.unused.slice(0, MAX_QUESTIONS);
+    if (poolState.currentRound === 1 || poolState.unusedIds.length > 0) {
+      selectedIds = poolState.unusedIds.slice(0, MAX_QUESTIONS);
     } else {
-      selected = [...poolState.wrong];
-      if (selected.length < MAX_QUESTIONS) {
-        const needed = MAX_QUESTIONS - selected.length;
-        const shuffledCorrect = shuffleArray(poolState.correct);
-        selected.push(...shuffledCorrect.slice(0, needed));
+      selectedIds = [...poolState.wrongIds];
+      if (selectedIds.length < MAX_QUESTIONS) {
+        const needed = MAX_QUESTIONS - selectedIds.length;
+        const shuffledCorrectIds = shuffleArray(poolState.correctIds);
+        selectedIds.push(...shuffledCorrectIds.slice(0, needed));
       }
-      selected = shuffleArray(selected).slice(0, MAX_QUESTIONS);
+      selectedIds = shuffleArray(selectedIds).slice(0, MAX_QUESTIONS);
     }
 
-    return selected
-      .map(id => qMap.get(id))
-      .filter((q): q is Question => q != null)
-      .map(q => {
-        const copy = { ...q };
-        if (copy.shuffle_options !== false && Array.isArray(copy.options)) {
-          copy.options = shuffleArray(copy.options);
+    return selectedIds
+      .map(id => questionMap.get(id))
+      .filter((question): question is Question => question != null)
+      .map(question => {
+        const questionCopy = { ...question };
+        if (questionCopy.shuffle_options !== false && Array.isArray(questionCopy.options)) {
+          questionCopy.options = shuffleArray(questionCopy.options);
         }
-        return copy;
+        return questionCopy;
       });
   }, [rawQuestions, poolState]);
 
   // דיווח תוצאות סט
   const reportSetResults = useCallback((results: Record<string, boolean>) => {
-    setPoolState(prev => {
-      const newUnused = prev.unused.filter(id => !(id in results));
-      const newWrong = [...prev.wrong];
-      const newCorrect = [...prev.correct];
+    setPoolState(prevState => {
+      const newUnusedIds = prevState.unusedIds.filter(id => !(id in results));
+      const newWrongIds = [...prevState.wrongIds];
+      const newCorrectIds = [...prevState.correctIds];
 
-      for (const [qid, isCorrect] of Object.entries(results)) {
-        const idxW = newWrong.indexOf(qid);
-        if (idxW >= 0) newWrong.splice(idxW, 1);
-        const idxC = newCorrect.indexOf(qid);
-        if (idxC >= 0) newCorrect.splice(idxC, 1);
+      for (const [questionId, isCorrect] of Object.entries(results)) {
+        const wrongIdx = newWrongIds.indexOf(questionId);
+        if (wrongIdx >= 0) newWrongIds.splice(wrongIdx, 1);
+        const correctIdx = newCorrectIds.indexOf(questionId);
+        if (correctIdx >= 0) newCorrectIds.splice(correctIdx, 1);
 
         if (isCorrect) {
-          newCorrect.push(qid);
+          newCorrectIds.push(questionId);
         } else {
-          newWrong.push(qid);
+          newWrongIds.push(questionId);
         }
       }
 
-      let newRound = prev.currentRound;
-      if (newUnused.length === 0 && prev.currentRound === 1) {
+      let newRound = prevState.currentRound;
+      if (newUnusedIds.length === 0 && prevState.currentRound === 1) {
         newRound = 2;
       }
 
       return {
-        unused: newUnused,
-        wrong: newWrong,
-        correct: newCorrect,
+        unusedIds: newUnusedIds,
+        wrongIds: newWrongIds,
+        correctIds: newCorrectIds,
         currentRound: newRound,
       };
     });
@@ -155,9 +159,9 @@ export default function useProfessionalQuestionPool() {
   const resetPool = useCallback(() => {
     setRawQuestions([]);
     setPoolState({
-      unused: [],
-      wrong: [],
-      correct: [],
+      unusedIds: [],
+      wrongIds: [],
+      correctIds: [],
       currentRound: 0,
     });
   }, []);

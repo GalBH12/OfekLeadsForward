@@ -1,80 +1,256 @@
-/* Sidebar container: covers the whole screen, used for sidebar positioning */
-.sidebar-container { 
+/* ======= HEADER BAR (למעלה) ======= */
+
+#ofek-header-bar,
+.ofek-header-bar {
   position: fixed;
-  top: 0; 
-  right: 0; 
-  width: 100vw;           /* Full viewport width */
-  height: 100vh;          /* Full viewport height */
-  pointer-events: none;   /* Prevent interaction when sidebar is closed */
-  z-index: 1000;          /* Layer above most content */
-  background: transparent; /* No background color */
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 54px;
+  background: #f8f8f8;
+  border-bottom: 1px solid #e0e0e0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center; /* המרכז שלושת הכפתורים */
+  padding: 0 48px;         /* משאיר מקום לפעמון ולמדריך בצדדים */
+  box-sizing: border-box;
 }
 
-/* Sidebar itself: slides in from the right */
-.sidebar { 
+/* כפתור כללי עם אייקון (למעלה) */
+.ofek-icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ======= פעמון התראות (שמאל) ======= */
+
+#ofek-btn-notifications {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#ofek-btn-notifications .fa-bell {
+  font-size: 1.6em;
+  color: #e74c3c;
+}
+
+.ofek-badge {
+  position: absolute;
+  top: -4px;
+  right: -10px;
+  background: #e74c3c;
+  color: #fff;
+  border-radius: 50%;
+  padding: 2px 6px;
+  font-size: 0.75em;
+  font-weight: bold;
+}
+
+/* ======= כפתור מדריך (ימין) ======= */
+
+#ofek-btn-tour {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#ofek-btn-tour .fa-question-circle {
+  font-size: 1.5em;
+  color: #34495e;
+}
+
+.ofek-tour-label {
+  font-size: 0.7em;
+  margin-top: -2px;
+}
+
+/* ======= הכפתורים במרכז (מעקב/חוברות) ======= */
+
+.ofek-center-buttons {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px; /* כמה קרובים אחד לשני */
+}
+
+.ofek-center-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 70px; /* שלא יישברו לשתי שורות מכוערות */
+}
+
+/* כפתור עצמו (אייקון) */
+#ofek-btn-checklist,
+#ofek-btn-book,
+#ofek-btn-professional-book {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* אייקונים – כולם מיושרים וקרובים לטקסט */
+#ofek-btn-checklist .fa-bars,
+#ofek-btn-book .fa-book,
+#ofek-btn-professional-book .fa-briefcase {
+  font-size: 1.5em;
+  display: block;
+}
+
+/* צבעים */
+#ofek-btn-checklist .fa-bars { color: #27ae60; }
+#ofek-btn-book .fa-book { color: #8e44ad; }
+#ofek-btn-professional-book .fa-briefcase { color: #2980b9; }
+
+/* מעקב משימות */
+#ofek-btn-checklist-label {
+  color: #27ae60 !important;
+}
+
+/* מקראות ישראל */
+#ofek-btn-book-label {
+  color: #8e44ad !important;
+}
+
+/* חוברת מקצועית */
+#ofek-btn-professional-book-label {
+  color: #2980b9 !important;
+}
+.ofek-center-label {
+  display: block;
+  text-align: center;
+  padding-top: 0px;       /* שלא ירחיק למטה */
+  margin-top: -6px;       /* זה מה שמרים למעלה */
+  font-size: 0.85em;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* ======= FOOTER BAR (למטה) ======= */
+
+.ofek-footer-bar {
   position: fixed;
-  top: 0; 
-  right: -80vw;           /* Hidden by default (off-screen) */
-  width: 84vw;            /* Responsive width for mobile */
-  height: 100vh; 
-  background: #fff;       /* Sidebar background color */
-  box-shadow: -2px 0 8px rgba(0,0,0,0.2); /* Shadow for depth */
-  transition: right 0.5s cubic-bezier(0.77, 0, 0.175, 1); /* Smoother transition */
-  pointer-events: auto;   /* Allow interaction when open */
-  z-index: 1100;          /* Above sidebar-container */
-  direction: rtl;         /* Right-to-left layout */
-  text-align: right;
-  will-change: right;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  background: #f8f8f8;
+  padding: 10px 0;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.04);
+  z-index: 100;
 }
 
-/* When sidebar is open, show it on screen */
-.sidebar-container.open .sidebar { 
-  right: 0;
+/* כפתור עגול בתחתית */
+.ofek-footer-btn {
+  margin: 0 10px;
+  border: none;
+  border-radius: 50%;
+  padding: 10px;
+  cursor: pointer;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5em;
+  color: #fff;
 }
 
-/* Close button styling */
-.close-btn { 
-  position: absolute; 
-  left: 10px; 
-  top: 10px; 
+.ofek-home-btn {
+  background: #2ecc71;
 }
 
-/* Overlay for sidebar (optional, for effects) */
-.sidebar-overlay { 
-  position: absolute; 
-  top: 0; 
-  left: 0; 
-  width: 100vw; 
-  height: 100vh; 
-  background: transparent; 
-  pointer-events: auto; 
-  z-index: 99; 
+.ofek-profile-btn {
+  background: #3498db;
 }
 
-/* Sidebar header styling */
-.sidebar-header {
-  text-align: center;
-  margin-bottom: 16px;
+.ofek-unit-btn {
+  background: #f39c12;
 }
 
-/* Profile card inside sidebar */
-.sidebar .profile-card {
-  background: #222;         /* Card background color */
-  border-radius: 12px;
-  box-shadow: 0 2px 8px #0003;
-  padding: 24px;
-  margin: 16px auto;
-  max-width: 350px;
-  text-align: center;
+/* ====== הגדלת ה־HEADER (בר עליון) ====== */
+#ofek-header-bar,
+.ofek-header-bar {
+  height: 70px;          /* במקום 54px */
 }
 
-/* Responsive sidebar for desktop screens */
-@media (min-width: 700px) {
-  .sidebar {
-    width: 320px;
-    right: -320px;
+/* ====== הגדלת הכפתורים במרכז (מעקב/חוברות) ====== */
+.ofek-center-item {
+  min-width: 80px;       /* כרטיס קצת רחב יותר */
+}
+
+#ofek-btn-checklist .fa-bars,
+#ofek-btn-book .fa-book,
+#ofek-btn-professional-book .fa-briefcase {
+  font-size: 1.9em;      /* אייקונים גדולים יותר */
+}
+
+.ofek-center-label {
+  font-size: 0.9em;      /* טקסט קצת יותר גדול */
+  margin-top: -4px;      /* קרוב לאייקון */
+}
+
+/* ====== הגדלת הכפתורים בסרגל התחתון ====== */
+.ofek-footer-bar {
+  padding: 14px 0;       /* קצת יותר גבוה */
+}
+
+.ofek-footer-btn {
+  width: 60px;           /* במקום 48px */
+  height: 60px;
+  font-size: 1.8em;      /* אייקון גדול יותר */
+}
+
+/* גרסה מותאמת מובייל – עדיין גדולים אבל לא ענקיים מדי */
+@media (max-width: 600px) {
+  #ofek-header-bar,
+  .ofek-header-bar {
+    height: 64px;
   }
-  .sidebar-container.open .sidebar {
-    right: 0;
+
+  .ofek-footer-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 1.6em;
+  }
+}
+
+/* כפתור מדריך בתחתית */
+#ofek-btn-tour-footer {
+  background: #34495e;
+  color: #fff;
+}
+
+#ofek-btn-tour-footer:hover {
+  background: #2c3e50;
+}
+
+@media (max-width: 600px) {
+  #ofek-main,
+  .container {
+    padding-bottom: 20px;
   }
 }

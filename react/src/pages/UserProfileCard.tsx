@@ -3,6 +3,7 @@ import ProfileAvatar from "../components/ProfileAvatar";
 import PdfViewer from "../components/PdfViewer";
 import type { DocEntry } from "../types";
 import addTokenToUrl from "../utils/addTokenToUrl";
+import "../styles/UserProfileCard.css";
 
 // User profile interface
 interface UserProfile {
@@ -202,41 +203,17 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   const testCount = profile.stats?.testTaken || 0;
 
   return (
-    <div
-      style={{
-        maxWidth: 500,
-        margin: "40px auto",
-        background: "#fff",
-        color: "#222",
-        borderRadius: 16,
-        boxShadow: "0 2px 16px #0002",
-        padding: 32,
-        textAlign: "center",
-        position: "relative",
-        minHeight: "70vh"
-      }}
-    >
-
+    <div className="userProfileCardContainer">
       {loadingDocs && (
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(255,255,255,0.9)",
-          zIndex: 9999,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          direction: "rtl"
-        }}>
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 20, marginBottom: 12 }}>טוען מסמכים...</div>
-            <div style={{ width: 48, height: 48, borderRadius: 24, border: "4px solid #eee", borderTopColor: "#3498db", animation: "spin 1s linear infinite", margin: "0 auto" }} />
-            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        <div className="userProfileCardLoadingOverlay">
+          <div className="userProfileCardLoadingCenter">
+            <div className="userProfileCardLoadingText">טוען מסמכים...</div>
+            <div className="userProfileCardLoadingSpinner" />
           </div>
         </div>
       )}
       {/* User display name */}
-      <h2 style={{ marginBottom: 8 }}>{profile.displayName}</h2>
+      <h2 className="userProfileCardTitle">{profile.displayName}</h2>
       {/* Avatar component */}
       <ProfileAvatar avatarUrl={avatarUrl} onUpload={handleAvatarUpload} />
       {/* User email */}
@@ -256,49 +233,26 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
 
       {/* Documents section - show only to soldiers (not admin/commander) */}
       {isOwner && !isAdminOrCommander && (
-        <div style={{ 
-          marginTop: 20, 
-          textAlign: "right",
-          borderTop: "1px solid #eee",
-          paddingTop: 16
-        }}>
-          <div style={{ fontWeight: "bold", marginBottom: 12, fontSize: 16 }}>📄 מסמכים</div>
+        <div className="userProfileCardDocsSection">
+          <div className="userProfileCardDocsHeader">📄 מסמכים</div>
           
           {/* HOD - array */}
-          <div style={{ marginBottom: 16 }}>
-            <strong style={{ display: "block", marginBottom: 8 }}>חו"דים:</strong>
+          <div className="userProfileCardDocsBlock">
+            <strong className="userProfileCardDocsBlockTitle">חו"דים:</strong>
             {Array.isArray(docs?.hod) && docs.hod.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div className="userProfileCardDocsList">
                 {docs.hod.map((doc: any, idx: number) => (
-                  <div key={idx} style={{ 
-                    display: "flex", 
-                    alignItems: "center", 
-                    gap: 8,
-                    padding: 8,
-                    background: "#f9f9f9",
-                    borderRadius: 6,
-                    border: "1px solid #e0e0e0"
-                  }}>
-                    <span style={{ fontSize: 18 }}>📄</span>
+                  <div key={idx} className="userProfileCardDocItem">
+                    <span className="userProfileCardDocIcon">📄</span>
                     <button
                       type="button"
                       onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
-                      style={{
-                        color: "#1976d2",
-                        textDecoration: "underline",
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        flex: 1,
-                        textAlign: "right",
-                        font: "inherit",
-                        padding: 0
-                      }}
+                      className="userProfileCardDocButton"
                     >
                       {doc.filename}
                     </button>
                     {doc.uploadedAt && (
-                      <span style={{ fontSize: 12, color: "#666" }}>
+                      <span className="userProfileCardDocDate">
                         {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
                       </span>
                     )}
@@ -306,45 +260,27 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
                 ))}
               </div>
             ) : (
-              <div style={{ color: "#999", fontSize: 14 }}>לא הועלו קבצים</div>
+              <div className="userProfileCardNoFiles">לא הועלו קבצים</div>
             )}
           </div>
           
           {/* Interview - array */}
-          <div style={{ marginBottom: 16 }}>
-            <strong style={{ display: "block", marginBottom: 8 }}>ראיונות:</strong>
+          <div className="userProfileCardDocsBlock">
+            <strong className="userProfileCardDocsBlockTitle">ראיונות:</strong>
             {Array.isArray(docs?.interview) && docs.interview.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div className="userProfileCardDocsList">
                 {docs.interview.map((doc: any, idx: number) => (
-                  <div key={idx} style={{ 
-                    display: "flex", 
-                    alignItems: "center", 
-                    gap: 8,
-                    padding: 8,
-                    background: "#f9f9f9",
-                    borderRadius: 6,
-                    border: "1px solid #e0e0e0"
-                  }}>
-                    <span style={{ fontSize: 18 }}>📄</span>
+                  <div key={idx} className="userProfileCardDocItem">
+                    <span className="userProfileCardDocIcon">📄</span>
                     <button
                       type="button"
                       onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
-                      style={{
-                        color: "#1976d2",
-                        textDecoration: "underline",
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        flex: 1,
-                        textAlign: "right",
-                        font: "inherit",
-                        padding: 0
-                      }}
+                      className="userProfileCardDocButton"
                     >
                       {doc.filename}
                     </button>
                     {doc.uploadedAt && (
-                      <span style={{ fontSize: 12, color: "#666" }}>
+                      <span className="userProfileCardDocDate">
                         {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
                       </span>
                     )}
@@ -352,57 +288,32 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
                 ))}
               </div>
             ) : (
-              <div style={{ color: "#999", fontSize: 14 }}>לא הועלו קבצים</div>
+              <div className="userProfileCardNoFiles">לא הועלו קבצים</div>
             )}
           </div>
 
           {/* Commander notes (shimur/shipur) */}
           {Array.isArray(docs?.interview) && docs.interview.some((d: any) => d.note?.shimur || d.note?.shipur) && (
-            <div style={{ 
-              marginTop: 16, 
-              background: "#f0f8ff", 
-              padding: 12, 
-              borderRadius: 8,
-              border: "1px solid #cce7ff"
-            }}>
-              <div style={{ fontWeight: "bold", marginBottom: 10, fontSize: 15 }}>💬 הערות מפקד</div>
-              
-              {(docs.interview || []).map((doc: any, idx: number, arr: any[]) => (
+            <div className="userProfileCardCommanderNotes">
+              <div className="userProfileCardCommanderNotesHeader">💬 הערות מפקד</div>
+              {(docs.interview || []).map((doc: any, idx: number, _arr: any[]) => (
                 doc.note && (doc.note.shimur || doc.note.shipur) && (
-                  <div key={idx} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: idx < arr.length - 1 ? "1px dashed #ddd" : "none" }}>
-                    <div style={{ fontSize: 13, color: "#666", marginBottom: 8 }}>
+                  <div key={idx} className="userProfileCardCommanderNoteItem">
+                    <div className="userProfileCardCommanderNoteFile">
                       מסמך: {doc.filename}
                     </div>
-                    
                     {doc.note.shimur && (
-                      <div style={{ marginBottom: 8 }}>
-                        <strong style={{ color: "#28a745", display: "block", marginBottom: 4 }}>✅ שימור:</strong>
-                        <div style={{ 
-                          whiteSpace: "pre-wrap",
-                          fontSize: 14,
-                          lineHeight: 1.5,
-                          background: "white",
-                          padding: 8,
-                          borderRadius: 4,
-                          border: "1px solid #d4edda"
-                        }}>
+                      <div>
+                        <strong className="userProfileCardCommanderNoteShimur">✅ שימור:</strong>
+                        <div className="userProfileCardCommanderNoteShimurText">
                           {doc.note.shimur}
                         </div>
                       </div>
                     )}
-                    
                     {doc.note.shipur && (
                       <div>
-                        <strong style={{ color: "#dc3545", display: "block", marginBottom: 4 }}>🔧 שיפור:</strong>
-                        <div style={{ 
-                          whiteSpace: "pre-wrap",
-                          fontSize: 14,
-                          lineHeight: 1.5,
-                          background: "white",
-                          padding: 8,
-                          borderRadius: 4,
-                          border: "1px solid #f8d7da"
-                        }}>
+                        <strong className="userProfileCardCommanderNoteShipur">🔧 שיפור:</strong>
+                        <div className="userProfileCardCommanderNoteShipurText">
                           {doc.note.shipur}
                         </div>
                       </div>
@@ -418,15 +329,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {/* Logout button */}
       {onLogout && (
         <button
-          style={{
-            marginTop: 32,
-            background: "#e53e3e",
-            color: "#fff",
-            border: "none",
-            borderRadius: 6,
-            padding: "10px 24px",
-            cursor: "pointer"
-          }}
+          className="userProfileCardLogoutButton"
           onClick={() => {
             localStorage.removeItem("token");
             localStorage.removeItem("user");

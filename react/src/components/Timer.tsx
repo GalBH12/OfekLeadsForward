@@ -1,7 +1,11 @@
-export function formatSeconds(s: number) {
-  const mm = Math.floor(s / 60).toString().padStart(2, "0");
-  const ss = (s % 60).toString().padStart(2, "0");
-  return `${mm}:${ss}`;
+export function formatSeconds(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const seconds = (totalSeconds % 60)
+    .toString()
+    .padStart(2, "0");
+  return `${minutes}:${seconds}`;
 }
 
 export default function Timer({ secondsLeft }: { secondsLeft: number }) {

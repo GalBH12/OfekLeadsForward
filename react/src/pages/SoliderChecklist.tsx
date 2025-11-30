@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import type { Task } from "../types";
 
-const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [openGroup, setOpenGroup] = useState<number | null>(null);
+const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const [taskList, setTaskList] = useState<Task[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [openedGroupIndex, setOpenedGroupIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -13,29 +13,29 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     })
       .then(res => res.json())
       .then(data => {
-        setTasks(data.tasks || []);
-        setLoading(false);
-    });
+        setTaskList(data.tasks || []);
+        setIsLoading(false);
+      });
   }, []);
 
   // חישוב התקדמות
-  const totalTasks = tasks.reduce((sum, t) => {
-    if (t.type === "group" && Array.isArray(t.items)) {
-      return sum + t.items.length;
+  const totalTasks = taskList.reduce((sum, task) => {
+    if (task.type === "group" && Array.isArray(task.items)) {
+      return sum + task.items.length;
     }
     return sum + 1;
   }, 0);
 
-  const doneTasks = tasks.reduce((sum, t) => {
-    if (t.type === "group" && Array.isArray(t.items)) {
-      return sum + t.items.filter((item: any) => item.done).length;
+  const completedTasks = taskList.reduce((sum, task) => {
+    if (task.type === "group" && Array.isArray(task.items)) {
+      return sum + task.items.filter((item: any) => item.done).length;
     }
-    return sum + (t.done ? 1 : 0);
+    return sum + (task.done ? 1 : 0);
   }, 0);
 
-  const progress = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+  const progressPercent = totalTasks ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
-  if (loading)
+  if (isLoading)
     return (
       <div
         style={{
@@ -93,7 +93,7 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       >
         {/* סרגל התקדמות עבר לצד שמאל */}
         <div style={{
-          order: 2, // מעביר לצד שמאל ב-flex
+          order: 2,
           width: 48,
           minWidth: 48,
           height: "100%",
@@ -101,7 +101,7 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          marginRight: 24 // מרווח מצד שמאל
+          marginRight: 24
         }}>
           <div style={{
             width: 24,
@@ -114,17 +114,17 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           }}>
             <div style={{
               width: "100%",
-              height: `${progress}%`,
+              height: `${progressPercent}%`,
               background: "#4caf50",
               position: "absolute",
               top: 0,
               left: 0,
               transition: "height 0.3s",
-              borderRadius: progress > 95 ? "12px" : "0 0 12px 12px" // עיגול רק בתחתית, אלא אם הבר מלא
+              borderRadius: progressPercent > 95 ? "12px" : "0 0 12px 12px"
             }} />
           </div>
           <div style={{ marginTop: 12, fontSize: 14, color: "#4caf50", fontWeight: 600 }}>
-            {progress}%
+            {progressPercent}%
           </div>
         </div>
         {/* תוכן המשימות */}
@@ -163,10 +163,10 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               overflowY: "auto"
             }}
           >
-            {tasks.length === 0 && (
+            {taskList.length === 0 && (
               <li style={{ textAlign: "center", color: "#888" }}>אין משימות להצגה כרגע.</li>
             )}
-            {tasks.map((task, idx) => (
+            {taskList.map((task, idx) => (
               <div key={idx} style={{ marginBottom: 18 }}>
                 <div
                   style={{
@@ -180,7 +180,7 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     alignItems: "center",
                     gap: 12
                   }}
-                  onClick={() => task.type === "group" && setOpenGroup(idx)}
+                  onClick={() => task.type === "group" && setOpenedGroupIndex(idx)}
                 >
                   <span style={{ fontSize: 22 }}>
                     {task.done ? "✅" : "⬜"}
@@ -191,7 +191,7 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   </div>
                 </div>
                 {/* ליסט פנימי לפרקים */}
-                {task.type === "group" && openGroup === idx && (
+                {task.type === "group" && openedGroupIndex === idx && (
                   <ul style={{ listStyle: "none", padding: "8px 0 0 0" }}>
                     {Array.isArray(task.items) &&
                       (task.items as unknown as Array<{ done: boolean; title: string; details: string }>).map((item, i) => (
@@ -214,4 +214,4 @@ const ChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-export default ChecklistPage;
+export default SoliderChecklistPage;

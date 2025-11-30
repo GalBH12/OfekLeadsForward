@@ -1,7 +1,6 @@
 import {
   useEffect,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import ReactDOM from "react-dom";
@@ -16,7 +15,7 @@ interface SoldierModalProps {
   soldier: Soldier;
   onClose: () => void;
   onDocUploaded?: (type: "hod" | "interview", entries: DocEntry[]) => void;
-  extraActions?: ReactNode; // אקשנים נוספים (כפתורים וכו') שיופיעו במודאל
+  extraActions?: ReactNode;
 }
 
 export default function SoldierModal({
@@ -34,27 +33,10 @@ export default function SoldierModal({
 
   const [sportResults, setSportResults] = useState<any[]>([]);
   const [loadingSportResults, setLoadingSportResults] = useState(false);
-  const [errorSportResults, setErrorSportResults] = useState<string | null>(
-    null
-  );
+  const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
 
   const [viewingUrl, setViewingUrl] = useState<string | null>(null);
 
-  const actionBtnBase: CSSProperties = {
-    padding: "10px 14px",
-    borderRadius: 6,
-    border: "none",
-    color: "#fff",
-    cursor: "pointer",
-    flex: "1 1 0",
-    minWidth: 0,
-    fontSize: 13,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-  };
-
-  // ESC לסגירת המודאל
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose?.();
@@ -63,12 +45,10 @@ export default function SoldierModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // לעדכן localSoldier כשמגיע חייל חדש
   useEffect(() => {
     setLocalSoldier(soldier);
   }, [soldier]);
 
-  // ✅ משתמשים בנתון מהשרת: avatar.dataUrl (base64 מוכן ל-img)
   const avatarSrc: string | null =
     (localSoldier as any).avatar?.dataUrl ?? null;
 
@@ -133,7 +113,6 @@ export default function SoldierModal({
     setLoadingSportResults(false);
   };
 
-  // normalize documents shape for DocumentUploader
   const docsForUploader: { hod?: DocEntry[]; interview?: DocEntry[] } = {
     hod: localSoldier.documents?.hod
       ? Array.isArray(localSoldier.documents.hod)
@@ -153,16 +132,7 @@ export default function SoldierModal({
 
   const modalContent = (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 40000,
-        background: "rgba(0,0,0,0.6)",
-        display: "flex",
-        alignItems: "stretch",
-        justifyContent: "center",
-        direction: "rtl",
-      }}
+      className="soldierModalOverlay"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -170,211 +140,108 @@ export default function SoldierModal({
       <div
         role="dialog"
         aria-modal="true"
-        style={{
-          width: "100%",
-          height: "100%",
-          overflow: "auto",
-          background: "#fff",
-          padding: 32,
-          boxSizing: "border-box",
-          position: "relative",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "stretch",
-        }}
+        className="soldierModalBox"
       >
         {/* Close button */}
         <button
           onClick={onClose}
           aria-label="Close"
-          style={{
-            position: "absolute",
-            left: 16,
-            top: 16,
-            zIndex: 20,
-            background: "transparent",
-            border: "none",
-            fontSize: 26,
-            cursor: "pointer",
-            lineHeight: 1,
-            padding: 6,
-          }}
+          className="soldierModalCloseBtn"
         >
           ✕
         </button>
 
         {/* Avatar + info */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 12,
-            marginTop: 12,
-          }}
-        >
+        <div className="soldierModalInfo">
           {avatarSrc ? (
             <img
               src={avatarSrc}
               alt="avatar"
-              style={{
-                width: 140,
-                height: 140,
-                borderRadius: 999,
-                objectFit: "cover",
-                border: "4px solid #fff",
-                boxShadow: "0 6px 20px rgba(0,0,0,0.12)",
-              }}
+              className="soldierModalAvatar"
             />
           ) : (
-            <div
-              style={{
-                width: 140,
-                height: 140,
-                borderRadius: 999,
-                background: "#f0f0f0",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 48,
-              }}
-            >
+            <div className="soldierModalAvatarPlaceholder">
               👤
             </div>
           )}
 
-          <div style={{ textAlign: "center" }}>
+          <div className="soldierModalInfoDetails">
             <h2 style={{ margin: 0 }}>{localSoldier.displayName}</h2>
-            <div style={{ color: "#000", marginTop: 6 }}>
-              <div>
-                <strong>מייל:</strong> {localSoldier.email}
-              </div>
-              <div>
-                <strong>מסגרת:</strong> {localSoldier.unitId || ""}
-              </div>
-              <div>
-                <strong>מגדר:</strong> {localSoldier.gender || ""}
-              </div>
-              <div>
-                <strong>כמות מבחנים:</strong>{" "}
-                {localSoldier.stats?.testsTaken ??
-                  localSoldier.stats?.testTaken ??
-                  ""}
-              </div>
-              <div>
-                <strong>דרגה:</strong> {localSoldier.rank || ""}
-              </div>
-              <div>
-                <strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}
-              </div>
-              <div>
-                <strong>מדד תכנוני:</strong> {localSoldier.kaba || ""}
-              </div>
+            <div>
+              <strong>מייל:</strong> {localSoldier.email}
             </div>
-
-            {/* 🌟 אקשנים נוספים (אופציונלי) */}
-            {extraActions && (
-              <div
-                style={{
-                  marginTop: 12,
-                  display: "flex",
-                  gap: 8,
-                  justifyContent: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                {extraActions}
-              </div>
-            )}
+            <div>
+              <strong>מסגרת:</strong> {localSoldier.unitId || ""}
+            </div>
+            <div>
+              <strong>מגדר:</strong> {localSoldier.gender || ""}
+            </div>
+            <div>
+              <strong>כמות מבחנים:</strong>{" "}
+              {localSoldier.stats?.testsTaken ??
+                localSoldier.stats?.testTaken ??
+                ""}
+            </div>
+            <div>
+              <strong>דרגה:</strong> {localSoldier.rank || ""}
+            </div>
+            <div>
+              <strong>שנות שירות:</strong> {localSoldier.serviceYears || ""}
+            </div>
+            <div>
+              <strong>מדד תכנוני:</strong> {localSoldier.kaba || ""}
+            </div>
           </div>
+
+          {extraActions && (
+            <div className="soldierModalExtraActions">
+              {extraActions}
+            </div>
+          )}
         </div>
 
         {/* Buttons */}
-        <div
-          style={{
-            marginTop: 20,
-            display: "flex",
-            gap: 6,
-            justifyContent: "center",
-            width: "100%",
-            maxWidth: 1160,
-            paddingInline: 12,
-            boxSizing: "border-box",
-          }}
-        >
+        <div className="soldierModalActionsRow">
           <button
             onClick={() => togglePanel("motivation")}
-            style={{ ...actionBtnBase, background: "#da4c33ff" }}
+            className="soldierModalActionBtn motivation"
           >
             מוטיבציה
           </button>
-
           <button
             onClick={() => togglePanel("professional")}
-            style={{ ...actionBtnBase, background: "#1976d2" }}
+            className="soldierModalActionBtn professional"
           >
             תוצאות מבחנים מקצועיים
           </button>
         </div>
 
-        <div
-          style={{
-            width: "100%",
-            maxWidth: 1160,
-            marginTop: 8,
-            display: "flex",
-            gap: 8,
-            paddingInline: 12,
-            boxSizing: "border-box",
-            justifyContent: "center",
-          }}
-        >
+        <div className="soldierModalActionsRow2">
           <button
             onClick={() => togglePanel("sport")}
-            style={{ ...actionBtnBase, background: "#4caf50" }}
+            className="soldierModalActionBtn sport"
           >
             תוצאות מבחני הספורט
           </button>
-
           <button
             onClick={() => togglePanel("mikrahot")}
-            style={{ ...actionBtnBase, background: "#ed7300ff" }}
+            className="soldierModalActionBtn mikrahot"
           >
             תוצאות מבחני מקראות
           </button>
         </div>
 
         {/* Panels */}
-        <div
-          style={{
-            width: "100%",
-            maxWidth: 1160,
-            margin: "12px auto",
-            boxSizing: "border-box",
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-          }}
-        >
+        <div className="soldierModalPanel">
           {showMotivation && (
-            <div
-              style={{
-                width: "100%",
-                background: "#fafafa",
-                borderRadius: 8,
-                padding: 14,
-                maxHeight: "55vh",
-                overflowY: "auto",
-                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
-              }}
-            >
+            <div className="soldierModalPanelContent">
               <h3 style={{ marginTop: 0 }}>תשובות מוטיבציה:</h3>
               {localSoldier.motivationForm ? (
-                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                <ul className="soldierModalMotivationList">
                   {Object.entries(localSoldier.motivationForm).map(
                     ([questionKey, answerValue]) => (
-                      <li key={questionKey} style={{ marginBottom: 8 }}>
-                        <div style={{ fontWeight: 700 }}>
+                      <li key={questionKey} className="soldierModalMotivationItem">
+                        <div className="soldierModalMotivationQuestion">
                           {motivationQuestions[questionKey] || questionKey}
                         </div>
                         <div>
@@ -395,34 +262,20 @@ export default function SoldierModal({
           )}
 
           {showSportResults && (
-            <div
-              style={{
-                width: "100%",
-                background: "#fafafa",
-                borderRadius: 8,
-                padding: 14,
-                maxHeight: "55vh",
-                overflowY: "auto",
-                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
-              }}
-            >
+            <div className="soldierModalPanelContent">
               <h3 style={{ marginTop: 0 }}>תוצאות מבחן ספורט:</h3>
               {loadingSportResults ? (
                 <div>טוען...</div>
               ) : errorSportResults ? (
-                <div style={{ color: "crimson" }}>{errorSportResults}</div>
+                <div className="soldierModalError">{errorSportResults}</div>
               ) : sportResults.length === 0 ? (
                 <div>אין תוצאות שמורות.</div>
               ) : (
-                <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                <ul className="soldierModalSportList">
                   {sportResults.map((resultItem, resultIndex) => (
                     <li
                       key={resultIndex}
-                      style={{
-                        marginBottom: 12,
-                        paddingBottom: 8,
-                        borderBottom: "1px dashed #eee",
-                      }}
+                      className="soldierModalSportItem"
                     >
                       <div>
                         <strong>
@@ -439,9 +292,9 @@ export default function SoldierModal({
                       <div>
                         תוצאה:{" "}
                         {resultItem.passed ? (
-                          <span style={{ color: "#1b9b1b" }}>עבר</span>
+                          <span className="soldierModalSportPassed">עבר</span>
                         ) : (
-                          <span style={{ color: "#c62828" }}>לא עבר</span>
+                          <span className="soldierModalSportFailed">לא עבר</span>
                         )}
                       </div>
                     </li>
@@ -452,17 +305,7 @@ export default function SoldierModal({
           )}
 
           {showProfessionalResults && soldierId && (
-            <div
-              style={{
-                width: "100%",
-                background: "#fafafa",
-                borderRadius: 8,
-                padding: 14,
-                maxHeight: "55vh",
-                overflowY: "auto",
-                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
-              }}
-            >
+            <div className="soldierModalPanelContent">
               <ProfessionalTestsResultsPage
                 userId={soldierId}
                 onClose={() => setShowProfessionalResults(false)}
@@ -471,17 +314,7 @@ export default function SoldierModal({
           )}
 
           {showMikrahotResults && soldierId && (
-            <div
-              style={{
-                width: "100%",
-                background: "#fafafa",
-                borderRadius: 8,
-                padding: 14,
-                maxHeight: "55vh",
-                overflowY: "auto",
-                boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.02)",
-              }}
-            >
+            <div className="soldierModalPanelContent">
               <MikrahotTestsResultsPage
                 userId={soldierId}
                 onClose={() => setShowMikrahotResults(false)}

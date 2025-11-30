@@ -205,14 +205,6 @@ const BookPage: React.FC = () => {
         >
           משחק מפה אילמת
         </button>
-            {/*<button onClick={async () => {
-                const token = localStorage.getItem("token");
-                await fetch("/api/booklet-progress/reset", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-                localStorage.removeItem("readEpisodes_miktzohi");
-                setReadEpisodes(new Set());
-              }}>
-                אפס קראתי
-              </button> */}
     </div>
       {/* PDF modal */}
       {openEpisode !== null && isPdf && (

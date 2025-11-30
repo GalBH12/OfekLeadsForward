@@ -16,7 +16,7 @@ export default defineConfig({
       "superambitiously-interseaboard-jeana.ngrok-free.dev"
     ],
     proxy: {
-      '/api': 'http://localhost:3001'
+      '/api': 'http://127.0.0.1:5001/ofekleadsforward/us-central1/api'
     }
   }
 });

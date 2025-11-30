@@ -1,53 +1,170 @@
-/* Titles and full-width elements */
+/* ==== כרטיסי מבחנים ==== */
+.examCard {
+  min-width: 180px;
+  max-width: 220px;
+  width: 100%;
+  padding: 16px 10px 14px 10px;
+  font-size: 1em;
+  margin: 0;
+  box-shadow: 0 4px 14px #0002;
+  border-radius: 12px;
+  background: #f8faff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ==== כרטיס הודעות חשובות (גבוה, מסודר, מקצועי) ==== */
+.importantMsgCard {
+  width: 100%;
+  max-width: 650px;
+  max-height: 320px;
+  padding: 24px 28px;
+  margin: 0 auto 28px auto;
+
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* תמונה */
+.importantMsgImage {
+  width: calc(100% - 32px);
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: pointer;
+  display: block;
+  margin: 0 auto 6px auto;
+}
+
+.imageHint {
+  text-align: center;
+  font-size: 13px;
+  color: #666;
+}
+
+/* טקסט הודעה */
+.importantMsgText {
+  font-weight: bold;
+  color: #000;
+  font-size: 1.15em;
+  text-align: center;
+}
+
+/* אזור העריכה */
+.adminControls {
+  margin-top: 12px;
+}
+
+.adminTextarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 15px;
+  box-sizing: border-box;
+}
+
+/* בחירת תמונה */
+.adminImagePicker label {
+  display: block;
+  font-weight: bold;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.adminImagePicker input[type="file"] {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+/* נעיצת הודעה */
+.pinSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pinSection input[type="datetime-local"] {
+  padding: 8px;
+  font-size: 14px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+/* כפתורים */
+.adminButtons {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.adminBtn {
+  flex: 1;
+  padding: 10px 0;
+  font-size: 16px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+}
+
+.adminBtn.save {
+  background: #2ecc71; /* ירוק */
+  color: white;
+}
+
+.adminBtn.cancel {
+  background: #e74c3c; /* אדום */
+  color: white;
+}
+
+.adminBtn.edit {
+  background: #3498db; /* כחול */
+  width: 50%;
+  color: white;
+}
+
+/* מרווח לרדת של הדף */
+.mainContent,
+#ofek-main,
+.container {
+  padding-bottom: 90px; /* רווח גדול בתחתית כדי שה־footer לא יחתוך תוכן */
+}
+
+.sidebar {
+  margin-bottom: 32px;
+}
+
+/* רווח בין כרטיסים */
+.examCard + .importantMsgCard,
+.importantMsgCard + .examCard {
+  margin-top: 32px;
+}
+
+/* גריד מלא לכותרות */
 .fullWidthTitle {
   grid-column: 1 / -1;
 }
 
-/* article spacing used for the two AlternatingArticles */
 .articleFull {
   grid-column: 1 / -1;
 }
+
 .articleSpacing {
   margin-bottom: 16px;
 }
 
-/* Important message card */
-.importantMsgText {
-  font-weight: bold;
-  color: #000000ff;
-}
-
-/* Admin controls for editing message */
-.adminControls {
-  margin-top: 12px;
-}
-.adminTextarea {
-  width: 100%;
-  font-size: 1em;
-  box-sizing: border-box;
-  padding: 8px;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-}
-.adminButtons {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-.adminBtn {
-  background: #3498db;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 6px 18px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.adminBtn.save { background: #2ecc71; }
-.adminBtn.cancel { background: #e74c3c; }
-.adminBtn.edit { background: #3498db; }
-
-/* Notifications popup */
+/* ==== פופאפ התראות ==== */
 .notificationsPopup {
   position: fixed;
   top: 60px;
@@ -63,28 +180,27 @@
   direction: rtl;
   text-align: right;
 }
+
 .notificationsTitle {
-  color: #000000ff;
+  color: #000;
   margin: 0 0 12px 0;
   text-align: center;
 }
-.noNotifications {
-  direction: rtl;
-  text-align: right;
-}
+
 .notificationItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 10px 0;
-  word-break: break-word;
 }
+
 .notificationMsg {
   flex: 1;
   padding-left: 12px;
   color: #000;
   font-weight: bold;
 }
+
 .notificationBtn {
   margin-left: 8px;
   background: #e74c3c;
@@ -94,10 +210,9 @@
   padding: 6px 14px;
   font-weight: bold;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-/* Modal */
+/* ==== מודאל ==== */
 .modalOverlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
@@ -107,9 +222,11 @@
   align-items: center;
   justify-content: center;
 }
+
 .modalContent {
   position: relative;
 }
+
 .modalCloseBtn {
   position: absolute;
   top: 8px;
@@ -121,133 +238,89 @@
   cursor: pointer;
 }
 
-/* icon color helpers */
+/* אייקונים */
 .iconBroadcast { color: #3498db; }
 .iconBook { color: #e67e22; }
 
-/* Titles and full-width elements */
-.fullWidthTitle {
+/* ==== שורת כרטיסי המבחנים ==== */
+.examCardsRow {
   grid-column: 1 / -1;
-}
-
-/* article spacing used for the two AlternatingArticles */
-.articleFull {
-  grid-column: 1 / -1;
-}
-.articleSpacing {
-  margin-bottom: 16px;
-}
-
-/* Important message card */
-.importantMsgText {
-  font-weight: bold;
-  color: #000000ff;
-}
-
-/* Admin controls for editing message */
-.adminControls {
-  margin-top: 12px;
-}
-.adminTextarea {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  margin: 0 auto 32px auto;
   width: 100%;
-  font-size: 1em;
-  box-sizing: border-box;
-  padding: 8px;
-  border-radius: 6px;
-  border: 1px solid #ccc;
-}
-.adminButtons {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-.adminBtn {
-  background: #3498db;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 6px 18px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.adminBtn.save { background: #2ecc71; }
-.adminBtn.cancel { background: #e74c3c; }
-.adminBtn.edit { background: #3498db; }
-
-/* Notifications popup */
-.notificationsPopup {
-  position: fixed;
-  top: 60px;
-  right: 60px;
-  background: #fff;
-  border: 1px solid #e74c3c;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px #0002;
-  z-index: 2000;
-  padding: 18px;
-  min-width: 260px;
-  overflow-y: auto;
-  direction: rtl;
-  text-align: right;
-}
-.notificationsTitle {
-  color: #000000ff;
-  margin: 0 0 12px 0;
-  text-align: center;
-}
-.noNotifications {
-  direction: rtl;
-  text-align: right;
-}
-.notificationItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  word-break: break-word;
-}
-.notificationMsg {
-  flex: 1;
-  padding-left: 12px;
-  color: #000;
-  font-weight: bold;
-}
-.notificationBtn {
-  margin-left: 8px;
-  background: #e74c3c;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-weight: bold;
-  cursor: pointer;
-  white-space: nowrap;
+  max-width: 900px;
 }
 
-/* Modal */
-.modalOverlay {
+.examCardsRow article {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0;
+  padding: 0;
+}
+
+/* ==== מובייל ==== */
+@media (max-width: 700px) {
+  .examCardsRow {
+    flex-direction: row;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .examCard {
+    max-width: 98vw;
+    min-width: 0;
+    padding: 12px 4px 12px 4px;
+  }
+}
+
+/* ==== פופאפ תמונה ==== */
+.popupImageOverlay {
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 999;
+  inset: 0;
+  background: rgba(0,0,0,0.95); /* רקע שחור כהה */
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;
+  overscroll-behavior: contain; /* מונע גלילה ברקע */
 }
-.modalContent {
+
+.popupImageContent {
+  background: transparent; /* אין רקע לבן */
+  border-radius: 12px;
+  box-shadow: none;        /* אין צל */
+  padding: 0;
   position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.modalCloseBtn {
+
+.popupImage {
+  max-width: 600px;
+  max-height: 70vh;
+  border-radius: 8px;
+  display: block;
+  background: transparent;
+}
+
+.popupImageCloseBtn {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: transparent;
+  font-size: 1.5em;
+  background: none;
   border: none;
-  font-size: 24px;
-  color: #333;
+  color: #fff; /* כפתור סגירה לבן */
   cursor: pointer;
 }
 
-/* icon color helpers */
-.iconBroadcast { color: #3498db; }
-.iconBook { color: #e67e22; }
+/* מונע גלילה של הרקע כשהמודאל פתוח */
+body.popup-open {
+  overflow: hidden;
+}
+

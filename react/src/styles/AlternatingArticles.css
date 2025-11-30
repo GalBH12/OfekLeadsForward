@@ -1,24 +1,78 @@
 .card {
-  border: 1px solid #e0e0e0;
-  border-radius: 11px;
   background: #fff;
-  box-shadow: 0 2px 8px #0001;
-  padding: 18px;
-  margin-bottom: 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 16px #0002;
+  padding: 0 0 18px 0;
+  margin: 0 auto;
+  max-width: 600px;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
 }
 
+/* תמונה עם רווח מהקצוות */
+.article-img,
+.article-img-vertical {
+  width: calc(100% - 32px);      /* רווח 16px מכל צד */
+  max-width: 220px;
+  height: 200px; /* ← גובה מוגדל */
+  object-fit: cover;
+  border-radius: 12px;
+  background: #eee;
+  margin: 16px 16px 16px 16px;   /* רווח מכל הצדדים */
+  display: block;
+  box-shadow: 0 2px 8px #0001;
+}
+
+/* טקסט עם רווח מהקצוות */
+.article-content-vertical {
+  font-size: 1em;
+  color: #444;
+  text-align: right;
+  white-space: pre-line;
+  margin-bottom: 8px;
+  width: 100%;
+  padding: 0 16px 0 16px;        /* רווח מימין ומשמאל */
+}
+
+.article-title-vertical {
+  font-weight: bold;
+  margin-bottom: 10px;
+  text-align: center;
+  padding: 0 16px;               /* רווח מימין ומשמאל */
+}
+
+/* Article row */
 .article-row {
   display: flex;
-  align-items: center;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
 }
 
-.article-row.normal,
 .article-row.reverse {
+  flex-direction: row-reverse;
+}
+
+.article-row.vertical {
+  display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
 }
 
 .article-link {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  text-decoration: none;
+  color: inherit;
+  width: 100%;
+  gap: 0;
+}
+
+.article-link-vertical {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -27,36 +81,127 @@
   width: 100%;
 }
 
-.article-img {
-  width: 180px;
-  height: 120px;
-  object-fit: cover;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
 .article-content {
+  padding: 18px 18px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   flex: 1;
-  direction: rtl;
-  text-align: center;
 }
 
+.article-content h3 {
+  margin: 0 0 8px 0;
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.article-content p {
+  margin: 0;
+  font-size: 1em;
+  color: #444;
+}
+
+/* Dots navigation */
 .article-dots {
-  text-align: center;
-  margin-top: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
 }
 
 .article-dot {
-  display: inline-block;
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: #ccc;
-  margin: 0 6px;
   cursor: pointer;
   transition: background 0.2s;
+  display: inline-block;
 }
 
 .article-dot.active {
-  background: #2ecc71;
+  background: #1976d2;
+}
+
+/* Upload & edit form */
+.edit-form input,
+.edit-form textarea {
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+}
+
+.edit-form textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.edit-form label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+.edit-form button {
+  background-color: #28a745;
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  margin-right: 8px;
+}
+
+.edit-form button[type="button"] {
+  background-color: #6c757d;
+}
+
+.edit-form button.delete {
+  background-color: #dc3545;
+}
+
+/* Modal overlay */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 2px 16px #0002;
+  position: relative;
+}
+
+/* התאמה למובייל */
+@media (max-width: 700px) {
+  .card {
+    max-width: 98vw;
+    padding-bottom: 12px;
+  }
+  .article-img,
+  .article-img-vertical {
+    max-width: 98vw;
+    height: 140px; /* ← גובה מוגדל גם במובייל */
+    margin: 12px 8px 12px 8px;  /* רווח קטן יותר במובייל */
+    width: calc(100% - 16px);
+  }
+  .article-content-vertical,
+  .article-title-vertical {
+    padding: 0 8px;
+  }
 }

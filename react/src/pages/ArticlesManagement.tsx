@@ -7,22 +7,25 @@ interface Unit {
 }
 
 export default function ArticlesManagement() {
-  const [units, setUnits] = useState<Unit[]>([]);
-  const [selectedUnit, setSelectedUnit] = useState<string>("0");
+  const [unitList, setUnitList] = useState<Unit[]>([]);
+  const [selectedUnitId, setSelectedUnitId] = useState<string>("0");
 
   useEffect(() => {
     // טען את כל היחידות
     fetch("/api/all-units", {
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
     })
-      .then(res => res.json())
+      .then(response => response.json())
       .then(data => {
-        const uniqueUnits = [
+        const uniqueUnits: Unit[] = [
           { unitId: "0", name: "כללי - Slot 0" },
           { unitId: "1", name: "כללי - Slot 1" },
-          ...data.map((u: any) => ({ unitId: u.unitId, name: u.unitName || u.unitId }))
+          ...data.map((unit: any) => ({
+            unitId: unit.unitId,
+            name: unit.unitName || unit.unitId
+          }))
         ];
-        setUnits(uniqueUnits);
+        setUnitList(uniqueUnits);
       });
   }, []);
 
@@ -32,16 +35,16 @@ export default function ArticlesManagement() {
       
       <div style={{ marginBottom: 20 }}>
         <label>בחר יחידה: </label>
-        <select value={selectedUnit} onChange={e => setSelectedUnit(e.target.value)}>
-          {units.map(u => (
-            <option key={u.unitId} value={u.unitId}>
-              {u.name}
+        <select value={selectedUnitId} onChange={event => setSelectedUnitId(event.target.value)}>
+          {unitList.map(unit => (
+            <option key={unit.unitId} value={unit.unitId}>
+              {unit.name}
             </option>
           ))}
         </select>
       </div>
 
-      <AlternatingArticles isAdmin={true} slot={selectedUnit} />
+      <AlternatingArticles isAdmin={true} slot={selectedUnitId} />
     </div>
   );
 }

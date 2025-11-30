@@ -1,35 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
 
-async function tryFetchPaths(base: string) {
-  const candidates = [
-    `/api/question-bank/${encodeURIComponent(base)}`,
-    `/api/question-bank/${encodeURIComponent(base)}.json`,
-    `/api/question-bank/${encodeURIComponent(base)}.jsonl`,
-    `/api/question-bank/question_bank_${encodeURIComponent(base)}`,
-    `/api/question-bank/question_bank_${encodeURIComponent(base)}.jsonl`,
+async function tryFetchPaths(baseName: string) {
+  const candidateUrls = [
+    `/api/question-bank/${encodeURIComponent(baseName)}`,
+    `/api/question-bank/${encodeURIComponent(baseName)}.json`,
+    `/api/question-bank/${encodeURIComponent(baseName)}.jsonl`,
+    `/api/question-bank/question_bank_${encodeURIComponent(baseName)}`,
+    `/api/question-bank/question_bank_${encodeURIComponent(baseName)}.jsonl`,
   ];
-  for (const url of candidates) {
+  for (const url of candidateUrls) {
     try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
+      const response = await fetch(url);
+      if (!response.ok) continue;
 
       // try to parse as JSON array/object first
       try {
-        const json = await res.json();
-        return json;
+        const jsonData = await response.json();
+        return jsonData;
       } catch {
         // fallback: try parsing newline-delimited JSON (.jsonl)
         try {
-          const txt = await res.text();
-          const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+          const textData = await response.text();
+          const lines = textData.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
           if (lines.length === 0) return [];
           if (lines.length === 1) {
             // single JSON object line
             return JSON.parse(lines[0]);
           }
-          return lines.map(l => JSON.parse(l));
+          return lines.map(line => JSON.parse(line));
         } catch {
-          // parsing failed — continue to next candidate
           continue;
         }
       }
@@ -40,8 +39,8 @@ async function tryFetchPaths(base: string) {
   throw new Error("Failed to load question bank (tried multiple paths)");
 }
 
-export default function useQuestionBank(name: string, pollIntervalMs?: number) {
-  const [items, setItems] = useState<any[] | null>(null);
+export default function useQuestionBank(bankName: string, pollIntervalMs?: number) {
+  const [questions, setQuestions] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,15 +48,15 @@ export default function useQuestionBank(name: string, pollIntervalMs?: number) {
     setLoading(true);
     setError(null);
     try {
-      const data = await tryFetchPaths(name);
-      setItems(Array.isArray(data) ? data : []);
-    } catch (e: any) {
-      setError(e?.message ?? "שגיאה בהורדת שאלות");
-      setItems(null);
+      const data = await tryFetchPaths(bankName);
+      setQuestions(Array.isArray(data) ? data : []);
+    } catch (fetchError: any) {
+      setError(fetchError?.message ?? "שגיאה בהורדת שאלות");
+      setQuestions(null);
     } finally {
       setLoading(false);
     }
-  }, [name]);
+  }, [bankName]);
 
   useEffect(() => {
     fetchBank();
@@ -65,9 +64,9 @@ export default function useQuestionBank(name: string, pollIntervalMs?: number) {
 
   useEffect(() => {
     if (!pollIntervalMs || pollIntervalMs <= 0) return;
-    const id = setInterval(fetchBank, pollIntervalMs);
-    return () => clearInterval(id);
+    const intervalId = setInterval(fetchBank, pollIntervalMs);
+    return () => clearInterval(intervalId);
   }, [fetchBank, pollIntervalMs]);
 
-  return { items, loading, error, refresh: fetchBank };
+  return { questions, loading, error, refresh: fetchBank };
 }

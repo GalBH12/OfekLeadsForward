@@ -12,6 +12,7 @@ import ReactDOM from "react-dom";
 import StatisticsofSoldiers from "./StatisticsofSoldiers";
 import { episodesProfessional } from "../data/miktzohiEpisodes";
 import { episodesMikrahot } from "../data/mikrahotEpisodes";
+import "../styles/UnitProfilesPage.css";
 
 interface UnitProfilesPageProps {
   unitId: string;
@@ -233,12 +234,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
         <img
           src={avatarSrc}
           alt="avatar"
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: "50%",
-            objectFit: "cover",
-          }}
+          className="unitProfilesCommanderAvatar"
           onError={(event) => {
             (event.currentTarget as HTMLImageElement).style.display =
               "none";
@@ -248,22 +244,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     }
 
     return (
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: "50%",
-          background: "#ccc",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <span
-          role="img"
-          aria-label="avatar"
-          style={{ fontSize: 32 }}
-        >
+      <div className="unitProfilesCommanderAvatarFallback">
+        <span role="img" aria-label="avatar" style={{ fontSize: 32 }}>
           👤
         </span>
       </div>
@@ -407,99 +389,42 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
 
       return (
         <div key={unitName} style={{ marginBottom: 32 }}>
-          <h3
-            style={{
-              margin: "16px 0 8px 0",
-              color: "#3498db",
-            }}
-          >
-            {unitName}
-          </h3>
+          <h3 className="unitProfilesUnitTitle">{unitName}</h3>
 
           {isAdmin && commander && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-                background: "#f3f8ff",
-                border: "2px solid #3498db",
-                borderRadius: 12,
-                padding: "12px 18px",
-                marginBottom: 18,
-                maxWidth: 340,
-              }}
-            >
+            <div className="unitProfilesCommanderCard">
               {!commanderImgError && commanderAvatarSrc ? (
                 <img
                   src={commanderAvatarSrc}
                   alt="commander avatar"
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                    marginLeft: 8,
-                  }}
+                  className="unitProfilesCommanderAvatar"
                   onError={() => setCommanderImgError(true)}
                 />
               ) : (
-                <div
-                  style={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: "50%",
-                    background: "#ccc",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginLeft: 8,
-                  }}
-                >
-                  <span
-                    role="img"
-                    aria-label="avatar"
-                    style={{ fontSize: 40 }}
-                  >
+                <div className="unitProfilesCommanderAvatarFallback">
+                  <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>
                     👤
                   </span>
                 </div>
               )}
               <div>
-                <div
-                  style={{ fontWeight: "bold", fontSize: 18 }}
-                >
+                <div className="unitProfilesCommanderName">
                   {commander.displayName}
                 </div>
-                <div
-                  style={{
-                    color: "#3498db",
-                    fontWeight: "bold",
-                  }}
-                >
+                <div className="unitProfilesCommanderRole">
                   מפקד/ת מסגרת
                 </div>
-                <div
-                  style={{ fontSize: 13, color: "#888" }}
-                >
+                <div className="unitProfilesCommanderEmail">
                   {commander.email}
                 </div>
-                <div
-                  style={{ fontSize: 13, color: "#888" }}
-                >
+                <div className="unitProfilesCommanderRank">
                   {commander.rank}
                 </div>
               </div>
             </div>
           )}
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2, 1fr)",
-              gap: 16,
-            }}
-          >
+          <div className="unitProfilesSoldiersGrid">
             {soldiersWithoutCommander.map((soldierCard) => (
               <SoldierCard
                 key={soldierCard._id}
@@ -519,132 +444,45 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
   return (
     <>
       {loading && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(255,255,255,0.9)",
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            direction: "rtl",
-          }}
-        >
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 20, marginBottom: 12 }}>
+        <div className="unitProfilesLoadingOverlay">
+          <div className="unitProfilesLoadingCenter">
+            <div className="unitProfilesLoadingText">
               טוען נתונים...
             </div>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                border: "4px solid #eee",
-                borderTopColor: "#3498db",
-                animation: "spin 1s linear infinite",
-                margin: "0 auto",
-              }}
-            />
-            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+            <div className="unitProfilesLoadingSpinner" />
           </div>
         </div>
       )}
 
       {modalLoading && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(255,255,255,0.85)",
-            zIndex: 10000,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            direction: "rtl",
-          }}
-        >
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 18, marginBottom: 10 }}>
+        <div className="unitProfilesModalLoadingOverlay">
+          <div className="unitProfilesModalLoadingCenter">
+            <div className="unitProfilesModalLoadingText">
               טוען פרופיל חייל...
             </div>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                border: "4px solid #eee",
-                borderTopColor: "#3498db",
-                animation: "spin 1s linear infinite",
-                margin: "0 auto",
-              }}
-            />
-            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+            <div className="unitProfilesModalLoadingSpinner" />
           </div>
         </div>
       )}
 
       <div>
         {/* Tab Switcher */}
-        <div
-          style={{
-            direction: "rtl",
-            margin: "24px 0 28px 0",
-            display: "flex",
-            justifyContent: "center",
-          }}
-        >
-          <div
-            style={{
-              direction: "ltr",
-              position: "relative",
-              display: "inline-flex",
-              border: "2px solid #3498db",
-              borderRadius: 48,
-              background:
-                "linear-gradient(145deg,#f2f9ff,#e9f4fd)",
-              overflow: "hidden",
-              boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
-              userSelect: "none",
-            }}
-          >
+        <div className="unitProfilesTabsRow">
+          <div className="unitProfilesTabsWrap">
             <div
+              className="unitProfilesTabsActiveBg"
               style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                left: 0,
-                width: "50%",
-                background:
-                  "linear-gradient(135deg,#3498db,#2679b1)",
-                borderRadius: 44,
                 transform:
                   activeTab === "unit"
                     ? "translateX(0%)"
                     : "translateX(100%)",
-                transition:
-                  "transform .45s cubic-bezier(.65,.05,.36,1)",
-                boxShadow:
-                  "inset 0 0 10px rgba(255,255,255,0.25)",
               }}
             />
             <button
               onClick={() => setActiveTab("unit")}
-              style={{
-                position: "relative",
-                zIndex: 2,
-                background: "none",
-                border: "none",
-                padding: "14px 34px",
-                fontSize: 15,
-                fontWeight: 600,
-                cursor: "pointer",
-                color:
-                  activeTab === "unit" ? "#fff" : "#1f4e68",
-                letterSpacing: ".5px",
-                transition: "color .35s",
-                minWidth: 140,
-              }}
+              className={`unitProfilesTabBtn unit${
+                activeTab === "unit" ? "" : " inactive"
+              }`}
               aria-selected={activeTab === "unit"}
             >
               חיילי היחידה
@@ -654,21 +492,9 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
               viewerRole === "commander") && (
               <button
                 onClick={() => setActiveTab("stats")}
-                style={{
-                  position: "relative",
-                  zIndex: 2,
-                  background: "none",
-                  border: "none",
-                  padding: "14px 34px",
-                  fontSize: 15,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  color:
-                    activeTab === "stats" ? "#fff" : "#1f4e68",
-                  letterSpacing: ".5px",
-                  transition: "color .35s",
-                  minWidth: 140,
-                }}
+                className={`unitProfilesTabBtn stats${
+                  activeTab === "stats" ? " active" : ""
+                }`}
                 aria-selected={activeTab === "stats"}
               >
                 נתוני החיילים
@@ -689,13 +515,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
                 onChange={(event) =>
                   setSearch(event.target.value)
                 }
-                style={{
-                  marginBottom: 16,
-                  padding: "8px 12px",
-                  borderRadius: 6,
-                  border: "1px solid #ccc",
-                  width: 220,
-                }}
+                className="unitProfilesSearchInput"
               />
             )}
 
@@ -710,40 +530,22 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
               ) : searchResults.length === 0 ? (
                 <div>לא נמצאו חיילים בשם זה.</div>
               ) : (
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, 1fr)",
-                    gap: 16,
-                    marginBottom: 24,
-                  }}
-                >
+                <div className="unitProfilesSoldiersGrid" style={{ marginBottom: 24 }}>
                   {searchResults.map((resultSoldier) => (
                     <div
                       key={resultSoldier._id}
-                      style={{
-                        border: "1px solid #eee",
-                        padding: 8,
-                        borderRadius: 8,
-                        cursor: "pointer",
-                        textAlign: "center",
-                      }}
+                      className="unitProfilesSearchResultCard"
                       onClick={() =>
                         openSoldier(resultSoldier)
                       }
                     >
                       {renderAvatar(resultSoldier)}
-                      <div style={{ marginTop: 8 }}>
-                        <strong>
+                      <div className="unitProfilesSearchResultAvatar">
+                        <strong className="unitProfilesSearchResultName">
                           {resultSoldier.displayName}
                         </strong>
                       </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "#888",
-                        }}
-                      >
+                      <div className="unitProfilesSearchResultUnit">
                         {resultSoldier.unitId}
                       </div>
                     </div>
@@ -786,13 +588,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
             }))}
           />
         ) : (
-          <div
-            style={{
-              color: "red",
-              textAlign: "center",
-              marginTop: 40,
-            }}
-          >
+          <div className="unitProfilesNoPermission">
             אין לך הרשאה לצפות בנתוני החיילים
           </div>
         )}
@@ -828,28 +624,8 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
             {showSoldierTests &&
               selectedSoldier &&
               ReactDOM.createPortal(
-                <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    background: "rgba(0,0,0,0.6)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    zIndex: 30000,
-                    padding: 20,
-                    direction: "rtl",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: "min(1100px,96%)",
-                      maxHeight: "90vh",
-                      overflow: "auto",
-                      background: "#fff",
-                      borderRadius: 10,
-                    }}
-                  >
+                <div className="unitProfilesModalOverlay">
+                  <div className="unitProfilesModalContent">
                     <ProfessionalTestsResultsPage
                       userId={selectedSoldier._id}
                       displayName={

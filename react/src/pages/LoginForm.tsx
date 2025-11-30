@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import * as yup from "yup";
 import "../styles/RegisterForm.css";
+import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 
 interface LoginFormProps {
   onLoginSuccess?: () => void;
@@ -16,6 +17,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -95,16 +97,45 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
           disabled={isLoading}
         />
 
-        <input
-          className="register-form-input"
-          name="password"
-          type="password"
-          placeholder="סיסמה"
-          value={form.password}
-          onChange={handleChange}
-          required
-          disabled={isLoading}
-        />
+        <div className="register-form-password-container" style={{ position: "relative" }}>
+          <input
+            className="register-form-input"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="סיסמה"
+            value={form.password}
+            onChange={handleChange}
+            required
+            disabled={isLoading}
+            style={{ paddingLeft: 38 }}
+          />
+          <button
+            type="button"
+            className="register-form-password-toggle"
+            disabled={isLoading}
+            aria-label={showPassword ? "הסתר סיסמה" : "הצג סיסמה"}
+            style={{
+              position: "absolute",
+              top: -2,
+              left: 8,
+              background: "none",
+              outline: "none",
+              boxShadow: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              margin: 0,
+              width: 24,
+              height: 24,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <AiOutlineEyeInvisible size={22} /> : <AiOutlineEye size={22} />}
+          </button>
+        </div>
 
         <div
           className={`register-form-link ${isLoading ? "disabled" : ""}`}

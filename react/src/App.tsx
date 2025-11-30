@@ -12,6 +12,7 @@ import NotificationsPage from "./components/NotificationsPage";
 import BookPagemiktzohi from "./pages/BookPagemiktzohi";
 import ChecklistPage from "./pages/SoliderChecklist";
 import { fetchUnseenNotifications } from "./components/UnseenNotifications";
+import OnboardingTour from "./lib/OnboardingTour"; // ✅ חדש
 
 type UserProfile = {
   _id: string;
@@ -69,7 +70,8 @@ const App: React.FC = () => {
   const [showProfessionalBookPage, setShowProfessionalBookPage] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
 
-  // 🔴 הורדנו את apiUrl – אנחנו עובדים ישירות מול /api לפי firebase.json
+  // ✅ מצב למדריך
+  const [showTour, setShowTour] = useState(false);
 
   // ✅ אוטו-לוגין לפי הטוקן + /api/me
   useEffect(() => {
@@ -115,11 +117,20 @@ const App: React.FC = () => {
       })
       .catch(err => {
         console.error("Auto-login /api/me error:", err);
-        // ⬅️ שים לב: פה **לא** מוחקים טוקן
-        // זו יכולה להיות בעיית רשת, CORS, באג זמני בשרת וכו'
         setLoading(false);
       });
   }, []);
+
+  // ✅ הפעלה אוטומטית של מדריך בפעם הראשונה אחרי לוגין
+  useEffect(() => {
+    if (!loggedIn) return;
+    try {
+      const seen = localStorage.getItem("ofek_onboarding_seen");
+      if (!seen) {
+        setShowTour(true);
+      }
+    } catch {}
+  }, [loggedIn]);
 
   // Fetch notifications
   useEffect(() => {
@@ -158,6 +169,22 @@ const App: React.FC = () => {
     setNotifications(unseen);
   };
 
+  // ✅ סיום מדריך
+  const handleTourFinish = () => {
+    try {
+      localStorage.setItem("ofek_onboarding_seen", "true");
+    } catch {}
+    setShowTour(false);
+  };
+
+  const handleStartTour = () => {
+    try {
+      localStorage.removeItem("ofek_onboarding_seen");
+    } catch {}
+    setShowTour(false); // קודם כל false
+    setTimeout(() => setShowTour(true), 100); // ואז true אחרי רגע
+  };
+
   if (loading) {
     return (
       <div style={{
@@ -185,6 +212,9 @@ const App: React.FC = () => {
 
   return (
     <>
+      {/* ✅ המדריך – תמיד קיים, רץ רק כש-showTour true */}
+      <OnboardingTour run={showTour} onFinish={handleTourFinish} />
+
       {showChecklist ? (
         <ChecklistPage onClose={() => setShowChecklist(false)} />
       ) : (
@@ -243,6 +273,7 @@ const App: React.FC = () => {
               onShowNotifications={() => setShowNotificationsModal(true)}
               isAdmin={profile?.role === "admin"}
               isCommander={profile?.role === "commander"}
+              onStartTour={handleStartTour} // ✅ כפתור מדריך גם מה־Sidebar הראשי
             />
           )}
 
@@ -288,6 +319,7 @@ const App: React.FC = () => {
                 onShowNotifications={() => setShowNotificationsModal(true)}
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
+                onStartTour={handleStartTour}
               />
               <BookPagemikrahot />
             </>
@@ -333,6 +365,7 @@ const App: React.FC = () => {
                 onShowNotifications={() => setShowNotificationsModal(true)}
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
+                onStartTour={handleStartTour} // ✅ גם פה
               />
               <BookPagemiktzohi />
             </>
@@ -373,6 +406,7 @@ const App: React.FC = () => {
                 onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
                 notificationCount={notifications.length}
                 onShowChecklist={() => setShowChecklist(true)}
+                onStartTour={handleStartTour}
               />
             </>
           ) : (

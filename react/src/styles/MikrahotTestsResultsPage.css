@@ -1,0 +1,206 @@
+.mikrahotResultsPage {
+  direction: rtl;
+  padding: 5px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-x: hidden;
+}
+
+.mikrahotResultsHeader {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.mikrahotResultsHeaderText {
+  text-align: center;
+}
+
+.mikrahotResultsHeaderDisplayName {
+  font-weight: 600;
+}
+
+.mikrahotResultsHeaderTitle {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.mikrahotResultsList {
+  margin-top: 12px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px;
+  min-height: 0;
+}
+
+.mikrahotResultsEmpty {
+  text-align: center;
+  margin-top: 24px;
+}
+
+.mikrahotResultsEmptyText {
+  margin-bottom: 12px;
+}
+
+.mikrahotResultsArticleList {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mikrahotResultsArticle {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+  background: #fff;
+  border: 1px solid #eee;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.mikrahotResultsArticleHeader {
+  padding: 12px;
+  background: #fafafa;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mikrahotResultsArticleDate {
+  font-size: 13px;
+  color: #666;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mikrahotResultsArticleDisplayName {
+  font-size: 13px;
+  color: #444;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mikrahotResultsArticleContent {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.mikrahotResultsArticleScore {
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mikrahotResultsArticleStats {
+  font-size: 13px;
+  color: #444;
+  margin-top: 8px;
+  text-align: center;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.mikrahotResultsArticleActions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mikrahotResultsArticleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.mikrahotResultsArticleBtn:hover {
+  background: #1565c0;
+}
+
+.mikrahotResultsArticleBtn:active {
+  background: #0d47a1;
+}
+
+.mikrahotResultsArticleBtn.close {
+  background: #6c757d;
+}
+
+.mikrahotResultsArticleBtn.close:hover {
+  background: #495057;
+}
+
+.mikrahotResultsArticleDetails {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.mikrahotResultsDetailsItem {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #eee;
+  width: 100%;
+}
+
+.mikrahotResultsDetailsPrompt {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.mikrahotResultsDetailsGiven {
+  color: #c62828;
+  margin-bottom: 4px;
+}
+
+.mikrahotResultsDetailsCorrect {
+  color: #2b7a0b;
+}
+
+.mikrahotResultsAllCorrect {
+  color: #2b7a0b;
+  margin-top: 8px;
+}
+
+.mikrahotResultsError {
+  color: crimson;
+}
+
+@media (max-width: 700px) {
+  .mikrahotResultsArticleContent {
+    padding: 8px;
+  }
+  .mikrahotResultsArticleHeader {
+    padding: 8px;
+  }
+}

@@ -229,25 +229,6 @@ const BookPage: React.FC = () => {
           />
         </div>
       )}
-
-    {/*  <button
-        style={{
-          marginTop: 24,
-          padding: "12px 24px",
-          borderRadius: 8,
-          border: "1px solid #c00",
-          background: "#fff0f0",
-          color: "#c00",
-          fontWeight: 600,
-          cursor: "pointer"
-        }}
-        onClick={() => {
-          localStorage.removeItem("readEpisodes_mikrahot");
-          setReadEpisodes(new Set());
-        }}
-      >
-        אפס קראתי
-      </button> */}
     </div>
   );
 };

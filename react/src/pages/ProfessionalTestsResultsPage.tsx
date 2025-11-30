@@ -13,82 +13,97 @@ type TestResult = {
 };
 
 export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boolean; userId?: string; displayName?: string; onClose?: () => void }) {
-  const { showOnlyMine, userId, displayName } = props;
-  const [results, setResults] = useState<TestResult[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [openDetailId, setOpenDetailId] = useState<string | null>(null);
+  const { showOnlyMine, userId, displayName, onClose } = props;
+  const [testResults, setTestResults] = useState<TestResult[] | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [openedDetailId, setOpenedDetailId] = useState<string | null>(null);
 
-  const fetchResults = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchTestResults = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
     try {
-      const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("jwt");
+      const token =
+        localStorage.getItem("token") ||
+        localStorage.getItem("authToken") ||
+        localStorage.getItem("jwt");
       if (!token) throw new Error("אנא התחבר כדי לצפות בתוצאות");
-      let qs = "";
-      if (userId) qs = `?userId=${encodeURIComponent(userId)}`;
-      else if (showOnlyMine) qs = "?mine=1";
-      const res = await fetch(`/api/professional-tests${qs}`, {
+      let queryString = "";
+      if (userId) queryString = `?userId=${encodeURIComponent(userId)}`;
+      else if (showOnlyMine) queryString = "?mine=1";
+      const response = await fetch(`/api/professional-tests${queryString}`, {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
       });
-      if (res.status === 401 || res.status === 403) throw new Error("אין לך הרשאה לצפות בתוצאות אלו");
-      if (!res.ok) throw new Error(`שגיאה בשרת: ${res.status}`);
-      const data = (await res.json()) as TestResult[];
+      if (response.status === 401 || response.status === 403)
+        throw new Error("אין לך הרשאה לצפות בתוצאות אלו");
+      if (!response.ok) throw new Error(`שגיאה בשרת: ${response.status}`);
+      const data = (await response.json()) as TestResult[];
       data.sort((a, b) => {
-        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return tb - ta;
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeB - timeA;
       });
-      setResults(data);
-    } catch (e: any) {
-      setError(e?.message ?? "שגיאה בטעינת תוצאות");
-      setResults(null);
+      setTestResults(data);
+    } catch (err: any) {
+      setErrorMessage(err?.message ?? "שגיאה בטעינת תוצאות");
+      setTestResults(null);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [showOnlyMine, userId]);
 
   useEffect(() => {
-    fetchResults();
-  }, [fetchResults]);
+    fetchTestResults();
+  }, [fetchTestResults]);
 
-  function renderDetailsOnlyWrongs(r: TestResult) {
-    let arr: any[] = Array.isArray(r.details) ? r.details : [];
-    if (!arr.length && r.details && typeof r.details === "object") {
-      const d = r.details as any;
-      if (d.answers && typeof d.answers === "object") {
-        arr = Object.keys(d.answers).map((qid) => {
-          const givenIds = Array.isArray(d.answers[qid]) ? d.answers[qid].map(String) : [];
-          const correctIds = Array.isArray(d.correctMap?.[qid]) ? d.correctMap[qid].map(String) : [];
-          const prompt = d.prompts?.[qid] ?? d.promptMap?.[qid] ?? undefined;
-          const givenTexts = Array.isArray(d.givenTexts?.[qid]) ? d.givenTexts[qid] : [];
-          const correctTexts = Array.isArray(d.correctTexts?.[qid]) ? d.correctTexts[qid] : [];
-          return { qid, prompt, givenIds, correctIds, givenTexts, correctTexts };
+  function renderWrongDetails(result: TestResult) {
+    let detailsArray: any[] = Array.isArray(result.details) ? result.details : [];
+    if (!detailsArray.length && result.details && typeof result.details === "object") {
+      const detailsObj = result.details as any;
+      if (detailsObj.answers && typeof detailsObj.answers === "object") {
+        detailsArray = Object.keys(detailsObj.answers).map((questionId) => {
+          const givenIds = Array.isArray(detailsObj.answers[questionId]) ? detailsObj.answers[questionId].map(String) : [];
+          const correctIds = Array.isArray(detailsObj.correctMap?.[questionId]) ? detailsObj.correctMap[questionId].map(String) : [];
+          const prompt = detailsObj.prompts?.[questionId] ?? detailsObj.promptMap?.[questionId] ?? undefined;
+          const givenTexts = Array.isArray(detailsObj.givenTexts?.[questionId]) ? detailsObj.givenTexts[questionId] : [];
+          const correctTexts = Array.isArray(detailsObj.correctTexts?.[questionId]) ? detailsObj.correctTexts[questionId] : [];
+          return { questionId, prompt, givenIds, correctIds, givenTexts, correctTexts };
         });
       }
     }
-    const wrong = arr.filter((d: any) => {
-      const given = Array.isArray(d.givenIds) ? [...d.givenIds].sort().join("|") : "";
-      const correct = Array.isArray(d.correctIds) ? [...d.correctIds].sort().join("|") : "";
+    const wrongDetails = detailsArray.filter((detail: any) => {
+      const given = Array.isArray(detail.givenIds) ? [...detail.givenIds].sort().join("|") : "";
+      const correct = Array.isArray(detail.correctIds) ? [...detail.correctIds].sort().join("|") : "";
       if (!correct) return true;
       return given !== correct;
     });
-    if (wrong.length === 0) return <div style={{ color: "#2b7a0b", marginTop: 8 }}>כל התשובות נכונות</div>;
+
+    if (wrongDetails.length === 0)
+      return <div style={{ color: "#2b7a0b", marginTop: 8 }}>כל התשובות נכונות</div>;
+
     return (
       <div style={{ marginTop: 8 }}>
-        {wrong.map((d: any, i: number) => (
-          <div key={d.qid ?? i} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee", width: "100%" }}>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>{d.prompt ?? `שאלה: ${d.qid ?? i}`}</div>
+        {wrongDetails.map((detail: any, idx: number) => (
+          <div key={detail.questionId ?? idx} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px dashed #eee", width: "100%" }}>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>{detail.prompt ?? `שאלה: ${detail.questionId ?? idx}`}</div>
             <div style={{ color: "#c62828", marginBottom: 4 }}>
               <strong>התשובה שלך:</strong>{" "}
-              {Array.isArray(d.givenTexts) && d.givenTexts.length ? d.givenTexts.join(" • ") : (Array.isArray(d.givenIds) && d.givenIds.length ? d.givenIds.join(" • ") : <em style={{ color: "#999" }}>לא נענתה</em>)}
+              {Array.isArray(detail.givenTexts) && detail.givenTexts.length
+                ? detail.givenTexts.join(" • ")
+                : Array.isArray(detail.givenIds) && detail.givenIds.length
+                ? detail.givenIds.join(" • ")
+                : <em style={{ color: "#999" }}>לא נענתה</em>}
             </div>
             <div style={{ color: "#2b7a0b" }}>
               <strong>תשובות נכונות:</strong>{" "}
-              {Array.isArray(d.correctTexts) && d.correctTexts.length ? d.correctTexts.join(" • ") : (Array.isArray(d.correctIds) && d.correctIds.length ? d.correctIds.join(" • ") : "-")}
+              {Array.isArray(detail.correctTexts) && detail.correctTexts.length
+                ? detail.correctTexts.join(" • ")
+                : Array.isArray(detail.correctIds) && detail.correctIds.length
+                ? detail.correctIds.join(" • ")
+                : "-"}
             </div>
           </div>
         ))}
@@ -126,17 +141,17 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
           minHeight: 0,
         }}
       >
-        {loading ? (
+        {isLoading ? (
           <div>טוען...</div>
-        ) : error ? (
-          <div style={{ color: "crimson" }}>{error}</div>
-        ) : !results || results.length === 0 ? (
+        ) : errorMessage ? (
+          <div style={{ color: "crimson" }}>{errorMessage}</div>
+        ) : !testResults || testResults.length === 0 ? (
           <div style={{ textAlign: "center", marginTop: 24 }}>
             <div style={{ marginBottom: 12 }}>לא נמצאו תוצאות.</div>
-            {props.onClose && (
+            {onClose && (
               <button
                 className="btn"
-                onClick={props.onClose}
+                onClick={onClose}
                 style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
               >
                 סגור
@@ -155,9 +170,9 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
               boxSizing: "border-box",
             }}
           >
-            {results.map(r => (
+            {testResults.map(test => (
               <article
-                key={r._id}
+                key={test._id}
                 style={{
                   borderRadius: 8,
                   overflow: "hidden",
@@ -173,42 +188,42 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
               >
                 <div style={{ padding: 12, background: "#fafafa", borderBottom: "1px solid #eee", display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ fontSize: 13, color: "#666", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {r.createdAt ? new Date(r.createdAt).toLocaleString("he-IL") : "תאריך לא ידוע"}
+                    {test.createdAt ? new Date(test.createdAt).toLocaleString("he-IL") : "תאריך לא ידוע"}
                   </div>
-                  <div style={{ fontSize: 13, color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.displayName ?? ""}</div>
+                  <div style={{ fontSize: 13, color: "#444", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{test.displayName ?? ""}</div>
                 </div>
                 <div style={{ padding: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-                  <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>תוצאת המבחן {r.percent} נקודות</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, textAlign: "center" }}>תוצאת המבחן {test.percent} נקודות</div>
                   <div style={{ fontSize: 13, color: "#444", marginTop: 8, textAlign: "center", wordBreak: "break-word", overflowWrap: "anywhere" }}>
-                    נקודות: {r.score ?? "-"} • תשובות נכונות: {r.correctCount ?? "-"} / {r.total ?? "-"}
+                    נקודות: {test.score ?? "-"} • תשובות נכונות: {test.correctCount ?? "-"} / {test.total ?? "-"}
                   </div>
                   <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
                     <button
                       className="btn"
-                      onClick={() => setOpenDetailId(openDetailId === r._id ? null : (r._id ?? null))}
-                      aria-expanded={openDetailId === r._id}
+                      onClick={() => setOpenedDetailId(openedDetailId === test._id ? null : (test._id ?? null))}
+                      aria-expanded={openedDetailId === test._id}
                       style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                     >
                       <span>פרטים</span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ transform: openDetailId === r._id ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 180ms ease" }} aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ transform: openedDetailId === test._id ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 180ms ease" }} aria-hidden="true">
                         <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </button>
-                    {props.onClose ? (
+                    {onClose && (
                       <button
                         className="btn"
-                        onClick={props.onClose}
+                        onClick={onClose}
                         style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                       >
                         סגור
                       </button>
-                    ) : null}
+                    )}
                   </div>
-                  {openDetailId === r._id ? (
+                  {openedDetailId === test._id && (
                     <div style={{ width: "100%" }}>
-                      {renderDetailsOnlyWrongs(r)}
+                      {renderWrongDetails(test)}
                     </div>
-                  ) : null}
+                  )}
                 </div>
               </article>
             ))}

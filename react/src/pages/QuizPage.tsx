@@ -11,60 +11,50 @@ interface QuizQuestion {
 }
 
 export default function QuizPage() {
-  const { items: questions, loading, error, refresh } = useQuestionBank("question_bank_miktzohi", 30000);
+  const { questions: questionList, loading: isLoading, error: errorMessage, refresh: refreshQuestions } = useQuestionBank("question_bank_miktzohi", 30000);
   const [, setAllQuestions] = useState<QuizQuestion[]>([]);
 
   useEffect(() => {
-    const fetchQuestions = async () => {
+    const fetchAllQuestions = async () => {
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch("/api/quiz/questions", {
+        const response = await fetch("/api/quiz/questions", {
           headers: {
             Authorization: `Bearer ${token}`,
             "ngrok-skip-browser-warning": "true"
           },
         });
 
-        if (res.ok) {
-          const data = await res.json();
-          // 1. קבל שאלות חדשות (שעוד לא ענה עליהן)
-          const newQuestions = data.filter((q: QuizQuestion) => 
-            !q.answeredCorrectly && !q.answeredIncorrectly
-          );
-
-          // 2. קבל שאלות שטעה בהן
-          const incorrectQuestions = data.filter((q: QuizQuestion) => 
-            q.answeredIncorrectly && !q.answeredCorrectly
-          );
+        if (response.ok) {
+          const data = await response.json();
+          const newQuestions = data.filter((q: QuizQuestion) => !q.answeredCorrectly && !q.answeredIncorrectly);
+          const incorrectQuestions = data.filter((q: QuizQuestion) => q.answeredIncorrectly && !q.answeredCorrectly);
 
           console.log("New Questions:", newQuestions);
           console.log("Incorrect Questions:", incorrectQuestions);
 
           setAllQuestions(data);
         } else {
-          console.error("Failed to fetch questions:", res.status, res.statusText);
+          console.error("Failed to fetch questions:", response.status, response.statusText);
         }
-      } catch (error) {
-        console.error("Error fetching questions:", error);
+      } catch (err) {
+        console.error("Error fetching questions:", err);
       }
     };
 
-    fetchQuestions();
+    fetchAllQuestions();
   }, []);
 
-  if (loading) return <div>טוען שאלות…</div>;
-  if (error) return <div>שגיאה: {error}</div>;
-  if (!questions || questions.length === 0) return <div>אין שאלות</div>;
+  if (isLoading) return <div>טוען שאלות…</div>;
+  if (errorMessage) return <div>שגיאה: {errorMessage}</div>;
+  if (!questionList || questionList.length === 0) return <div>אין שאלות</div>;
 
   return (
     <div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={refresh}>רענן שאלות</button>
+        <button onClick={refreshQuestions}>רענן שאלות</button>
       </div>
-
-      {/* השתמש ב־questions כאן במקום ה‑import הישן */}
-      {/* לדוגמה: render first question */}
-      <div>{JSON.stringify(questions[0])}</div>
+      <div>{JSON.stringify(questionList[0])}</div>
     </div>
   );
 }

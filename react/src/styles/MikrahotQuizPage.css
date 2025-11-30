@@ -1,0 +1,219 @@
+/* Overlay */
+.mikrahotQuizOverlay {
+  padding: 0;
+}
+
+/* Center frame */
+.mikrahotQuizOuterCenter {
+  display: flex;
+  justify-content: center;
+  padding: 36px 12px;
+}
+
+.mikrahotQuizFrame {
+  width: min(1200px, 98vw);
+  max-width: 1200px;
+  background: linear-gradient(180deg,#fff,#fbfdff);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 18px 40px rgba(23,42,69,0.08);
+}
+
+/* Card */
+.mikrahotQuizCard {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 6px 18px rgba(8,15,52,0.06);
+}
+
+/* Question prompt */
+.mikrahotQuizPrompt {
+  text-align: center;
+  font-weight: 800;
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+
+/* Options grid */
+.mikrahotQuizOptionsGrid {
+  display: grid;
+  gap: 10px;
+}
+
+/* Option label */
+.mikrahotQuizOptionLabel {
+  display: flex;
+  width: 100%;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 5px;
+  border-radius: 10px;
+  border: 1px solid #e9eef7;
+  background: #fff;
+  cursor: pointer;
+  user-select: none;
+  transition: border 0.2s, background 0.2s;
+}
+
+.mikrahotQuizOptionLabel.selected {
+  border: 2px solid #1976d2;
+  background: #e8f0ff;
+}
+
+/* Option text */
+.mikrahotQuizOptionText {
+  text-align: right;
+  flex: 1;
+  margin-right: 12px;
+}
+
+/* Option input */
+.mikrahotQuizOptionInput {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Progress bar */
+.mikrahotQuizProgressRow {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.mikrahotQuizProgressText {
+  font-size: 13px;
+  color: #666;
+  min-width: 56px;
+  text-align: right;
+}
+
+.mikrahotQuizProgressBar {
+  flex: 1;
+  height: 8px;
+  background: #f0f3f8;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-right: 2px;
+}
+
+.mikrahotQuizProgressBarFill {
+  height: 100%;
+  background: #1976d2;
+  transition: width .25s ease;
+}
+
+/* Navigation buttons */
+.mikrahotQuizNavRow {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.mikrahotQuizNavButton {
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 18px;
+  font-size: 15px;
+  cursor: pointer;
+  min-width: 80px;
+  font-weight: bold;
+  transition: background 0.2s;
+}
+
+.mikrahotQuizNavButton.primary {
+  background: #388e3c;
+}
+
+.mikrahotQuizNavButton.positive {
+  background: #0f9d58;
+}
+
+.mikrahotQuizNavButton[disabled],
+.mikrahotQuizNavButton[aria-disabled="true"] {
+  background: #ccc;
+  color: #888;
+  cursor: not-allowed;
+}
+
+/* Result modal overlay */
+.mikrahotQuizResultOverlay {
+  position: fixed;
+  left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.mikrahotQuizResultContent {
+  width: 920px;
+  max-width: 94vw;
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(2,12,30,0.45);
+  text-align: center;
+}
+
+.mikrahotQuizResultTitle {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.mikrahotQuizResultScore {
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+.mikrahotQuizResultPercent {
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mikrahotQuizResultPass {
+  margin-top: 10px;
+  color: #0f9d58;
+  font-weight: 800;
+}
+
+.mikrahotQuizResultFail {
+  margin-top: 10px;
+  color: #d32f2f;
+  font-weight: 800;
+}
+
+.mikrahotQuizResultError {
+  margin-top: 8px;
+  color: #d32f2f;
+}
+
+.mikrahotQuizResultSaving {
+  margin-top: 8px;
+  color: #1976d2;
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  .mikrahotQuizFrame {
+    padding: 8px;
+    max-width: 98vw;
+  }
+  .mikrahotQuizResultContent {
+    padding: 8px;
+    max-width: 98vw;
+  }
+}

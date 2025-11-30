@@ -1,307 +1,191 @@
 /* Overlay */
-.soldierModalOverlay{
+.soldierModalOverlay {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: 40000;
   background: rgba(0,0,0,0.6);
   display: flex;
   align-items: stretch;
   justify-content: center;
-  padding: 0;
   direction: rtl;
 }
 
-/* Panel */
-.soldierModalPanel{
-  background: #fff;
+/* Modal box */
+.soldierModalBox {
   width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 0;
   overflow: auto;
-  position: relative;
-  box-shadow: none;
-  padding: 20px;
+  background: #fff;
+  padding: 32px;
   box-sizing: border-box;
-}
-
-/* Close button */
-.soldierModalClose{
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: auto;
-  z-index: 10;
-  background: transparent;
-  border: none;
-  font-size: 40px;
-  cursor: pointer;
-  padding: 6px;
-  line-height: 1;
-}
-
-/* Center wrapper and inner content */
-.soldierCenterWrapper{
-  padding-top: 8px;
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-}
-
-.soldierInner{
-  width: 100%;
-  max-width: 900px;
-  box-sizing: border-box;
-}
-
-/* Avatar */
-.soldierAvatarImg{
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  object-fit: cover;
-  margin-bottom: 12px;
-  display: block;
-}
-
-.soldierAvatarPlaceholder{
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  background: #ccc;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-
-.avatarEmoji{
-  font-size: 80px;
-}
-
-/* Heading and info rows */
-.soldierName{
-  margin: 6px 0 4px;
-}
-
-.soldierInfoRow{
-  margin-bottom: 4px;
-}
-
-/* Action buttons */
-.actionButtons{
-  display: flex;
-  gap: 8px;
-  margin: 16px 0;
-  width: 100%;
-}
-
-.actionButton{
-  flex: 1;
-  min-width: 0;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.actionButtonBlue{ background: #3498db; }
-.actionButtonGreen{ background: #27ae60; }
-
-/* Boxes for motivation/sport */
-.motivationBox, .sportBox{
-  margin-top: 12px;
-  text-align: right;
-  width: 92%;
-  max-height: 400px;
-  overflow-y: auto;
-  border: 1px solid #eee;
-  border-radius: 8px;
-  padding: 12px;
-  box-sizing: border-box;
-}
-
-.errorText{ color: red; }
-
-/* Lists */
-.noList{
-  padding-right: 0;
-  margin-right: 0;
-  list-style: none;
-}
-
-.listItem{
-  margin-bottom: 16px;
-}
-
-.listQuestion{
-  font-weight: bold;
-  margin-bottom: 6px;
-}
-
-/* Results */
-.resultPassed{ color: green; }
-.resultFailed{ color: red; }
-
-/* uploader wrapper spacing from bottom */
-.uploaderWrap{
-  margin-top: 12px;
-  margin-bottom: 35px;
-}
-
-/* Overlay */
-.soldierModalOverlay{
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  background: rgba(0,0,0,0.6);
-  display: flex;
   align-items: stretch;
-  justify-content: center;
-  padding: 0;
-  direction: rtl;
-}
-
-/* Panel */
-.soldierModalPanel{
-  background: #fff;
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 0;
-  overflow: auto;
-  position: relative;
-  box-shadow: none;
-  padding: 20px;
-  box-sizing: border-box;
 }
 
 /* Close button */
-.soldierModalClose{
+.soldierModalCloseBtn {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  right: auto;
-  z-index: 10;
+  left: 16px;
+  top: 16px;
+  z-index: 20;
   background: transparent;
   border: none;
-  font-size: 40px;
+  font-size: 26px;
   cursor: pointer;
-  padding: 6px;
   line-height: 1;
-}
-
-/* Center wrapper and inner content */
-.soldierCenterWrapper{
-  padding-top: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.soldierInner{
-  width: 100%;
-  max-width: 900px;
-  box-sizing: border-box;
+  padding: 6px;
 }
 
 /* Avatar */
-.soldierAvatarImg{
+.soldierModalAvatar {
   width: 140px;
   height: 140px;
-  border-radius: 50%;
+  border-radius: 999px;
   object-fit: cover;
-  margin-bottom: 12px;
+  border: 4px solid #fff;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
   display: block;
+  margin: 0 auto;
 }
 
-.soldierAvatarPlaceholder{
+.soldierModalAvatarPlaceholder {
   width: 140px;
   height: 140px;
-  border-radius: 50%;
-  background: #ccc;
+  border-radius: 999px;
+  background: #f0f0f0;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
+  font-size: 48px;
+  margin: 0 auto;
 }
 
-.avatarEmoji{
-  font-size: 80px;
+/* Info */
+.soldierModalInfo {
+  text-align: center;
 }
 
-/* Heading and info rows */
-.soldierName{
-  margin: 6px 0 4px;
+.soldierModalInfoDetails {
+  color: #000;
+  margin-top: 6px;
 }
 
-.soldierInfoRow{
-  margin-bottom: 4px;
+.soldierModalExtraActions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
 
 /* Action buttons */
-.actionButtons{
+.soldierModalActionsRow {
+  margin-top: 20px;
   display: flex;
-  gap: 8px;
-  margin: 16px 0;
+  gap: 6px;
+  justify-content: center;
   width: 100%;
-}
-
-.actionButton{
-  flex: 1;
-  min-width: 0;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.actionButtonBlue{ background: #3498db; }
-.actionButtonGreen{ background: #27ae60; }
-
-/* Boxes for motivation/sport */
-.motivationBox, .sportBox{
-  margin-top: 12px;
-  text-align: right;
-  width: 92%;
-  max-height: 400px;
-  overflow-y: auto;
-  border: 1px solid #eee;
-  border-radius: 8px;
-  padding: 12px;
+  max-width: 1160px;
+  padding-inline: 12px;
   box-sizing: border-box;
 }
 
-.errorText{ color: red; }
+.soldierModalActionsRow2 {
+  width: 100%;
+  max-width: 1160px;
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  padding-inline: 12px;
+  box-sizing: border-box;
+  justify-content: center;
+}
 
-/* Lists */
-.noList{
-  padding-right: 0;
-  margin-right: 0;
+.soldierModalActionBtn {
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.soldierModalActionBtn.motivation { background: #da4c33ff; }
+.soldierModalActionBtn.professional { background: #1976d2; }
+.soldierModalActionBtn.sport { background: #4caf50; }
+.soldierModalActionBtn.mikrahot { background: #ed7300ff; }
+
+/* Panels */
+.soldierModalPanel {
+  width: 100%;
+  max-width: 1160px;
+  margin: 12px auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.soldierModalPanelContent {
+  width: 100%;
+  background: #fafafa;
+  border-radius: 8px;
+  padding: 14px;
+  max-height: 55vh;
+  overflow-y: auto;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.02);
+}
+
+/* Motivation panel */
+.soldierModalMotivationList {
   list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
-.listItem{
-  margin-bottom: 16px;
+.soldierModalMotivationItem {
+  margin-bottom: 8px;
 }
 
-.listQuestion{
-  font-weight: bold;
-  margin-bottom: 6px;
+.soldierModalMotivationQuestion {
+  font-weight: 700;
 }
 
-/* Results */
-.resultPassed{ color: green; }
-.resultFailed{ color: red; }
+/* Sport results panel */
+.soldierModalSportList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
 
-/* uploader wrapper spacing from bottom */
-.uploaderWrap{
-  margin-top: 12px;
-  margin-bottom: 35px;
+.soldierModalSportItem {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #eee;
+}
+
+.soldierModalSportPassed { color: #1b9b1b; }
+.soldierModalSportFailed { color: #c62828; }
+
+/* Error */
+.soldierModalError { color: crimson; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .soldierModalBox {
+    padding: 12px;
+  }
+  .soldierModalAvatar,
+  .soldierModalAvatarPlaceholder {
+    width: 90px;
+    height: 90px;
+    font-size: 32px;
+  }
 }

@@ -22,8 +22,8 @@ interface StartPageProps {
   notificationCount?: number;
   onShowProfessionalBookPage?: () => void;
   onShowChecklist: () => void;
-  /** אופציונלי: unitId מהשרת, כדי להימנע מ-fetch כפול /api/me */
   unitIdFromServer?: string | number | null;
+  onStartTour: () => void;
 }
 
 export default function StartPage({
@@ -40,6 +40,7 @@ export default function StartPage({
   onShowProfessionalBookPage,
   onShowChecklist,
   unitIdFromServer = null,
+  onStartTour, // ← הוסף כאן!
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(
     unitIdFromServer
@@ -78,8 +79,7 @@ export default function StartPage({
   const [showProfessionalTest, setShowProfessionalTest] = useState(false);
   const [showTheoryTest, setShowTheoryTest] = useState(false);
   const [openMikrahot, setOpenMikrahot] = useState(false);
-  const [fullScreenImage, setFullScreenImage] = useState<string | null>(null);
-
+  const [popupImage, setPopupImage] = useState<string | null>(null);
   function onGoHome(): void {
     setShowSportTest(false);
     setShowProfessionalTest(false);
@@ -96,6 +96,14 @@ export default function StartPage({
     } catch {}
   }, []);
 
+  useEffect(() => {
+    if (popupImage) {
+      document.body.classList.add("popup-open");
+    } else {
+      document.body.classList.remove("popup-open");
+    }
+  }, [popupImage]);
+
   return (
     <div>
       <Sidebar
@@ -111,11 +119,17 @@ export default function StartPage({
         onShowChecklist={onShowChecklist}
         notificationCount={notificationCount}
         onShowProfessionalBookPage={onShowProfessionalBookPage}
+        onStartTour={onStartTour}
       />
 
-      <main className="container">
+      {/* ✅ main עם id אם תרצה צעד כללי */}
+      <main className="container" id="ofek-main">
         {/* כתבות */}
-        <section className="grid" aria-labelledby="features-title">
+        <section
+          className="grid"
+          aria-labelledby="features-title"
+          id="ofek-articles-section" // ✅ Joyride
+        >
           <h2 className="section-title fullWidthTitle" id="features-title">
             כתבות
           </h2>
@@ -139,7 +153,11 @@ export default function StartPage({
 
         {/* מבחנים (רק לחיילים, לא מפקדים/אדמין) */}
         {!isAdmin && !isCommander && (
-          <section className="grid2" aria-labelledby="more-features-title">
+          <section
+            className="grid2"
+            aria-labelledby="more-features-title"
+            id="ofek-tests-section" // ✅ Joyride
+          >
             <h2
               className="section-title fullWidthTitle"
               id="more-features-title"
@@ -147,30 +165,30 @@ export default function StartPage({
               מבחנים
             </h2>
 
-            <article>
-              <SportCard onClick={() => setShowSportTest(true)} />
-            </article>
-
-            <article>
+            <div className="examCardsRow">
+              <SportCard className="examCard" onClick={() => setShowSportTest(true)} />
               <Card
                 title="מקצועי"
                 icon={<FaBroadcastTower className="iconBroadcast" />}
+                className="examCard"
                 onClick={() => setShowProfessionalTest(true)}
               />
-            </article>
-
-            <article>
               <Card
                 title="מקראות"
                 icon={<FaBook className="iconBook" />}
+                className="examCard"
                 onClick={() => setOpenMikrahot(true)}
               />
-            </article>
+            </div>
           </section>
         )}
 
         {/* הודעות חשובות */}
-        <section className="grid3" aria-labelledby="more-features-title-2">
+        <section
+          className="grid3"
+          aria-labelledby="more-features-title-2"
+          id="ofek-important-section" // ✅ Joyride
+        >
           <h2
             className="section-title fullWidthTitle"
             id="more-features-title-2"
@@ -183,7 +201,7 @@ export default function StartPage({
               isAdmin={isAdmin}
               isCommander={isCommander}
               userUnitId={userUnitId}
-              onOpenImageFullScreen={setFullScreenImage}
+              onOpenImageFullScreen={src => setPopupImage(src)}
             />
           </article>
         </section>
@@ -209,70 +227,28 @@ export default function StartPage({
         </Modal>
       )}
 
-      {fullScreenImage && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.9)",
-            zIndex: 10000,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-          }}
-          onClick={() => setFullScreenImage(null)}
-        >
-          <button
-            onClick={() => setFullScreenImage(null)}
-            style={{
-              position: "absolute",
-              top: "20px",
-              right: "20px",
-              background: "white",
-              border: "none",
-              borderRadius: "50%",
-              width: "40px",
-              height: "40px",
-              fontSize: "24px",
-              cursor: "pointer",
-              zIndex: 10001,
-            }}
-          >
-            ×
-          </button>
-          <img
-            src={fullScreenImage}
-            alt="תמונה במסך מלא"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: "100%",
-              maxHeight: "100%",
-              objectFit: "contain",
-              borderRadius: "8px",
-            }}
-          />
+      {/* מקראות במסך מלא */}
+      {openMikrahot && (
+        <div className="modalOverlay">
+          <div className="modalContent" style={{ maxWidth: 1200, margin: "12px auto", padding: 12 }}>
+            <MikrahotIndexPage onClose={() => setOpenMikrahot(false)} />
+          </div>
         </div>
       )}
 
-      {openMikrahot && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "#fff",
-            zIndex: 9999,
-            overflow: "auto",
-          }}
-        >
-          <div style={{ maxWidth: 1200, margin: "12px auto", padding: 12 }}>
-            <MikrahotIndexPage onClose={() => setOpenMikrahot(false)} />
+      {/* פופאפ תמונה */}
+      {popupImage && (
+        <div className="popupImageOverlay" onClick={() => setPopupImage(null)}>
+          <div className="popupImageContent" onClick={e => e.stopPropagation()}>
+            <button className="popupImageCloseBtn" onClick={() => setPopupImage(null)}>✖</button>
+            <img src={popupImage} alt="תמונה" className="popupImage" />
           </div>
         </div>
       )}
     </div>
   );
 }
+
 function ImportantMessageSection({
   isAdmin,
   isCommander,
@@ -286,9 +262,7 @@ function ImportantMessageSection({
 }) {
   const [importantMsg, setImportantMsg] = useState<string>("");
   const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [imageButtonText, setImageButtonText] =
-    useState<string>("צפה בתמונה");
-
+  const [imageButtonText, setImageButtonText] = useState<string>("צפה בתמונה");
   const [isEditingMsg, setIsEditingMsg] = useState(false);
   const [editMsg, setEditMsg] = useState<string>("");
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
@@ -431,42 +405,23 @@ function ImportantMessageSection({
               src={imageSrc}
               alt="הודעה חשובה"
               onClick={() => onOpenImageFullScreen(imageSrc)}
-              style={{
-                width: "100%",
-                maxHeight: "200px",
-                objectFit: "cover",
-                borderRadius: "8px",
-                marginBottom: "8px",
-                cursor: "pointer",
-              }}
+              className="importantMsgImage"
+              style={{ cursor: "pointer" }}
             />
-            <div
-              style={{
-                textAlign: "center",
-                fontSize: "13px",
-                color: "#666",
-                fontStyle: "italic",
-                marginBottom: "12px",
-              }}
-            >
+            <div className="imageHint">
               לחץ על התמונה כדי לפתוח אותה
             </div>
           </div>
         )}
 
         <p className="importantMsgText">
-          {importantMsg && importantMsg.trim()
-            ? importantMsg
-            : "אין כרגע הודעות"}
+          {importantMsg && importantMsg.trim() ? importantMsg : "אין כרגע הודעות"}
         </p>
 
         {(isAdmin || isCommander) && (
           <div className="adminControls">
             {!isEditingMsg ? (
-              <button
-                onClick={() => setIsEditingMsg(true)}
-                className="adminBtn edit"
-              >
+              <button onClick={() => setIsEditingMsg(true)} className="adminBtn edit">
                 ערוך הודעה
               </button>
             ) : (
@@ -481,15 +436,7 @@ function ImportantMessageSection({
 
                 {/* בחירת תמונה */}
                 <div style={{ margin: "12px 0" }}>
-                  <label
-                    htmlFor="message-image-upload"
-                    style={{
-                      display: "block",
-                      marginBottom: "6px",
-                      fontWeight: "bold",
-                      fontSize: "14px",
-                    }}
-                  >
+                  <label htmlFor="message-image-upload" style={{ display: "block", marginBottom: "6px", fontWeight: "bold", fontSize: "14px" }}>
                     תמונה (אופציונלי):
                   </label>
                   <input
@@ -511,22 +458,10 @@ function ImportantMessageSection({
                         reader.readAsDataURL(file);
                       }
                     }}
-                    style={{
-                      padding: "8px",
-                      border: "1px solid #ccc",
-                      borderRadius: "4px",
-                      width: "100%",
-                      fontSize: "14px",
-                    }}
+                    style={{ padding: "8px", border: "1px solid #ccc", borderRadius: "4px", width: "100%", fontSize: "14px" }}
                   />
                   {editImageFile && (
-                    <p
-                      style={{
-                        fontSize: "12px",
-                        color: "#666",
-                        marginTop: "4px",
-                      }}
-                    >
+                    <p style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
                       ✓ נבחר: {editImageFile.name}
                     </p>
                   )}
@@ -534,12 +469,7 @@ function ImportantMessageSection({
 
                 {/* נעיצת הודעה */}
                 <div style={{ margin: "12px 0" }}>
-                  <label
-                    style={{
-                      fontWeight: "bold",
-                      fontSize: "14px",
-                    }}
-                  >
+                  <label style={{ fontWeight: "bold", fontSize: "14px" }}>
                     <input
                       type="checkbox"
                       checked={pinActive}
@@ -553,14 +483,7 @@ function ImportantMessageSection({
                       type="datetime-local"
                       value={pinUntil}
                       onChange={(e) => setPinUntil(e.target.value)}
-                      style={{
-                        marginTop: 8,
-                        padding: "8px",
-                        border: "1px solid #ccc",
-                        borderRadius: "4px",
-                        width: "94%",
-                        fontSize: "14px",
-                      }}
+                      style={{ marginTop: 8, padding: "8px", border: "1px solid #ccc", borderRadius: "4px", width: "94%", fontSize: "14px" }}
                     />
                   )}
                 </div>
@@ -568,15 +491,7 @@ function ImportantMessageSection({
                 {/* טקסט לכפתור התמונה – רק אם יש תמונה */}
                 {hasAnyImage && (
                   <div style={{ margin: "12px 0" }}>
-                    <label
-                      htmlFor="button-text-input"
-                      style={{
-                        display: "block",
-                        marginBottom: "6px",
-                        fontWeight: "bold",
-                        fontSize: "14px",
-                      }}
-                    >
+                    <label htmlFor="button-text-input" style={{ display: "block", marginBottom: "6px", fontWeight: "bold", fontSize: "14px" }}>
                       שינוי שם לכפתור התמונה:
                     </label>
                     <input
@@ -585,22 +500,13 @@ function ImportantMessageSection({
                       value={imageButtonText}
                       onChange={(e) => setImageButtonText(e.target.value)}
                       placeholder="צפה בתמונה"
-                      style={{
-                        padding: "8px",
-                        border: "1px solid #ccc",
-                        borderRadius: "4px",
-                        width: "100%",
-                        fontSize: "14px",
-                      }}
+                      style={{ padding: "8px", border: "1px solid #ccc", borderRadius: "4px", width: "100%", fontSize: "14px" }}
                     />
                   </div>
                 )}
 
                 <div className="adminButtons">
-                  <button
-                    onClick={handleUpdateMsg}
-                    className="adminBtn save"
-                  >
+                  <button onClick={handleUpdateMsg} className="adminBtn save">
                     שמור הודעה
                   </button>
                   <button
@@ -630,11 +536,13 @@ function Card({
   icon,
   children,
   onClick,
+  className,
 }: {
   title: string;
   icon?: React.ReactNode;
   children?: React.ReactNode;
   onClick?: () => void;
+  className?: string;
 }) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!onClick) return;
@@ -646,7 +554,7 @@ function Card({
 
   return (
     <div
-      className="card"
+      className={`card${className ? " " + className : ""}`}
       role={onClick ? "button" : "region"}
       aria-label={title || "כרטיס"}
       tabIndex={onClick ? 0 : undefined}
@@ -661,10 +569,10 @@ function Card({
 }
 
 // SportCard
-function SportCard({ onClick }: { onClick: () => void }) {
+function SportCard({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
     <div
-      className="card"
+      className={`card${className ? " " + className : ""}`}
       role="button"
       aria-label="מבחן ספורט"
       tabIndex={0}
