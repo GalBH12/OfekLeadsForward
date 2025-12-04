@@ -1,6 +1,5 @@
 import React from "react";
-import {
-  FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars, FaQuestionCircle} from "react-icons/fa";
+import {FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars, FaQuestionCircle, FaShareAlt} from "react-icons/fa";
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -19,6 +18,8 @@ interface SidebarProps {
   onShowChecklist?: () => void;
   /** כפתור הפעלת מדריך Joyride */
   onStartTour?: () => void;
+  /** כפתור פתיחת פיד יחידה */
+  onShowFeedPage?: () => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -33,6 +34,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   isCommander,
   onShowChecklist,
   onStartTour,
+  onShowFeedPage,
 }) => {
   return (
     <>
@@ -104,7 +106,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       {/* FOOTER BAR */}
       <div className="ofek-footer-bar">
-        {/* מדריך – עכשיו בצד ימין למטה */}
+        {/* מדריך – בצד ימין למטה */}
         {onStartTour && (
           <button
             id="ofek-btn-tour-footer"
@@ -113,6 +115,18 @@ const Sidebar: React.FC<SidebarProps> = ({
             aria-label="מדריך"
           >
             <FaQuestionCircle />
+          </button>
+        )}
+
+        {/* פיד יחידה – בין המדריך לבית */}
+        {onShowFeedPage && (
+          <button
+            id="ofek-btn-unit-feed"
+            className="ofek-footer-btn ofek-unit-feed-btn"
+            onClick={onShowFeedPage}
+            aria-label="פיד יחידה"
+          >
+            <FaShareAlt />
           </button>
         )}
 

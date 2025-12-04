@@ -90,3 +90,32 @@ export type Task = {
     done: boolean;
   }>;
 };
+
+export interface FeedPost {
+  _id: string;
+  author: {
+    _id: string;
+    nickname: string;
+    displayName: string;
+    role: string;
+  };
+  unitId: string;
+  imageUrl: string;
+  caption: string;
+  type: "test" | "training" | "other";
+  likesCount: number;
+  commentsCount: number;
+  createdAt: string;
+}
+
+export interface FeedComment {
+  _id: string;
+  post: string;
+  author: {
+    _id: string;
+    displayName: string;
+    role: string;
+  };
+  text: string;
+  createdAt: string;
+}

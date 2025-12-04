@@ -14,6 +14,7 @@ import ChecklistPage from "./pages/SoliderChecklist";
 import { fetchUnseenNotifications } from "./components/UnseenNotifications";
 import OnboardingTour from "./lib/OnboardingTour";
 import type { Step } from "react-joyride";
+import FeedPage from "./pages/FeedPage";
 
 type UserProfile = {
   _id: string;
@@ -66,7 +67,7 @@ const HomeHeader = () => (
 const profileSteps: Step[] = [
   {
     target: "#user-profile-root",
-    content: "זהו כרטיס הפרופיל האישי שלך באופ\"ק.",
+    content: 'זהו כרטיס הפרופיל האישי שלך באופ"ק.',
   },
   {
     target: "#user-profile-name",
@@ -83,7 +84,7 @@ const profileSteps: Step[] = [
   {
     target: "#user-profile-docs",
     content:
-      "כאן יופיעו מסמכים אישיים (חו\"דים, ראיונות) אם הועלו עבורך.",
+      'כאן יופיעו מסמכים אישיים ("חו\"דים, ראיונות) אם הועלו עבורך.',
   },
   {
     target: "#user-profile-logout",
@@ -93,14 +94,15 @@ const profileSteps: Step[] = [
 
 // ⭐ steps למדריך של חיילי היחידה / נתוני החיילים
 const unitProfilesSteps: Step[] = [
-    {
+  {
     target: "#ofek-header-bar",
     content: "ברוך הבא! כאן תוכל לנהל את חיילי היחידה שלך.",
     placement: "bottom",
   },
   {
     target: "#unit-profiles-root",
-    content: "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
+    content:
+      "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
   },
   {
     target: ".unitProfilesTabsRow",
@@ -120,17 +122,20 @@ const unitProfilesSteps: Step[] = [
 const adminSteps: Step[] = [
   {
     target: "#ofek-header-bar",
-    content: "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
+    content:
+      "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
     placement: "bottom",
   },
   {
     target: "#ofek-articles-section",
-    content: "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
+    content:
+      "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
     placement: "bottom",
   },
   {
     target: "#ofek-important-section",
-    content: "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
+    content:
+      "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
     placement: "top",
   },
   {
@@ -162,26 +167,23 @@ const App: React.FC = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [showStartPage, setShowStartPage] = useState(false);
   const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false);
-  const [showArticlesManagement, setShowArticlesManagement] =
-    useState(false);
+  const [showArticlesManagement, setShowArticlesManagement] = useState(false);
   const [showBookPage, setShowBookPage] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [notifications, setNotifications] = useState<ImportantMessage[]>(
-    []
-  );
-  const [showNotificationsModal, setShowNotificationsModal] =
-    useState(false);
+  const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showProfessionalBookPage, setShowProfessionalBookPage] =
     useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
+  const [showUnitFeedPage, setShowUnitFeedPage] = useState(false); // 👈 פיד
 
   // ✅ מצב למדריך (OnboardingTour)
   const [showTour, setShowTour] = useState(false);
 
   // ⭐ איזה steps לרוץ כרגע – undefined = defaultSteps מתוך OnboardingTour
-  const [tourStepsOverride, setTourStepsOverride] = useState<
-    Step[] | undefined
-  >(undefined);
+  const [tourStepsOverride, setTourStepsOverride] = useState<Step[] | undefined>(
+    undefined
+  );
 
   // ✅ אוטו-לוגין לפי הטוקן + /api/me
   useEffect(() => {
@@ -262,6 +264,8 @@ const App: React.FC = () => {
     setShowArticlesManagement(false);
     setShowBookPage(false);
     setShowProfessionalBookPage(false);
+    setShowChecklist(false);
+    setShowUnitFeedPage(false); // 👈 איפוס פיד
     setProfile(null);
   };
 
@@ -288,73 +292,74 @@ const App: React.FC = () => {
 
   // פונקציה קטנה שמאתחלת ומריצה את המדריך עם ה-steps שנבחרו
   const startTourWithSteps = (steps?: Step[]) => {
-    setTourStepsOverride(steps);      // יכול להיות undefined -> default
-    setShowTour(false);              // reset
+    setTourStepsOverride(steps); // יכול להיות undefined -> default
+    setShowTour(false); // reset
     setTimeout(() => setShowTour(true), 0);
   };
 
   // ✅ כפתור "מדריך" ב־Sidebar – הכול דרך OnboardingTour
-const handleStartTour = () => {
-  if (typeof window !== "undefined") {
-    const anyWin = window as any;
+  const handleStartTour = () => {
+    if (typeof window !== "undefined") {
+      const anyWin = window as any;
 
-    if (showBookPage && typeof anyWin.onStartTourBook === "function") {
-      anyWin.onStartTourBook();
-      return;
+      if (showBookPage && typeof anyWin.onStartTourBook === "function") {
+        anyWin.onStartTourBook();
+        return;
+      }
+
+      if (
+        showProfessionalBookPage &&
+        typeof anyWin.onStartTourProfessional === "function"
+      ) {
+        anyWin.onStartTourProfessional();
+        return;
+      }
+
+      if (
+        showUnitProfilesPage &&
+        typeof (window as any).onStartTourStats === "function"
+      ) {
+        (window as any).onStartTourStats();
+        return;
+      }
     }
+
+    // ✅ אם אני על דף הבית (StartPage) ומדובר באדמין/מפקד – נריץ adminSteps
+    const isOnHome =
+      !showProfilePage &&
+      !showUnitProfilesPage &&
+      !showArticlesManagement &&
+      !showBookPage &&
+      !showProfessionalBookPage &&
+      !showUnitFeedPage &&
+      (loggedIn || showStartPage);
 
     if (
-      showProfessionalBookPage &&
-      typeof anyWin.onStartTourProfessional === "function"
+      isOnHome &&
+      (profile?.role === "admin" || profile?.role === "commander")
     ) {
-      anyWin.onStartTourProfessional();
+      startTourWithSteps(adminSteps);
       return;
     }
 
-    if (
-      showUnitProfilesPage &&
-      typeof (window as any).onStartTourStats === "function"
-    ) {
-      (window as any).onStartTourStats();
+    // 2. אם אני על פרופיל – מדריך פרופיל
+    if (showProfilePage && profile) {
+      startTourWithSteps(profileSteps);
       return;
     }
-  }
 
-  // ✅ אם אני על דף הבית (StartPage) ומדובר באדמין/מפקד – נריץ adminSteps
-  const isOnHome =
-    !showProfilePage &&
-    !showUnitProfilesPage &&
-    !showArticlesManagement &&
-    !showBookPage &&
-    !showProfessionalBookPage &&
-    (loggedIn || showStartPage);
+    // 3. אם אני על חיילי היחידה – מדריך יחידה
+    if (showUnitProfilesPage && profile?.unitId) {
+      startTourWithSteps(unitProfilesSteps);
+      return;
+    }
 
-  if (
-    isOnHome &&
-    (profile?.role === "admin" || profile?.role === "commander")
-  ) {
-    startTourWithSteps(adminSteps);
-    return;
-  }
-
-  // 2. אם אני על פרופיל – מדריך פרופיל
-  if (showProfilePage && profile) {
-    startTourWithSteps(profileSteps);
-    return;
-  }
-
-  // 3. אם אני על חיילי היחידה – מדריך יחידה
-  if (showUnitProfilesPage && profile?.unitId) {
-    startTourWithSteps(unitProfilesSteps);
-    return;
-  }
-
-  // 4. ברירת מחדל – מדריך הבית הרגיל (defaultSteps)
-  try {
-    localStorage.removeItem("ofek_onboarding_seen");
-  } catch {}
-  startTourWithSteps(undefined);
-};
+    // 4. ברירת מחדל – מדריך הבית הרגיל (defaultSteps)
+    try {
+      localStorage.removeItem("ofek_onboarding_seen");
+    } catch {}
+    startTourWithSteps(undefined);
+  };
 
   if (loading) {
     return (
@@ -405,12 +410,18 @@ const handleStartTour = () => {
             showUnitProfilesPage ||
             showArticlesManagement ||
             showBookPage ||
-            showProfessionalBookPage) && (
+            showProfessionalBookPage ||
+            showUnitFeedPage) && (
             <Sidebar
               onLogout={handleLogout}
               onShowProfile={() => {
                 setShowProfilePage(true);
                 setShowUnitProfilesPage(false);
+                setShowArticlesManagement(false);
+                setShowBookPage(false);
+                setShowProfessionalBookPage(false);
+                setShowStartPage(false);
+                setShowUnitFeedPage(false);
                 fetch("/api/me", {
                   headers: {
                     Authorization: `Bearer ${localStorage.getItem(
@@ -428,12 +439,18 @@ const handleStartTour = () => {
                 setShowArticlesManagement(false);
                 setShowBookPage(false);
                 setShowProfessionalBookPage(false);
+                setShowUnitFeedPage(false);
               }}
               onShowUnitProfiles={
                 profile?.role === "commander" || profile?.role === "admin"
                   ? () => {
                       setShowUnitProfilesPage(true);
                       setShowProfilePage(false);
+                      setShowArticlesManagement(false);
+                      setShowBookPage(false);
+                      setShowProfessionalBookPage(false);
+                      setShowStartPage(false);
+                      setShowUnitFeedPage(false);
                     }
                   : undefined
               }
@@ -443,6 +460,10 @@ const handleStartTour = () => {
                       setShowArticlesManagement(true);
                       setShowProfilePage(false);
                       setShowUnitProfilesPage(false);
+                      setShowBookPage(false);
+                      setShowProfessionalBookPage(false);
+                      setShowStartPage(false);
+                      setShowUnitFeedPage(false);
                     }
                   : undefined
               }
@@ -453,6 +474,7 @@ const handleStartTour = () => {
                 setShowUnitProfilesPage(false);
                 setShowArticlesManagement(false);
                 setShowStartPage(false);
+                setShowUnitFeedPage(false);
               }}
               onShowProfessionalBookPage={() => {
                 setShowProfessionalBookPage(true);
@@ -461,13 +483,23 @@ const handleStartTour = () => {
                 setShowUnitProfilesPage(false);
                 setShowArticlesManagement(false);
                 setShowStartPage(false);
+                setShowUnitFeedPage(false);
               }}
               onShowChecklist={() => setShowChecklist(true)}
               notificationCount={notifications.length}
               onShowNotifications={() => setShowNotificationsModal(true)}
               isAdmin={profile?.role === "admin"}
               isCommander={profile?.role === "commander"}
-              onStartTour={handleStartTour} // 👈 סימן השאלה – הכול עובר דרך הפונקציה הזאת
+              onStartTour={handleStartTour}
+              onShowFeedPage={() => {
+                setShowUnitFeedPage(true);
+                setShowStartPage(false);
+                setShowProfilePage(false);
+                setShowUnitProfilesPage(false);
+                setShowArticlesManagement(false);
+                setShowBookPage(false);
+                setShowProfessionalBookPage(false);
+              }}
             />
           )}
 
@@ -477,14 +509,17 @@ const handleStartTour = () => {
                 onGoHome={() => {
                   setShowBookPage(false);
                   setShowStartPage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowProfile={() => {
                   setShowBookPage(false);
                   setShowProfilePage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowUnitProfiles={() => {
                   setShowBookPage(false);
                   setShowUnitProfilesPage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onLogout={handleLogout}
                 onShowArticles={
@@ -493,6 +528,7 @@ const handleStartTour = () => {
                         setShowArticlesManagement(true);
                         setShowProfilePage(false);
                         setShowUnitProfilesPage(false);
+                        setShowUnitFeedPage(false);
                       }
                     : undefined
                 }
@@ -503,6 +539,7 @@ const handleStartTour = () => {
                   setShowUnitProfilesPage(false);
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowProfessionalBookPage={() => {
                   setShowProfessionalBookPage(true);
@@ -511,6 +548,7 @@ const handleStartTour = () => {
                   setShowUnitProfilesPage(false);
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowChecklist={() => setShowChecklist(true)}
                 notificationCount={notifications.length}
@@ -518,6 +556,15 @@ const handleStartTour = () => {
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
                 onStartTour={handleStartTour}
+                onShowFeedPage={() => {
+                  setShowUnitFeedPage(true);
+                  setShowBookPage(false);
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
               />
               <BookPagemikrahot />
             </>
@@ -527,14 +574,17 @@ const handleStartTour = () => {
                 onGoHome={() => {
                   setShowProfessionalBookPage(false);
                   setShowStartPage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowProfile={() => {
                   setShowProfessionalBookPage(false);
                   setShowProfilePage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowUnitProfiles={() => {
                   setShowProfessionalBookPage(false);
                   setShowUnitProfilesPage(true);
+                  setShowUnitFeedPage(false);
                 }}
                 onLogout={handleLogout}
                 onShowArticles={
@@ -543,6 +593,7 @@ const handleStartTour = () => {
                         setShowArticlesManagement(true);
                         setShowProfilePage(false);
                         setShowUnitProfilesPage(false);
+                        setShowUnitFeedPage(false);
                       }
                     : undefined
                 }
@@ -553,6 +604,7 @@ const handleStartTour = () => {
                   setShowUnitProfilesPage(false);
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowProfessionalBookPage={() => {
                   setShowProfessionalBookPage(true);
@@ -561,6 +613,7 @@ const handleStartTour = () => {
                   setShowUnitProfilesPage(false);
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
+                  setShowUnitFeedPage(false);
                 }}
                 onShowChecklist={() => setShowChecklist(true)}
                 notificationCount={notifications.length}
@@ -568,6 +621,15 @@ const handleStartTour = () => {
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
                 onStartTour={handleStartTour}
+                onShowFeedPage={() => {
+                  setShowUnitFeedPage(true);
+                  setShowBookPage(false);
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                }}
               />
               <BookPagemiktzohi />
             </>
@@ -584,6 +646,8 @@ const handleStartTour = () => {
             />
           ) : showArticlesManagement && profile?.role === "admin" ? (
             <ArticlesManagement />
+          ) : showUnitFeedPage ? (
+            <FeedPage /> // 👈 כשהפיד פעיל – זה העמוד
           ) : showMotivationForm ? (
             <>
               <HomeHeader />
@@ -595,23 +659,32 @@ const handleStartTour = () => {
                 displayName={profile?.displayName ?? ""}
                 onLogout={handleLogout}
                 onShowProfile={() => setShowProfilePage(true)}
-                gender={profile?.gender === "זכר" || profile?.gender === "נקבה"
-                  ? profile.gender
-                  : "זכר"}
+                gender={
+                  profile?.gender === "זכר" || profile?.gender === "נקבה"
+                    ? profile.gender
+                    : "זכר"
+                }
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
-                onShowUnitProfiles={profile?.role === "commander" || profile?.role === "admin"
-                  ? () => {
-                    setShowUnitProfilesPage(true);
-                    setShowProfilePage(false);
-                  }
-                  : undefined}
+                onShowUnitProfiles={
+                  profile?.role === "commander" ||
+                  profile?.role === "admin"
+                    ? () => {
+                        setShowUnitProfilesPage(true);
+                        setShowProfilePage(false);
+                      }
+                    : undefined
+                }
                 onShowBookPage={() => setShowBookPage(true)}
                 onShowNotifications={() => setShowNotificationsModal(true)}
-                onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
+                onShowProfessionalBookPage={() =>
+                  setShowProfessionalBookPage(true)
+                }
                 notificationCount={notifications.length}
                 onShowChecklist={() => setShowChecklist(true)}
-                onStartTour={handleStartTour} tourSteps={[]}              />
+                onStartTour={handleStartTour}
+                tourSteps={[]}
+              />
             </>
           ) : (
             <>
@@ -655,5 +728,4 @@ const handleStartTour = () => {
     </>
   );
 };
-
 export default App;

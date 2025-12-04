@@ -138,7 +138,7 @@
 .mainContent,
 #ofek-main,
 .container {
-  padding-bottom: 90px; /* רווח גדול בתחתית כדי שה־footer לא יחתוך תוכן */
+  padding-bottom: 140px; /* רווח גדול בתחתית כדי שה־footer לא יחתוך תוכן */
 }
 
 .sidebar {

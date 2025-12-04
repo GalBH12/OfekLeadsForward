@@ -17,6 +17,7 @@ import bookletsRoutes from "./routes/booklets.js";
 import checklistRoutes from "./routes/checklist.js";
 import sportTestsRouter from "./routes/sportTests.js";
 import startsRouter from "./routes/solidersstats.js";
+import Feed from "./routes/feed.js";
 
 import { onRequest } from "firebase-functions/v2/https";
 import {
@@ -98,6 +99,7 @@ safeUse("/api", testsRoutes, "testsRoutes");
 safeUse("/api", questionBank, "questionBank");
 safeUse("/api", bookletsRoutes, "bookletsRoutes");
 safeUse("/api", checklistRoutes, "checklistRoutes");
+safeUse("/api/feed", Feed, "feedRoutes");
 app.use("/api/sport-tests", sportTestsRouter);
 app.use("/api/stats", startsRouter);
 

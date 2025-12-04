@@ -44,10 +44,8 @@ interface NotificationsPageProps {
 
 const NotificationsPage: React.FC<NotificationsPageProps> = ({
   onClose,
-  isAdmin,
   refreshNotifications,
 }) => {
-  if (isAdmin) return null;
 
   const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
   const [fullScreenImageUrl, setFullScreenImageUrl] = useState<string | null>(null);

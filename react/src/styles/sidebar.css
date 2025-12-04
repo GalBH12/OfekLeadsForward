@@ -248,9 +248,13 @@
   background: #2c3e50;
 }
 
+.ofek-unit-feed-btn {
+  background: #b421f3ff;
+}
+
 @media (max-width: 600px) {
   #ofek-main,
   .container {
-    padding-bottom: 20px;
+    padding-bottom: 45px;
   }
 }
