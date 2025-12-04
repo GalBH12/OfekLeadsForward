@@ -402,7 +402,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
                 />
               ) : (
                 <div className="unitProfilesCommanderAvatarFallback">
-                  <span role="img" aria-label="avatar" style={{ fontSize: 40 }}>
+                  <span
+                    role="img"
+                    aria-label="avatar"
+                    style={{ fontSize: 40 }}
+                  >
                     👤
                   </span>
                 </div>
@@ -465,7 +469,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
         </div>
       )}
 
-      <div>
+      <div id="unit-profiles-root">
         {/* Tab Switcher */}
         <div className="unitProfilesTabsRow">
           <div className="unitProfilesTabsWrap">
@@ -530,7 +534,10 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
               ) : searchResults.length === 0 ? (
                 <div>לא נמצאו חיילים בשם זה.</div>
               ) : (
-                <div className="unitProfilesSoldiersGrid" style={{ marginBottom: 24 }}>
+                <div
+                  className="unitProfilesSoldiersGrid"
+                  style={{ marginBottom: 24 }}
+                >
                   {searchResults.map((resultSoldier) => (
                     <div
                       key={resultSoldier._id}
@@ -586,6 +593,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
                 ? JSON.stringify(e.questions)
                 : "",
             }))}
+            onStartTour={() => {
+              if (typeof window !== "undefined" && typeof (window as any).onStartTourStats === "function") {
+                (window as any).onStartTourStats();
+              }
+            }}
           />
         ) : (
           <div className="unitProfilesNoPermission">
@@ -617,7 +629,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
                     display: "flex",
                     justifyContent: "center",
                   }}
-              ></div>
+                ></div>
               }
             />
 

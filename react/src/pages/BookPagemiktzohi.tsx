@@ -4,6 +4,43 @@ import SilentMapGame from "../components/SilentMapGame";
 import QuestionsModal from "../components/QuestionModal";
 import { shuffleArray } from "../utils/shuffle";
 import { episodesProfessional } from "../data/miktzohiEpisodes";
+import OnboardingTour from "../lib/OnboardingTour";
+
+declare global {
+  interface Window {
+    onStartTourProfessional?: () => void;
+  }
+}
+
+type PlacementType = "auto" | "center" | "top" | "bottom" | "left" | "right";
+
+const steps = [
+  {
+    target: "h2",
+    content: "זהו דף החוברת המקצועית. כאן תוכל לבחור פרק מקצועי.",
+    placement: "bottom" as PlacementType
+  },
+  {
+    target: "#episode-btn-1",
+    content: "לחץ כאן כדי לצפות בפרק הראשון.",
+    placement: "bottom" as PlacementType
+  },
+  {
+    target: "#questions-btn-1",
+    content: "לאחר קריאה, לחץ כאן כדי לענות על שאלות.",
+    placement: "bottom" as PlacementType
+  },
+  {
+    target: "#read-label-1",
+    content: "סמן 'קראתי' כדי לפתוח את השאלות לפרק זה.",
+    placement: "bottom" as PlacementType
+  },
+  {
+    target: "#map-game-btn",
+    content: "לחץ כאן כדי לשחק במשחק מפה אילמת.",
+    placement: "top" as PlacementType
+  }
+];
 
 const BookPage: React.FC = () => {
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
@@ -11,6 +48,26 @@ const BookPage: React.FC = () => {
   const [openQuestions, setOpenQuestions] = useState<number | null>(null);
   const [shuffledQuestions, setShuffledQuestions] = useState<any[] | null>(null);
   const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
+  const [showTour, setShowTour] = useState(false);
+
+  // פעם ראשונה – להריץ אוטומטית
+  useEffect(() => {
+    const seen = localStorage.getItem("onboarding_seen_professional");
+    if (!seen) {
+      setShowTour(true);
+      localStorage.setItem("onboarding_seen_professional", "true");
+    }
+  }, []);
+
+  // רישום פונקציה גלובלית
+  useEffect(() => {
+    window.onStartTourProfessional = () => setShowTour(true);
+    return () => {
+      if (window.onStartTourProfessional) {
+        window.onStartTourProfessional = undefined;
+      }
+    };
+  }, []);
 
   const episodes = episodesProfessional;
 
@@ -19,9 +76,12 @@ const BookPage: React.FC = () => {
     : null;
 
   const isPdf = !!(currentFile && currentFile.toLowerCase().endsWith(".pdf"));
-  const isImage = !!(currentFile && (currentFile.toLowerCase().endsWith(".png") || currentFile.toLowerCase().endsWith(".jpg") || currentFile.toLowerCase().endsWith(".jpeg")));
+  const isImage = !!(currentFile && (
+    currentFile.toLowerCase().endsWith(".png") ||
+    currentFile.toLowerCase().endsWith(".jpg") ||
+    currentFile.toLowerCase().endsWith(".jpeg")
+  ));
 
-  // Prevent background scroll when image modal is open
   useEffect(() => {
     if (openEpisode !== null && isImage) {
       const origBody = document.body.style.overflow;
@@ -72,7 +132,6 @@ const BookPage: React.FC = () => {
     })();
   }, []);
 
-  // persist helper
   const persistLocal = (setObj: Set<number>) => {
     localStorage.setItem("readEpisodes_miktzohi", JSON.stringify(Array.from(setObj)));
   };
@@ -85,7 +144,6 @@ const BookPage: React.FC = () => {
       return next;
     });
 
-    // שליחת בקשה לשרת
     try {
       const token = localStorage.getItem("token");
       if (token) {
@@ -111,12 +169,15 @@ const BookPage: React.FC = () => {
 
   return (
     <>
+      <OnboardingTour run={showTour} onFinish={() => setShowTour(false)} steps={steps} />
+
       <div style={{ padding: "80px 16px 80px 16px", textAlign: "center" }}>
         <h2>חוברת מקצועית</h2>
         <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center" }}>
           {episodes.map(ep => (
             <div key={ep.id} style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", maxWidth: 350 }}>
               <button
+                id={`episode-btn-${ep.id}`}
                 style={{
                   flex: 1,
                   padding: "16px 24px",
@@ -136,6 +197,7 @@ const BookPage: React.FC = () => {
               {ep.questions && (
                 readEpisodes.has(ep.id) ? (
                   <button
+                    id={`questions-btn-${ep.id}`}
                     style={{
                       flex: 1,
                       padding: "16px 0px",
@@ -154,6 +216,7 @@ const BookPage: React.FC = () => {
                   </button>
                 ) : (
                   <label
+                    id={`read-label-${ep.id}`}
                     style={{
                       flex: 1,
                       display: "flex",
@@ -189,6 +252,7 @@ const BookPage: React.FC = () => {
         </div>
 
         <button
+          id="map-game-btn"
           style={{
             padding: "16px 24px",
             fontSize: "1.2em",
@@ -205,15 +269,15 @@ const BookPage: React.FC = () => {
         >
           משחק מפה אילמת
         </button>
-    </div>
-      {/* PDF modal */}
+      </div>
+
       {openEpisode !== null && isPdf && (
         <PdfViewer
           url={currentFile!}
           onClose={() => setOpenEpisode(null)}
         />
       )}
-      {/* Image modal */}
+
       {openEpisode !== null && isImage && (
         <div
           style={{
@@ -247,19 +311,21 @@ const BookPage: React.FC = () => {
           />
         </div>
       )}
-      {/* Map game modal */}
+
       {showMapGame && (
         <SilentMapGame onClose={() => setShowMapGame(false)} />
       )}
-      {/* Questions modal */}
+
       {openQuestions !== null && shuffledQuestions && (
         <QuestionsModal
           questions={shuffledQuestions!}
           episodeId={openQuestions}
+          category={"professional"}
           onClose={() => {
             setOpenQuestions(null);
             setShuffledQuestions(null);
-          } } category={"professional"}        />
+          }}
+        />
       )}
     </>
   );
@@ -269,14 +335,11 @@ export default BookPage;
 
 function shuffleQuestionOptions(questions: any[]) {
   return questions.map(q => {
-    // Pair each option with its original index
     const optionsWithIndex = q.options.map((opt: any, idx: any) => ({
       text: opt,
       originalIndex: idx
     }));
-    // Shuffle the options
     const shuffled = shuffleArray(optionsWithIndex);
-    // Find the new index of the correct answer
     const newAnswerIndex = shuffled.findIndex((opt: any) => opt.originalIndex === q.answer);
     return {
       ...q,

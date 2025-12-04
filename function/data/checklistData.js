@@ -6,7 +6,7 @@ export default {
   // ============================
   tasks: [
     { key: "motivation", title: "מילוי טופס מוטיבציה" },
-    { key: "sportTest", title: "ביצוע מבחן ספורט" },
+    { key: "sportTest", title: "מבחן ספורט" },
 
     // מבחנים גדולים
     { key: "bigProfessionalTest", title: "מבחן מקצועי גדול" },

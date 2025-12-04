@@ -8,6 +8,7 @@ import Sidebar from "./sidebar";
 import ProfessionalIndexPage from "./ProfessionalIndexPage";
 import MikrahotQuizPage from "./MikrahotQuizPage";
 import MikrahotIndexPage from "./MikrahotIndexPage";
+import Joyride, { type Step } from "react-joyride";
 
 interface StartPageProps {
   displayName: string;
@@ -24,6 +25,7 @@ interface StartPageProps {
   onShowChecklist: () => void;
   unitIdFromServer?: string | number | null;
   onStartTour: () => void;
+  tourSteps: Step[];
 }
 
 export default function StartPage({
@@ -40,7 +42,8 @@ export default function StartPage({
   onShowProfessionalBookPage,
   onShowChecklist,
   unitIdFromServer = null,
-  onStartTour, // ← הוסף כאן!
+  onStartTour,
+  tourSteps,
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(
     unitIdFromServer
@@ -80,6 +83,7 @@ export default function StartPage({
   const [showTheoryTest, setShowTheoryTest] = useState(false);
   const [openMikrahot, setOpenMikrahot] = useState(false);
   const [popupImage, setPopupImage] = useState<string | null>(null);
+
   function onGoHome(): void {
     setShowSportTest(false);
     setShowProfessionalTest(false);
@@ -128,7 +132,7 @@ export default function StartPage({
         <section
           className="grid"
           aria-labelledby="features-title"
-          id="ofek-articles-section" // ✅ Joyride
+          id="ofek-articles-section"
         >
           <h2 className="section-title fullWidthTitle" id="features-title">
             כתבות
@@ -245,6 +249,18 @@ export default function StartPage({
           </div>
         </div>
       )}
+
+      <Joyride
+        steps={tourSteps}
+        continuous
+        showSkipButton
+        showProgress
+        locale={{ last: "סיום", skip: "דלג", next: "הבא", back: "הקודם" }}
+        callback={data => {
+          if (data.status === "finished" || data.status === "skipped") {
+          }
+        }}
+      />
     </div>
   );
 }

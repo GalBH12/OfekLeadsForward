@@ -1,14 +1,6 @@
 import React from "react";
 import {
-  FaUser,
-  FaHome,
-  FaUsers,
-  FaBell,
-  FaBook,
-  FaBriefcase,
-  FaBars,
-  FaQuestionCircle,
-} from "react-icons/fa";
+  FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars, FaQuestionCircle} from "react-icons/fa";
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -46,21 +38,18 @@ const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* HEADER BAR */}
       <div id="ofek-header-bar" className="ofek-header-bar">
-
         {/* פעמון שמאל */}
-        {!isAdmin && (
-          <button
-            id="ofek-btn-notifications"
-            className="ofek-icon-btn ofek-notifications-btn"
-            onClick={onShowNotifications}
-            aria-label="התראות"
-          >
-            <FaBell className="fa-bell" />
-            {notificationCount > 0 && (
-              <span className="ofek-badge">{notificationCount}</span>
-            )}
-          </button>
-        )}
+        <button
+          id="ofek-btn-notifications"
+          className="ofek-icon-btn ofek-notifications-btn"
+          onClick={onShowNotifications}
+          aria-label="התראות"
+        >
+          <FaBell className="fa-bell" />
+          {notificationCount > 0 && (
+            <span className="ofek-badge">{notificationCount}</span>
+          )}
+        </button>
 
         {/* כפתורי מרכז – רק לחייל */}
         {!(isAdmin || isCommander) && (
@@ -115,7 +104,6 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       {/* FOOTER BAR */}
       <div className="ofek-footer-bar">
-
         {/* מדריך – עכשיו בצד ימין למטה */}
         {onStartTour && (
           <button

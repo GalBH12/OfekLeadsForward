@@ -64,7 +64,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       const json = decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
-          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
+          .map((char) => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
           .join("")
       );
       const obj = JSON.parse(json);
@@ -73,7 +73,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       return undefined;
     }
   };
-  
+
   // determine current signed-in user's role (try localStorage user, then token payload)
   const getCurrentUserRole = (): string | undefined => {
     try {
@@ -90,7 +90,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       const json = decodeURIComponent(
         atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
           .split("")
-          .map(char => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
+          .map((char) => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
           .join("")
       );
       const obj = JSON.parse(json);
@@ -103,9 +103,10 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   const currentUserId = getCurrentUserId();
   const currentUserRole = getCurrentUserRole();
   const isOwner = !!currentUserId && currentUserId === profileId;
-  
+
   // 👇 Check if user is admin or commander
-  const isAdminOrCommander = currentUserRole === "admin" || currentUserRole === "commander";
+  const isAdminOrCommander =
+    currentUserRole === "admin" || currentUserRole === "commander";
 
   const makeDocUrl = (url?: string) => {
     if (!url) return undefined;
@@ -115,7 +116,9 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   };
 
   // local docs state — start from profile.documents if present, otherwise empty
-  const [docs, setDocs] = useState<{ hod?: DocEntry; interview?: DocEntry }>(profile.documents || {});
+  const [docs, setDocs] = useState<{ hod?: DocEntry; interview?: DocEntry }>(
+    profile.documents || {}
+  );
   const [loadingDocs, setLoadingDocs] = useState(false);
 
   // Fetch documents metadata for owner (soldier) when viewing their own profile
@@ -124,23 +127,23 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
     if (!isOwner || isAdminOrCommander) {
       return;
     }
-    
+
     if (!profileId) {
       return;
     }
-    
+
     setLoadingDocs(true);
     const token = localStorage.getItem("token");
-    
+
     fetch(`/api/soldier/${profileId}/documents`, {
       headers: {
         Authorization: `Bearer ${token}`,
-        "ngrok-skip-browser-warning": "true"
-      }
+        "ngrok-skip-browser-warning": "true",
+      },
     })
       .then((res) => {
         if (!res.ok) {
-          return res.text().then(text => {
+          return res.text().then((text) => {
             console.error("❌ Error response:", text);
             return null;
           });
@@ -176,8 +179,8 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
-            avatarBase64: result,     // data:image/...;base64,XXXX
-            avatarType: file.type,    // image/jpeg, image/png...
+            avatarBase64: result, // data:image/...;base64,XXXX
+            avatarType: file.type, // image/jpeg, image/png...
           }),
         });
 
@@ -203,7 +206,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
   const testCount = profile.stats?.testTaken || 0;
 
   return (
-    <div className="userProfileCardContainer">
+    <div className="userProfileCardContainer" id="user-profile-root">
       {loadingDocs && (
         <div className="userProfileCardLoadingOverlay">
           <div className="userProfileCardLoadingCenter">
@@ -212,30 +215,43 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           </div>
         </div>
       )}
+
       {/* User display name */}
-      <h2 className="userProfileCardTitle">{profile.displayName}</h2>
+      <h2 className="userProfileCardTitle" id="user-profile-name">
+        {profile.displayName}
+      </h2>
+
       {/* Avatar component */}
-      <ProfileAvatar avatarUrl={avatarUrl} onUpload={handleAvatarUpload} />
-      {/* User email */}
-      <div>{profile.email}</div>
-      {/* Unit ID */}
-      <div>מסגרת: {profile.unitId}</div>
-      {/* Gender */}
-      <div>מגדר: {profile.gender}</div>
-      {/* Number of tests taken */}
-      <div>כמות מבחנים: {testCount}</div>
-      {/* Rank */}
-      <div>דרגה: {profile.rank || ""}</div>
-      {/* Service years */}
-      <div>שנות שירות: {profile.serviceYears || ""}</div>
-      {/* Kaba score */}
-      <div>מדד תכנוני: {profile.kaba || ""}</div>
+      <div id="user-profile-avatar">
+        <ProfileAvatar avatarUrl={avatarUrl} onUpload={handleAvatarUpload} />
+      </div>
+
+      {/* Basic info */}
+      <div id="user-profile-basic-info">
+        {/* User email */}
+        <div>{profile.email}</div>
+        {/* Unit ID */}
+        <div>מסגרת: {profile.unitId}</div>
+        {/* Gender */}
+        <div>מגדר: {profile.gender}</div>
+        {/* Number of tests taken */}
+        <div>כמות מבחנים: {testCount}</div>
+        {/* Rank */}
+        <div>דרגה: {profile.rank || ""}</div>
+        {/* Service years */}
+        <div>שנות שירות: {profile.serviceYears || ""}</div>
+        {/* Kaba score */}
+        <div>מדד תכנוני: {profile.kaba || ""}</div>
+      </div>
 
       {/* Documents section - show only to soldiers (not admin/commander) */}
       {isOwner && !isAdminOrCommander && (
-        <div className="userProfileCardDocsSection">
+        <div
+          className="userProfileCardDocsSection"
+          id="user-profile-docs"
+        >
           <div className="userProfileCardDocsHeader">📄 מסמכים</div>
-          
+
           {/* HOD - array */}
           <div className="userProfileCardDocsBlock">
             <strong className="userProfileCardDocsBlockTitle">חו"דים:</strong>
@@ -246,14 +262,18 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
                     <span className="userProfileCardDocIcon">📄</span>
                     <button
                       type="button"
-                      onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
+                      onClick={() =>
+                        setPdfUrl(makeDocUrl(doc.url) ?? null)
+                      }
                       className="userProfileCardDocButton"
                     >
                       {doc.filename}
                     </button>
                     {doc.uploadedAt && (
                       <span className="userProfileCardDocDate">
-                        {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
+                        {new Date(doc.uploadedAt).toLocaleDateString(
+                          "he-IL"
+                        )}
                       </span>
                     )}
                   </div>
@@ -263,25 +283,32 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
               <div className="userProfileCardNoFiles">לא הועלו קבצים</div>
             )}
           </div>
-          
+
           {/* Interview - array */}
           <div className="userProfileCardDocsBlock">
-            <strong className="userProfileCardDocsBlockTitle">ראיונות:</strong>
-            {Array.isArray(docs?.interview) && docs.interview.length > 0 ? (
+            <strong className="userProfileCardDocsBlockTitle">
+              ראיונות:
+            </strong>
+            {Array.isArray(docs?.interview) &&
+            docs.interview.length > 0 ? (
               <div className="userProfileCardDocsList">
                 {docs.interview.map((doc: any, idx: number) => (
                   <div key={idx} className="userProfileCardDocItem">
                     <span className="userProfileCardDocIcon">📄</span>
                     <button
                       type="button"
-                      onClick={() => setPdfUrl(makeDocUrl(doc.url) ?? null)}
+                      onClick={() =>
+                        setPdfUrl(makeDocUrl(doc.url) ?? null)
+                      }
                       className="userProfileCardDocButton"
                     >
                       {doc.filename}
                     </button>
                     {doc.uploadedAt && (
                       <span className="userProfileCardDocDate">
-                        {new Date(doc.uploadedAt).toLocaleDateString("he-IL")}
+                        {new Date(doc.uploadedAt).toLocaleDateString(
+                          "he-IL"
+                        )}
                       </span>
                     )}
                   </div>
@@ -293,36 +320,50 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
           </div>
 
           {/* Commander notes (shimur/shipur) */}
-          {Array.isArray(docs?.interview) && docs.interview.some((d: any) => d.note?.shimur || d.note?.shipur) && (
-            <div className="userProfileCardCommanderNotes">
-              <div className="userProfileCardCommanderNotesHeader">💬 הערות מפקד</div>
-              {(docs.interview || []).map((doc: any, idx: number, _arr: any[]) => (
-                doc.note && (doc.note.shimur || doc.note.shipur) && (
-                  <div key={idx} className="userProfileCardCommanderNoteItem">
-                    <div className="userProfileCardCommanderNoteFile">
-                      מסמך: {doc.filename}
-                    </div>
-                    {doc.note.shimur && (
-                      <div>
-                        <strong className="userProfileCardCommanderNoteShimur">✅ שימור:</strong>
-                        <div className="userProfileCardCommanderNoteShimurText">
-                          {doc.note.shimur}
+          {Array.isArray(docs?.interview) &&
+            docs.interview.some(
+              (d: any) => d.note?.shimur || d.note?.shipur
+            ) && (
+              <div className="userProfileCardCommanderNotes">
+                <div className="userProfileCardCommanderNotesHeader">
+                  💬 הערות מפקד
+                </div>
+                {(docs.interview || []).map(
+                  (doc: any, idx: number, _arr: any[]) =>
+                    doc.note &&
+                    (doc.note.shimur || doc.note.shipur) && (
+                      <div
+                        key={idx}
+                        className="userProfileCardCommanderNoteItem"
+                      >
+                        <div className="userProfileCardCommanderNoteFile">
+                          מסמך: {doc.filename}
                         </div>
+                        {doc.note.shimur && (
+                          <div>
+                            <strong className="userProfileCardCommanderNoteShimur">
+                              ✅ שימור:
+                            </strong>
+                            <div className="userProfileCardCommanderNoteShimurText">
+                              {doc.note.shimur}
+                            </div>
+                          </div>
+                        )}
+                        {doc.note.shipur && (
+                          <div>
+                            <strong className="userProfileCardCommanderNoteShipur">
+                              🔧 שיפור:
+                            </strong>
+                            <div className="userProfileCardCommanderNoteShipurText">
+                              {doc.note.shipur}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {doc.note.shipur && (
-                      <div>
-                        <strong className="userProfileCardCommanderNoteShipur">🔧 שיפור:</strong>
-                        <div className="userProfileCardCommanderNoteShipurText">
-                          {doc.note.shipur}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
-              ))}
-            </div>
-          )}
+                    )
+                )}
+              </div>
+            )}
         </div>
       )}
 
@@ -330,6 +371,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       {onLogout && (
         <button
           className="userProfileCardLogoutButton"
+          id="user-profile-logout"
           onClick={() => {
             localStorage.removeItem("token");
             localStorage.removeItem("user");
@@ -342,10 +384,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
       )}
 
       {pdfUrl && (
-        <PdfViewer
-          url={pdfUrl}
-          onClose={() => setPdfUrl(null)}
-        />
+        <PdfViewer url={pdfUrl} onClose={() => setPdfUrl(null)} />
       )}
     </div>
   );

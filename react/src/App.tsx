@@ -12,7 +12,8 @@ import NotificationsPage from "./components/NotificationsPage";
 import BookPagemiktzohi from "./pages/BookPagemiktzohi";
 import ChecklistPage from "./pages/SoliderChecklist";
 import { fetchUnseenNotifications } from "./components/UnseenNotifications";
-import OnboardingTour from "./lib/OnboardingTour"; // ✅ חדש
+import OnboardingTour from "./lib/OnboardingTour";
+import type { Step } from "react-joyride";
 
 type UserProfile = {
   _id: string;
@@ -42,7 +43,13 @@ const HomeHeader = () => (
     <img
       src="/logo.png"
       alt="לוגו האפליקציה"
-      style={{ width: 512, marginBottom: 0, display: "block", marginLeft: "auto", marginRight: "auto" }}
+      style={{
+        width: 512,
+        marginBottom: 0,
+        display: "block",
+        marginLeft: "auto",
+        marginRight: "auto",
+      }}
     />
     <h1>אופ"ק</h1>
     <h3>
@@ -55,6 +62,99 @@ const HomeHeader = () => (
   </>
 );
 
+// ⭐ steps למדריך של פרופיל
+const profileSteps: Step[] = [
+  {
+    target: "#user-profile-root",
+    content: "זהו כרטיס הפרופיל האישי שלך באופ\"ק.",
+  },
+  {
+    target: "#user-profile-name",
+    content: "כאן מופיע השם המלא שלך כפי שמופיע במערכת.",
+  },
+  {
+    target: "#user-profile-avatar",
+    content: "לחיצה כאן תאפשר לך להעלות או לשנות תמונת פרופיל.",
+  },
+  {
+    target: "#user-profile-basic-info",
+    content: "כאן תראה את כל הפרטים הבסיסיים: מסגרת, מגדר, דרגה ועוד.",
+  },
+  {
+    target: "#user-profile-docs",
+    content:
+      "כאן יופיעו מסמכים אישיים (חו\"דים, ראיונות) אם הועלו עבורך.",
+  },
+  {
+    target: "#user-profile-logout",
+    content: "וכאן אפשר להתנתק מהמערכת בצורה בטוחה.",
+  },
+];
+
+// ⭐ steps למדריך של חיילי היחידה / נתוני החיילים
+const unitProfilesSteps: Step[] = [
+    {
+    target: "#ofek-header-bar",
+    content: "ברוך הבא! כאן תוכל לנהל את חיילי היחידה שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#unit-profiles-root",
+    content: "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
+  },
+  {
+    target: ".unitProfilesTabsRow",
+    content: "כאן ניתן לעבור בין חיילי היחידה לבין נתוני החיילים.",
+  },
+  {
+    target: ".unitProfilesSearchInput",
+    content: "כאן אפשר לחפש חייל לפי שם או מסגרת (למפקדים/מנהלים).",
+  },
+  {
+    target: ".unitProfilesSoldiersGrid",
+    content: "כאן תראה את כרטיסי החיילים. לחיצה על חייל תפתח פרופיל מורחב.",
+  },
+];
+
+// ⭐ steps למדריך של מנהלים / מפקדים
+const adminSteps: Step[] = [
+  {
+    target: "#ofek-header-bar",
+    content: "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#ofek-articles-section",
+    content: "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#ofek-important-section",
+    content: "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-unit-profiles",
+    content: "כאן תוכל לצפות ולנהל את חיילי היחידה/המסגרת שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-profile",
+    content: "פרופיל אישי – כאן תוכל לצפות ולערוך את תמונת הפרופיל שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-home",
+    content: "דף הבית – חזרה למסך הראשי.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-tour-footer",
+    content: "תוכל להפעיל את המדריך בכל עת מכאן.",
+    placement: "top",
+  },
+];
+
 const App: React.FC = () => {
   const [loggedIn, setLoggedIn] = useState(false);
   const [showMotivationForm, setShowMotivationForm] = useState(false);
@@ -62,16 +162,26 @@ const App: React.FC = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [showStartPage, setShowStartPage] = useState(false);
   const [showUnitProfilesPage, setShowUnitProfilesPage] = useState(false);
-  const [showArticlesManagement, setShowArticlesManagement] = useState(false);
+  const [showArticlesManagement, setShowArticlesManagement] =
+    useState(false);
   const [showBookPage, setShowBookPage] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
-  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
-  const [showProfessionalBookPage, setShowProfessionalBookPage] = useState(false);
+  const [notifications, setNotifications] = useState<ImportantMessage[]>(
+    []
+  );
+  const [showNotificationsModal, setShowNotificationsModal] =
+    useState(false);
+  const [showProfessionalBookPage, setShowProfessionalBookPage] =
+    useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
 
-  // ✅ מצב למדריך
+  // ✅ מצב למדריך (OnboardingTour)
   const [showTour, setShowTour] = useState(false);
+
+  // ⭐ איזה steps לרוץ כרגע – undefined = defaultSteps מתוך OnboardingTour
+  const [tourStepsOverride, setTourStepsOverride] = useState<
+    Step[] | undefined
+  >(undefined);
 
   // ✅ אוטו-לוגין לפי הטוקן + /api/me
   useEffect(() => {
@@ -82,17 +192,15 @@ const App: React.FC = () => {
     }
 
     fetch("/api/me", {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => {
-        // ⬅️ אם הטוקן לא תקף / פג תוקף
+      .then((res) => {
         if (res.status === 401) {
           console.warn("Auto-login: token unauthorized, clearing it");
           localStorage.removeItem("token");
           setLoggedIn(false);
           setProfile(null);
           setLoading(false);
-          // נעצור כאן – לא ננסה לקרוא res.json()
           throw new Error("Unauthorized");
         }
 
@@ -102,7 +210,7 @@ const App: React.FC = () => {
 
         return res.json();
       })
-      .then(user => {
+      .then((user) => {
         console.log("Auto /api/me user:", user);
         setProfile(user);
 
@@ -115,18 +223,19 @@ const App: React.FC = () => {
 
         setLoading(false);
       })
-      .catch(err => {
+      .catch((err) => {
         console.error("Auto-login /api/me error:", err);
         setLoading(false);
       });
   }, []);
 
-  // ✅ הפעלה אוטומטית של מדריך בפעם הראשונה אחרי לוגין
+  // ✅ מדריך אוטומטי בפעם הראשונה – דף הבית (defaultSteps)
   useEffect(() => {
     if (!loggedIn) return;
     try {
       const seen = localStorage.getItem("ofek_onboarding_seen");
       if (!seen) {
+        setTourStepsOverride(undefined); // בית – defaultSteps
         setShowTour(true);
       }
     } catch {}
@@ -169,7 +278,7 @@ const App: React.FC = () => {
     setNotifications(unseen);
   };
 
-  // ✅ סיום מדריך
+  // ✅ נקרא כשמדריך כלשהו נגמר (מרכזי, פרופיל, יחידה – כולם עוברים מכאן)
   const handleTourFinish = () => {
     try {
       localStorage.setItem("ofek_onboarding_seen", "true");
@@ -177,33 +286,101 @@ const App: React.FC = () => {
     setShowTour(false);
   };
 
-  const handleStartTour = () => {
-    try {
-      localStorage.removeItem("ofek_onboarding_seen");
-    } catch {}
-    setShowTour(false); // קודם כל false
-    setTimeout(() => setShowTour(true), 100); // ואז true אחרי רגע
+  // פונקציה קטנה שמאתחלת ומריצה את המדריך עם ה-steps שנבחרו
+  const startTourWithSteps = (steps?: Step[]) => {
+    setTourStepsOverride(steps);      // יכול להיות undefined -> default
+    setShowTour(false);              // reset
+    setTimeout(() => setShowTour(true), 0);
   };
+
+  // ✅ כפתור "מדריך" ב־Sidebar – הכול דרך OnboardingTour
+const handleStartTour = () => {
+  if (typeof window !== "undefined") {
+    const anyWin = window as any;
+
+    if (showBookPage && typeof anyWin.onStartTourBook === "function") {
+      anyWin.onStartTourBook();
+      return;
+    }
+
+    if (
+      showProfessionalBookPage &&
+      typeof anyWin.onStartTourProfessional === "function"
+    ) {
+      anyWin.onStartTourProfessional();
+      return;
+    }
+
+    if (
+      showUnitProfilesPage &&
+      typeof (window as any).onStartTourStats === "function"
+    ) {
+      (window as any).onStartTourStats();
+      return;
+    }
+  }
+
+  // ✅ אם אני על דף הבית (StartPage) ומדובר באדמין/מפקד – נריץ adminSteps
+  const isOnHome =
+    !showProfilePage &&
+    !showUnitProfilesPage &&
+    !showArticlesManagement &&
+    !showBookPage &&
+    !showProfessionalBookPage &&
+    (loggedIn || showStartPage);
+
+  if (
+    isOnHome &&
+    (profile?.role === "admin" || profile?.role === "commander")
+  ) {
+    startTourWithSteps(adminSteps);
+    return;
+  }
+
+  // 2. אם אני על פרופיל – מדריך פרופיל
+  if (showProfilePage && profile) {
+    startTourWithSteps(profileSteps);
+    return;
+  }
+
+  // 3. אם אני על חיילי היחידה – מדריך יחידה
+  if (showUnitProfilesPage && profile?.unitId) {
+    startTourWithSteps(unitProfilesSteps);
+    return;
+  }
+
+  // 4. ברירת מחדל – מדריך הבית הרגיל (defaultSteps)
+  try {
+    localStorage.removeItem("ofek_onboarding_seen");
+  } catch {}
+  startTourWithSteps(undefined);
+};
 
   if (loading) {
     return (
-      <div style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center"
-      }}>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתוני משתמש...</div>
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 24,
-            border: "4px solid #eee",
-            borderTopColor: "#3498db",
-            animation: "spin 1s linear infinite",
-            margin: "0 auto"
-          }} />
+          <div style={{ fontSize: 20, marginBottom: 12 }}>
+            טוען נתוני משתמש...
+          </div>
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              border: "4px solid #eee",
+              borderTopColor: "#3498db",
+              animation: "spin 1s linear infinite",
+              margin: "0 auto",
+            }}
+          />
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       </div>
@@ -212,24 +389,37 @@ const App: React.FC = () => {
 
   return (
     <>
-      {/* ✅ המדריך – תמיד קיים, רץ רק כש-showTour true */}
-      <OnboardingTour run={showTour} onFinish={handleTourFinish} />
+      {/* ✅ מדריך מרכזי – כל המדריכים דרך הקומפוננטה הזאת */}
+      <OnboardingTour
+        run={showTour}
+        onFinish={handleTourFinish}
+        steps={tourStepsOverride}
+      />
 
       {showChecklist ? (
         <ChecklistPage onClose={() => setShowChecklist(false)} />
       ) : (
         <>
-          {(loggedIn || showProfilePage || showUnitProfilesPage || showArticlesManagement || showBookPage || showProfessionalBookPage) && (
+          {(loggedIn ||
+            showProfilePage ||
+            showUnitProfilesPage ||
+            showArticlesManagement ||
+            showBookPage ||
+            showProfessionalBookPage) && (
             <Sidebar
               onLogout={handleLogout}
               onShowProfile={() => {
                 setShowProfilePage(true);
                 setShowUnitProfilesPage(false);
                 fetch("/api/me", {
-                  headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+                  headers: {
+                    Authorization: `Bearer ${localStorage.getItem(
+                      "token"
+                    )}`,
+                  },
                 })
-                  .then(res => res.json())
-                  .then(data => setProfile(data));
+                  .then((res) => res.json())
+                  .then((data) => setProfile(data));
               }}
               onGoHome={() => {
                 setShowStartPage(true);
@@ -247,11 +437,15 @@ const App: React.FC = () => {
                     }
                   : undefined
               }
-              onShowArticles={profile?.role === "admin" ? () => {
-                setShowArticlesManagement(true);
-                setShowProfilePage(false);
-                setShowUnitProfilesPage(false);
-              } : undefined}
+              onShowArticles={
+                profile?.role === "admin"
+                  ? () => {
+                      setShowArticlesManagement(true);
+                      setShowProfilePage(false);
+                      setShowUnitProfilesPage(false);
+                    }
+                  : undefined
+              }
               onShowBookPage={() => {
                 setShowBookPage(true);
                 setShowProfessionalBookPage(false);
@@ -273,7 +467,7 @@ const App: React.FC = () => {
               onShowNotifications={() => setShowNotificationsModal(true)}
               isAdmin={profile?.role === "admin"}
               isCommander={profile?.role === "commander"}
-              onStartTour={handleStartTour} // ✅ כפתור מדריך גם מה־Sidebar הראשי
+              onStartTour={handleStartTour} // 👈 סימן השאלה – הכול עובר דרך הפונקציה הזאת
             />
           )}
 
@@ -293,11 +487,15 @@ const App: React.FC = () => {
                   setShowUnitProfilesPage(true);
                 }}
                 onLogout={handleLogout}
-                onShowArticles={profile?.role === "admin" ? () => {
-                  setShowArticlesManagement(true);
-                  setShowProfilePage(false);
-                  setShowUnitProfilesPage(false);
-                } : undefined}
+                onShowArticles={
+                  profile?.role === "admin"
+                    ? () => {
+                        setShowArticlesManagement(true);
+                        setShowProfilePage(false);
+                        setShowUnitProfilesPage(false);
+                      }
+                    : undefined
+                }
                 onShowBookPage={() => {
                   setShowBookPage(true);
                   setShowProfessionalBookPage(false);
@@ -339,11 +537,15 @@ const App: React.FC = () => {
                   setShowUnitProfilesPage(true);
                 }}
                 onLogout={handleLogout}
-                onShowArticles={profile?.role === "admin" ? () => {
-                  setShowArticlesManagement(true);
-                  setShowProfilePage(false);
-                  setShowUnitProfilesPage(false);
-                } : undefined}
+                onShowArticles={
+                  profile?.role === "admin"
+                    ? () => {
+                        setShowArticlesManagement(true);
+                        setShowProfilePage(false);
+                        setShowUnitProfilesPage(false);
+                      }
+                    : undefined
+                }
                 onShowBookPage={() => {
                   setShowBookPage(true);
                   setShowProfessionalBookPage(false);
@@ -365,7 +567,7 @@ const App: React.FC = () => {
                 onShowNotifications={() => setShowNotificationsModal(true)}
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
-                onStartTour={handleStartTour} // ✅ גם פה
+                onStartTour={handleStartTour}
               />
               <BookPagemiktzohi />
             </>
@@ -376,7 +578,10 @@ const App: React.FC = () => {
               onLogout={handleLogout}
             />
           ) : showUnitProfilesPage && profile?.unitId ? (
-            <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
+            <UnitProfilesPage
+              unitId={profile.unitId}
+              isAdmin={profile?.role === "admin"}
+            />
           ) : showArticlesManagement && profile?.role === "admin" ? (
             <ArticlesManagement />
           ) : showMotivationForm ? (
@@ -390,24 +595,23 @@ const App: React.FC = () => {
                 displayName={profile?.displayName ?? ""}
                 onLogout={handleLogout}
                 onShowProfile={() => setShowProfilePage(true)}
-                gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
+                gender={profile?.gender === "זכר" || profile?.gender === "נקבה"
+                  ? profile.gender
+                  : "זכר"}
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
-                onShowUnitProfiles={
-                  profile?.role === "commander" || profile?.role === "admin"
-                    ? () => {
-                        setShowUnitProfilesPage(true);
-                        setShowProfilePage(false);
-                      }
-                    : undefined
-                }
+                onShowUnitProfiles={profile?.role === "commander" || profile?.role === "admin"
+                  ? () => {
+                    setShowUnitProfilesPage(true);
+                    setShowProfilePage(false);
+                  }
+                  : undefined}
                 onShowBookPage={() => setShowBookPage(true)}
                 onShowNotifications={() => setShowNotificationsModal(true)}
                 onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
                 notificationCount={notifications.length}
                 onShowChecklist={() => setShowChecklist(true)}
-                onStartTour={handleStartTour}
-              />
+                onStartTour={handleStartTour} tourSteps={[]}              />
             </>
           ) : (
             <>
@@ -422,13 +626,16 @@ const App: React.FC = () => {
                     .then((res) => res.json())
                     .then((user) => {
                       setProfile(user);
-                      if (user.role === "soldier" && !user.motivationCompleted) {
+                      if (
+                        user.role === "soldier" &&
+                        !user.motivationCompleted
+                      ) {
                         setShowMotivationForm(true);
                       } else {
                         setLoggedIn(true);
                       }
                     })
-                    .catch(err => {
+                    .catch((err) => {
                       console.error("Login /api/me error:", err);
                     });
                 }}

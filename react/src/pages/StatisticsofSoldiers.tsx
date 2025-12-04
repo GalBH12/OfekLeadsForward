@@ -1,5 +1,17 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,} from "recharts";
+import OnboardingTour from "../lib/OnboardingTour";
+import {
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
 import { ResponsiveContainer } from "recharts";
 import "../styles/StatisticsofSoldiers.css";
 
@@ -43,6 +55,7 @@ interface StatisticsofSoldiersProps {
   currentUser: { isAdmin: boolean; unit: string };
   episodesProfessional: Episode[];
   episodesMikrahot: Episode[];
+  onStartTour?: () => void;
 }
 
 // פונקציות עזר
@@ -54,6 +67,34 @@ const calcTotal = (soldier: SoldierStats) => {
   return avg(allScores);
 };
 
+const steps = [
+  {
+    target: "#soldiers-stats-tab-btn",
+    content: "כאן תוכל לעבור בין נתוני החיילים לחיילי היחידה.",
+    placement: "bottom" as const
+  },
+  {
+    target: "#soldiers-stats-root",
+    content: "זהו דף נתוני החיילים. כאן תוכל לראות את כל המידע על היחידה.",
+    placement: "bottom" as const
+  },
+  {
+    target: "#soldiers-stats-search",
+    content: "כאן אפשר לחפש חייל לפי שם או מסגרת.",
+    placement: "bottom" as const
+  },
+  {
+    target: "#soldiers-stats-graphs",
+    content: "כאן תראה סקירה גרפית של מצב החיילים.",
+    placement: "bottom" as const
+  },
+  {
+    target: "#soldiers-stats-table",
+    content: "כאן תראה טבלת פירוט מלאה לכל חייל.",
+    placement: "top" as const
+  }
+];
+
 const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   currentUser,
   episodesProfessional,
@@ -63,6 +104,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   const [stats, setStats] = useState<SoldierStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [showTour, setShowTour] = useState(false);
 
   // אפקט טעינת נתונים
   useEffect(() => {
@@ -72,20 +114,24 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     const cacheKey = `soldierStats_${currentUser.unit}`;
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
-      try { setStats(JSON.parse(cached)); } catch {}
+      try {
+        setStats(JSON.parse(cached));
+      } catch {}
     }
 
     (async () => {
       try {
         const token = localStorage.getItem("token");
         const res = await fetch("/api/stats/soldiers", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) return;
         const data = await res.json();
         if (!mounted) return;
         setStats(data);
-        try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(data));
+        } catch {}
       } catch (err) {
         // אפשר להציג הודעת שגיאה אם צריך
       } finally {
@@ -93,8 +139,30 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
       }
     })();
 
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [currentUser.unit]);
+
+  useEffect(() => {
+    // הפעלה אוטומטית בפעם הראשונה
+    const seen = localStorage.getItem("onboarding_seen_stats");
+    if (!seen) {
+      setShowTour(true);
+      localStorage.setItem("onboarding_seen_stats", "true");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      (window as any).onStartTourStats = () => setShowTour(true);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        (window as any).onStartTourStats = undefined;
+      }
+    };
+  }, []);
 
   // משתנים מחושבים
   const visibleSoldiers = useMemo(
@@ -128,30 +196,30 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   const sortedUnits = useMemo(() => Object.keys(grouped).sort(), [grouped]);
 
   // Pie: ספורט
-  const sportPassed = stats.filter(
+  const sportPassed = visibleSoldiers.filter(
     (s) => s.sportsScores.length && Math.max(...s.sportsScores) >= PASS_GRADE
   ).length;
-  const sportFailed = stats.length - sportPassed;
+  const sportFailed = visibleSoldiers.length - sportPassed;
   const sportPieData = [
     { name: "עברו ספורט", value: sportPassed },
     { name: "לא עברו ספורט", value: sportFailed },
   ];
 
   // Pie: רף כולל
-  const totalPassed = stats.filter(
+  const totalPassed = visibleSoldiers.filter(
     (s) =>
       calcTotal(s) >= PASS_GRADE &&
       s.sportsScores.length &&
       Math.max(...s.sportsScores) >= PASS_GRADE
   ).length;
-  const totalFailed = stats.length - totalPassed;
+  const totalFailed = visibleSoldiers.length - totalPassed;
   const passPieData = [
     { name: "עברו רף", value: totalPassed },
     { name: "לא עברו רף", value: totalFailed },
   ];
 
   // Bar: ממוצעים
-  const barData = stats.map((s) => ({
+  const barData = visibleSoldiers.map((s) => ({
     name: s.name,
     מקראות: Number(avg(s.mikraotScores).toFixed(1)),
     מקצועיים: Number(avg(s.professionalScores).toFixed(1)),
@@ -160,12 +228,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
 
   // בר מקצועית
   const bookletReadBarData = episodesProfessional.map((ep, idx) => {
-    const read = stats.filter((s) =>
-      s.booklets.some(
-        (b) => String(b.id) === String(ep.id) && b.watched
-      )
+    const read = visibleSoldiers.filter((s) =>
+      s.booklets.some((b) => String(b.id) === String(ep.id) && b.watched)
     ).length;
-    const unread = stats.length - read;
+    const unread = visibleSoldiers.length - read;
     return {
       name: `פרק ${idx + 1}`,
       קראו: read,
@@ -175,12 +241,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
 
   // בר מקראות ישראל
   const mikrahotReadBarData = episodesMikrahot.map((ep, idx) => {
-    const read = stats.filter((s) =>
-      s.mikraotBooklets.some(
-        (b) => String(b.id) === String(ep.id) && b.watched
-      )
+    const read = visibleSoldiers.filter((s) =>
+      s.mikraotBooklets.some((b) => String(b.id) === String(ep.id) && b.watched)
     ).length;
-    const unread = stats.length - read;
+    const unread = visibleSoldiers.length - read;
     return {
       name: `פרק ${idx + 1}`,
       צפו: read,
@@ -189,19 +253,22 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   });
 
   // רנדר
-  if (loading) return (
-    <div className="soldiersStatsLoadingOverlay">
-      <div className="soldiersStatsLoadingCenter">
-        <div className="soldiersStatsLoadingText">טוען נתונים...</div>
-        <div className="soldiersStatsLoadingSpinner" />
+  if (loading)
+    return (
+      <div className="soldiersStatsLoadingOverlay">
+        <div className="soldiersStatsLoadingCenter">
+          <div className="soldiersStatsLoadingText">טוען נתונים...</div>
+          <div className="soldiersStatsLoadingSpinner" />
+        </div>
       </div>
-    </div>
-  );
+    );
 
   return (
-    <div>
+    // 👇 שורש לעמוד הנתונים – נשתמש בו ב-steps
+    <div id="soldiers-stats-root">
+      <OnboardingTour run={showTour} onFinish={() => setShowTour(false)} steps={steps} />
       {/* חיפוש חיילים */}
-      <div className="soldiersStatsSearchRow">
+      <div className="soldiersStatsSearchRow" id="soldiers-stats-search">
         <input
           type="text"
           placeholder="חפש לפי שם או מסגרת"
@@ -213,10 +280,11 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
 
       {/* סקירה גרפית */}
       {!search && (
-        <div className="soldiersStatsGraphSection">
-          <h2 className="soldiersStatsGraphTitle">
-            סקירה גרפית
-          </h2>
+        <div
+          className="soldiersStatsGraphSection"
+          id="soldiers-stats-graphs"
+        >
+          <h2 className="soldiersStatsGraphTitle">סקירה גרפית</h2>
 
           {/* 1. חוברות מקצועית */}
           <div className="soldiersStatsBarSection">
@@ -334,7 +402,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                     label
                   >
                     {sportPieData.map((_, idx) => (
-                      <Cell key={`cell-${idx}`} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                      <Cell
+                        key={`cell-${idx}`}
+                        fill={PIE_COLORS[idx % PIE_COLORS.length]}
+                      />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -357,7 +428,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                     label
                   >
                     {passPieData.map((_, idx) => (
-                      <Cell key={`cell-pass-${idx}`} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                      <Cell
+                        key={`cell-pass-${idx}`}
+                        fill={PIE_COLORS[idx % PIE_COLORS.length]}
+                      />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -368,7 +442,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
           </div>
 
           {/* 5. ממוצע ציונים */}
-          <div className="soldiersStatsBarSection" style={{ maxWidth: 900, marginTop: 40 }}>
+          <div
+            className="soldiersStatsBarSection"
+            style={{ maxWidth: 900, marginTop: 40 }}
+          >
             <h4 className="soldiersStatsBarTitle">
               ממוצע מקראות, מקצועיים וציון כולל
             </h4>
@@ -399,209 +476,229 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
       )}
 
       {/* טבלת נתוני החיילים */}
-      <h2 className="soldiersStatsTableTitle">
-        נתוני החיילים
-      </h2>
-      {sortedUnits.map((unit) => (
-        <div key={unit} className="soldiersStatsUnitSection">
-          <h3 className="soldiersStatsUnitTitle">{unit}</h3>
-          <div className="soldiersStatsTableWrap">
-            <table className="soldiersStatsTable">
-              <thead>
-                <tr className="soldiersStatsTableHeadRow">
-                  {[
-                    "שם",
-                    "חוברות מקצועית",
-                    "חוברות מקראות ישראל",
-                    "מבחני ספורט",
-                    "מבחני מקראות",
-                    "מבחנים מקצועיים",
-                    "ציון כולל",
-                    "עבר רף?",
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className={`soldiersStatsTableHeadCell${h === "שם" ? " name" : ""}`}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {grouped[unit].map((soldier, index) => {
-                  const total = calcTotal(soldier);
-                  return (
-                    <tr
-                      key={soldier.id}
-                      className={`soldiersStatsTableRow ${index % 2 ? "even" : "odd"}`}
-                    >
-                      <td className="soldiersStatsTableCell name">{soldier.name}</td>
-                      {/* חוברות מקצועית */}
-                      <td className="soldiersStatsTableCell">
-                        {episodesProfessional.length === 0 && (
-                          <div className="soldiersStatsBookletError">
-                            לא הוגדרו חוברות מקצועיות
-                          </div>
-                        )}
-                        {episodesProfessional.map((ep) => {
-                          const booklet = soldier.booklets.find(
-                            (bookletItem) => String(bookletItem.id) === String(ep.id)
-                          );
-                          return (
-                            <div key={ep.id} className="soldiersStatsBookletStatus">
-                              <div className="soldiersStatsBookletTitle">
-                                {ep.title || ep.name}
-                              </div>
-                              <div>
-                                קרא:{" "}
-                                {booklet?.watched
-                                  ? "✔️"
-                                  : "❌"}
-                              </div>
-                              <div>
-                                שאלון:{" "}
-                                {booklet?.quizAnswered
-                                  ? "✔️"
-                                  : "❌"}
-                              </div>
+      <h2 className="soldiersStatsTableTitle">נתוני החיילים</h2>
+
+      <div id="soldiers-stats-table">
+        {sortedUnits.map((unit) => (
+          <div key={unit} className="soldiersStatsUnitSection">
+            <h3 className="soldiersStatsUnitTitle">{unit}</h3>
+            <div className="soldiersStatsTableWrap">
+              <table className="soldiersStatsTable">
+                <thead>
+                  <tr className="soldiersStatsTableHeadRow">
+                    {[
+                      "שם",
+                      "חוברות מקצועית",
+                      "חוברות מקראות ישראל",
+                      "מבחני ספורט",
+                      "מבחני מקראות",
+                      "מבחנים מקצועיים",
+                      "ציון כולל",
+                      "עבר רף?",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className={`soldiersStatsTableHeadCell${
+                          h === "שם" ? " name" : ""
+                        }`}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {grouped[unit].map((soldier, index) => {
+                    const total = calcTotal(soldier);
+                    return (
+                      <tr
+                        key={soldier.id}
+                        className={`soldiersStatsTableRow ${
+                          index % 2 ? "even" : "odd"
+                        }`}
+                      >
+                        <td className="soldiersStatsTableCell name">
+                          {soldier.name}
+                        </td>
+                        {/* חוברות מקצועית */}
+                        <td className="soldiersStatsTableCell">
+                          {episodesProfessional.length === 0 && (
+                            <div className="soldiersStatsBookletError">
+                              לא הוגדרו חוברות מקצועיות
                             </div>
-                          );
-                        })}
-                      </td>
-                      {/* חוברות מקראות ישראל */}
-                      <td className="soldiersStatsTableCell">
-                        {episodesMikrahot.map((ep) => {
-                          const booklet = soldier.mikraotBooklets.find(
-                            (bookletItem) => String(bookletItem.id) === String(ep.id)
-                          );
-                          return (
-                            <div key={ep.id} className="soldiersStatsBookletStatus">
-                              <div className="soldiersStatsBookletTitle">
-                                {ep.name}
+                          )}
+                          {episodesProfessional.map((ep) => {
+                            const booklet = soldier.booklets.find(
+                              (bookletItem) =>
+                                String(bookletItem.id) === String(ep.id)
+                            );
+                            return (
+                              <div
+                                key={ep.id}
+                                className="soldiersStatsBookletStatus"
+                              >
+                                <div className="soldiersStatsBookletTitle">
+                                  {ep.title || ep.name}
+                                </div>
+                                <div>
+                                  קרא:{" "}
+                                  {booklet?.watched ? "✔️" : "❌"}
+                                </div>
+                                <div>
+                                  שאלון:{" "}
+                                  {booklet?.quizAnswered ? "✔️" : "❌"}
+                                </div>
                               </div>
-                              <div>
-                                צפייה:{" "}
-                                {booklet?.watched
-                                  ? "✔️"
-                                  : "❌"}
+                            );
+                          })}
+                        </td>
+                        {/* חוברות מקראות ישראל */}
+                        <td className="soldiersStatsTableCell">
+                          {episodesMikrahot.map((ep) => {
+                            const booklet = soldier.mikraotBooklets.find(
+                              (bookletItem) =>
+                                String(bookletItem.id) === String(ep.id)
+                            );
+                            return (
+                              <div
+                                key={ep.id}
+                                className="soldiersStatsBookletStatus"
+                              >
+                                <div className="soldiersStatsBookletTitle">
+                                  {ep.name}
+                                </div>
+                                <div>
+                                  צפייה:{" "}
+                                  {booklet?.watched ? "✔️" : "❌"}
+                                </div>
+                                <div>
+                                  שאלון:{" "}
+                                  {booklet?.quizAnswered ? "✔️" : "❌"}
+                                </div>
                               </div>
-                              <div>
-                                שאלון:{" "}
-                                {booklet?.quizAnswered
-                                  ? "✔️"
-                                  : "❌"}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </td>
-                      {/* ספורט */}
-                      <td className={`soldiersStatsTableCell ${soldier.sportsScores.length ? (Math.max(...soldier.sportsScores) >= PASS_GRADE ? "soldiersStatsSportPassed" : "soldiersStatsSportFailed") : ""}`}>
-                        {soldier.sportsScores.length ? (
-                          Math.max(...soldier.sportsScores) >= PASS_GRADE ? (
-                            <span>עבר</span>
-                          ) : (
-                            <span>לא עבר</span>
-                          )
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      {/* מקראות */}
-                      <td className="soldiersStatsTableCell">
-                        הציון הכי טוב:{" "}
-                        {soldier.mikraotScores.length
-                          ? Math.max(...soldier.mikraotScores)
-                          : "-"}
-                        <br />
-                        ממוצע כולל:{" "}
-                        {soldier.mikraotScores.length
-                          ? avg(soldier.mikraotScores).toFixed(1)
-                          : "-"}
-                        <br />
-                        מספר מבחנים:{" "}
-                        {soldier.mikraotScores.length}
-                        <br />
-                        {soldier.mikraotTests && soldier.mikraotTests.length ? (
-                          <>
-                            תאריך אחרון:{" "}
-                            {new Date(
-                              Math.max(
-                                ...soldier.mikraotTests.map(
-                                  (testItem: any) =>
-                                    new Date(
-                                      testItem.createdAt ||
-                                        testItem.date
-                                    ).getTime()
-                                )
-                              )
-                            ).toLocaleDateString(
-                              "he-IL"
-                            )}
-                          </>
-                        ) : null}
-                      </td>
-                      {/* מקצועיים */}
-                      <td className="soldiersStatsTableCell">
-                        הציון הכי טוב:{" "}
-                        {soldier.professionalScores.length
-                          ? Math.max(
-                              ...soldier.professionalScores
+                            );
+                          })}
+                        </td>
+                        {/* ספורט */}
+                        <td
+                          className={`soldiersStatsTableCell ${
+                            soldier.sportsScores.length
+                              ? Math.max(...soldier.sportsScores) >= PASS_GRADE
+                                ? "soldiersStatsSportPassed"
+                                : "soldiersStatsSportFailed"
+                              : ""
+                          }`}
+                        >
+                          {soldier.sportsScores.length ? (
+                            Math.max(...soldier.sportsScores) >= PASS_GRADE ? (
+                              <span>עבר</span>
+                            ) : (
+                              <span>לא עבר</span>
                             )
-                          : "-"}
-                        <br />
-                        ממוצע כולל:{" "}
-                        {soldier.professionalScores.length
-                          ? avg(
-                              soldier.professionalScores
-                            ).toFixed(1)
-                          : "-"}
-                        <br />
-                        מספר מבחנים:{" "}
-                        {soldier.professionalScores.length}
-                        <br />
-                        {soldier.professionalTests &&
-                        soldier.professionalTests.length ? (
-                          <>
-                            תאריך אחרון:{" "}
-                            {new Date(
-                              Math.max(
-                                ...soldier.professionalTests.map(
-                                  (testItem: any) =>
-                                    new Date(
-                                      testItem.createdAt ||
-                                        testItem.date
-                                    ).getTime()
+                          ) : (
+                            "-"
+                          )}
+                        </td>
+                        {/* מקראות */}
+                        <td className="soldiersStatsTableCell">
+                          הציון הכי טוב:{" "}
+                          {soldier.mikraotScores.length
+                            ? Math.max(...soldier.mikraotScores)
+                            : "-"}
+                          <br />
+                          ממוצע כולל:{" "}
+                          {soldier.mikraotScores.length
+                            ? avg(soldier.mikraotScores).toFixed(1)
+                            : "-"}
+                          <br />
+                          מספר מבחנים:{" "}
+                          {soldier.mikraotScores.length}
+                          <br />
+                          {soldier.mikraotTests &&
+                          soldier.mikraotTests.length ? (
+                            <>
+                              תאריך אחרון:{" "}
+                              {new Date(
+                                Math.max(
+                                  ...soldier.mikraotTests.map(
+                                    (testItem: any) =>
+                                      new Date(
+                                        testItem.createdAt ||
+                                          testItem.date
+                                      ).getTime()
+                                  )
                                 )
-                              )
-                            ).toLocaleDateString(
-                              "he-IL"
-                            )}
-                          </>
-                        ) : null}
-                      </td>
-                      {/* ציון כולל + רף */}
-                      <td className="soldiersStatsTableCell soldiersStatsTotalCell">
-                        {total ? total.toFixed(1) : "-"}
-                      </td>
-                      <td className={`soldiersStatsTableCell ${total >= PASS_GRADE && soldier.sportsScores.length && Math.max(...soldier.sportsScores) >= PASS_GRADE ? "soldiersStatsTotalPassed" : "soldiersStatsTotalFailed"}`}>
-                        {total >= PASS_GRADE &&
-                        soldier.sportsScores.length &&
-                        Math.max(
-                          ...soldier.sportsScores
-                        ) >= PASS_GRADE
-                          ? "עבר"
-                          : "לא עבר"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              ).toLocaleDateString("he-IL")}
+                            </>
+                          ) : null}
+                        </td>
+                        {/* מקצועיים */}
+                        <td className="soldiersStatsTableCell">
+                          הציון הכי טוב:{" "}
+                          {soldier.professionalScores.length
+                            ? Math.max(...soldier.professionalScores)
+                            : "-"}
+                          <br />
+                          ממוצע כולל:{" "}
+                          {soldier.professionalScores.length
+                            ? avg(
+                                soldier.professionalScores
+                              ).toFixed(1)
+                            : "-"}
+                          <br />
+                          מספר מבחנים:{" "}
+                          {soldier.professionalScores.length}
+                          <br />
+                          {soldier.professionalTests &&
+                          soldier.professionalTests.length ? (
+                            <>
+                              תאריך אחרון:{" "}
+                              {new Date(
+                                Math.max(
+                                  ...soldier.professionalTests.map(
+                                    (testItem: any) =>
+                                      new Date(
+                                        testItem.createdAt ||
+                                          testItem.date
+                                      ).getTime()
+                                  )
+                                )
+                              ).toLocaleDateString("he-IL")}
+                            </>
+                          ) : null}
+                        </td>
+                        {/* ציון כולל + רף */}
+                        <td className="soldiersStatsTableCell soldiersStatsTotalCell">
+                          {total ? total.toFixed(1) : "-"}
+                        </td>
+                        <td
+                          className={`soldiersStatsTableCell ${
+                            total >= PASS_GRADE &&
+                            soldier.sportsScores.length &&
+                            Math.max(
+                              ...soldier.sportsScores
+                            ) >= PASS_GRADE
+                              ? "soldiersStatsTotalPassed"
+                              : "soldiersStatsTotalFailed"
+                          }`}
+                        >
+                          {total >= PASS_GRADE &&
+                          soldier.sportsScores.length &&
+                          Math.max(
+                            ...soldier.sportsScores
+                          ) >= PASS_GRADE
+                            ? "עבר"
+                            : "לא עבר"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 };
