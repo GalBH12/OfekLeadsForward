@@ -73,6 +73,103 @@ const defaultSteps: Step[] = [
   },
 ];
 
+// ⭐ steps למדריך של פרופיל
+const profileSteps: Step[] = [
+  {
+    target: "#user-profile-root",
+    content: 'זהו כרטיס הפרופיל האישי שלך באופ"ק.',
+  },
+  {
+    target: "#user-profile-name",
+    content: "כאן מופיע השם המלא שלך כפי שמופיע במערכת.",
+  },
+  {
+    target: "#user-profile-avatar",
+    content: "לחיצה כאן תאפשר לך להעלות או לשנות תמונת פרופיל.",
+  },
+  {
+    target: "#user-profile-basic-info",
+    content: "כאן תראה את כל הפרטים הבסיסיים: מסגרת, מגדר, דרגה ועוד.",
+  },
+  {
+    target: "#user-profile-docs",
+    content:
+      'כאן יופיעו מסמכים אישיים ("חו\"דים, ראיונות) אם הועלו עבורך.',
+  },
+  {
+    target: "#user-profile-logout",
+    content: "וכאן אפשר להתנתק מהמערכת בצורה בטוחה.",
+  },
+];
+
+// ⭐ steps למדריך של חיילי היחידה / נתוני החיילים
+const unitProfilesSteps: Step[] = [
+  {
+    target: "#ofek-header-bar",
+    content: "ברוך הבא! כאן תוכל לנהל את חיילי היחידה שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#unit-profiles-root",
+    content:
+      "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
+  },
+  {
+    target: ".unitProfilesTabsRow",
+    content: "כאן ניתן לעבור בין חיילי היחידה לבין נתוני החיילים.",
+  },
+  {
+    target: ".unitProfilesSearchInput",
+    content: "כאן אפשר לחפש חייל לפי שם או מסגרת (למפקדים/מנהלים).",
+  },
+  {
+    target: ".unitProfilesSoldiersGrid",
+    content: "כאן תראה את כרטיסי החיילים. לחיצה על חייל תפתח פרופיל מורחב.",
+  },
+];
+
+// ⭐ steps למדריך של מנהלים / מפקדים
+const adminSteps: Step[] = [
+  {
+    target: "#ofek-header-bar",
+    content:
+      "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#ofek-articles-section",
+    content:
+      "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
+    placement: "bottom",
+  },
+  {
+    target: "#ofek-important-section",
+    content:
+      "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-unit-profiles",
+    content: "כאן תוכל לצפות ולנהל את חיילי היחידה/המסגרת שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-profile",
+    content: "פרופיל אישי – כאן תוכל לצפות ולערוך את תמונת הפרופיל שלך.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-home",
+    content: "דף הבית – חזרה למסך הראשי.",
+    placement: "top",
+  },
+  {
+    target: "#ofek-btn-tour-footer",
+    content: "תוכל להפעיל את המדריך בכל עת מכאן.",
+    placement: "top",
+  },
+];
+
 const OnboardingTour: React.FC<OnboardingTourProps> = ({ run, onFinish, steps }) => {
   const effectiveSteps = steps && steps.length ? steps : defaultSteps;
 
@@ -165,3 +262,4 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ run, onFinish, steps })
 };
 
 export default OnboardingTour;
+export { adminSteps, profileSteps, unitProfilesSteps };

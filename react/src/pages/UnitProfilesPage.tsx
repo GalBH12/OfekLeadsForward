@@ -1,9 +1,5 @@
 import React, {
-  useEffect,
-  useState,
-  useMemo,
-  useCallback,
-} from "react";
+  useEffect, useState, useMemo, useCallback} from "react";
 import type { DocEntry, Soldier } from "../types";
 import SoldierCard from "../components/SoldierCard";
 import SoldierModal from "../components/SoldierModal";

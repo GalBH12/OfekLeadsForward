@@ -9,7 +9,7 @@ import ProfessionalIndexPage from "./ProfessionalIndexPage";
 import MikrahotQuizPage from "./MikrahotQuizPage";
 import MikrahotIndexPage from "./MikrahotIndexPage";
 import Joyride, { type Step } from "react-joyride";
-import FeedPage from "./FeedPage"; // 👈 חדש – עמוד הפיד
+import FeedPage from "./FeedPage";
 
 interface StartPageProps {
   displayName: string;
@@ -89,7 +89,7 @@ export default function StartPage({
   const [popupImage, setPopupImage] = useState<string | null>(null);
 
   function onGoHome(): void {
-    setActivePage("home"); // 👈 חוזר לדף הבית
+    setActivePage("home");
     setShowSportTest(false);
     setShowProfessionalTest(false);
     setShowTheoryTest(false);
@@ -184,7 +184,7 @@ export default function StartPage({
               <section
                 className="grid2"
                 aria-labelledby="more-features-title"
-                id="ofek-tests-section" // ✅ Joyride
+                id="ofek-tests-section"
               >
                 <h2
                   className="section-title fullWidthTitle"
