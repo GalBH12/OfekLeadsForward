@@ -1,7 +1,7 @@
 // server/config/db.js
 import mongoose from "mongoose";
 
-let isConnected = false; // 👈 למנוע חיבור כפול בכל בקשה
+let isConnected = false;
 
 export async function connectDB(MONGO_URI) {
   if (isConnected) {
