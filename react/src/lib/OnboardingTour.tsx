@@ -52,13 +52,18 @@ const defaultSteps: Step[] = [
     placement: "top" as Placement
   },
   {
+    target: "#ofek-btn-profile",
+    content: "כאן תוכל לגשת לפרופיל האישי שלך.",
+    placement: "top" as Placement
+  },
+  {
     target: "#ofek-btn-home",
     content: "זהו כפתור הבית – חזרה לדף הראשי.",
     placement: "top" as Placement
   },
-  {
-    target: "#ofek-btn-profile",
-    content: "כאן תוכל לגשת לפרופיל האישי שלך.",
+    {
+    target: "#ofek-btn-unit-feed",
+    content: "כאן תוכל להיכנס לפיד היחידה – לראות ולשתף פוסטים עם המפקדים שלך כדי לקבל פידבק על העבודה שלך.",
     placement: "top" as Placement
   },
   {
