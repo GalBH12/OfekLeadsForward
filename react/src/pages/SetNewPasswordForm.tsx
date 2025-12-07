@@ -1,3 +1,14 @@
+/**
+ * SetNewPasswordForm Component
+ * -----------------------------------------------------
+ * Renders the form for setting a new password after receiving a reset code.
+ * Collects the user's email, reset code, and new password.
+ * Validates password length before submission.
+ * Sends a request to the API to reset the password using the provided code.
+ * Manages loading, error, and success states during the process.
+ * Displays feedback messages and supports navigation back to the login page.
+ */
+
 import React, { useState } from "react";
 import "../styles/RegisterForm.css";
 
@@ -14,7 +25,7 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Handle form submission
+  // Handles form submission and sends password reset request
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -50,6 +61,10 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
     }
   };
 
+  /**
+   * Renders the set new password form UI, including input fields,
+   * loading indicator, feedback messages, and submit button.
+   */
   return (
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>

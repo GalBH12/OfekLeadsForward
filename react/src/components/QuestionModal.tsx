@@ -1,3 +1,11 @@
+/**
+ * QuestionsModal Component
+ * -----------------------------------------------------
+ * Displays a modal quiz for a given episode and category.
+ * Handles question navigation, answer selection, result feedback, and quiz completion.
+ * Updates user progress on the server when the quiz is finished.
+ */
+
 import { useState, useEffect } from "react";
 import { episodesProfessional } from "../data/miktzohiEpisodes";
 import { episodesMikrahot } from "../data/mikrahotEpisodes";
@@ -14,6 +22,7 @@ function QuestionsModal({
   episodeId: number | string;
   category: string;
 }) {
+  // Locks body scroll while modal is open
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -22,12 +31,21 @@ function QuestionsModal({
     };
   }, []);
 
+  // State for current question index
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  // State for selected option index
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(null);
+  // State for showing result feedback
   const [showResult, setShowResult] = useState(false);
+  // State for user answers for all questions
   const [userAnswers, setUserAnswers] = useState<(number | null)[]>(Array(questions.length).fill(null));
+  // State for quiz completion
   const [quizFinished, setQuizFinished] = useState(false);
 
+  /**
+   * Advances to the next question after showing result feedback.
+   * Updates user answers and resets selection state.
+   */
   useEffect(() => {
     if (showResult && currentQuestionIndex < questions.length - 1) {
       const timeout = setTimeout(() => {
@@ -44,6 +62,10 @@ function QuestionsModal({
     }
   }, [showResult, currentQuestionIndex, questions.length, selectedOptionIndex]);
 
+  /**
+   * Marks the quiz as answered for the current episode and category.
+   * Sends progress update to the server.
+   */
   const markQuizAnswered = async () => {
     const token = localStorage.getItem("token");
     if (!token || !episodeId) return;
@@ -72,6 +94,9 @@ function QuestionsModal({
     } catch {}
   };
 
+  /**
+   * Renders a message if there are no questions for the episode.
+   */
   if (!questions || questions.length === 0) {
     return (
       <div className="questionsModalOverlay">
@@ -85,6 +110,10 @@ function QuestionsModal({
     );
   }
 
+  /**
+   * Renders the quiz results and feedback after completion.
+   * Displays score and incorrect answers.
+   */
   if (quizFinished) {
     const wrongAnswers = questions
       .map((question, index) => ({
@@ -145,8 +174,13 @@ function QuestionsModal({
     );
   }
 
+  // Current question object
   const currentQuestion = questions[currentQuestionIndex];
 
+  /**
+   * Renders the current question, options, and feedback.
+   * Handles answer selection and navigation between questions.
+   */
   return (
     <div className="questionsModalOverlay">
       <div className="questionsModalBox">

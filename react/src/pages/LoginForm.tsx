@@ -1,3 +1,14 @@
+/**
+ * LoginForm Component
+ * -----------------------------------------------------
+ * Renders the login form for user authentication.
+ * Handles input for email/username and password, including password visibility toggle.
+ * Validates input using yup schema before submitting.
+ * Sends login request to the API and manages loading, error, and success states.
+ * Stores authentication token in localStorage on successful login.
+ * Supports navigation to registration and password reset via callbacks.
+ */
+
 import React, { useState } from "react";
 import * as yup from "yup";
 import "../styles/RegisterForm.css";
@@ -10,19 +21,26 @@ interface LoginFormProps {
 }
 
 const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword, onGoToRegister }) => {
+  // State for form fields
   const [form, setForm] = useState({
     emailOrUsername: "",
     password: ""
   });
+  // State for error message
   const [error, setError] = useState("");
+  // State for success message
   const [success, setSuccess] = useState("");
+  // State for loading indicator
   const [isLoading, setIsLoading] = useState(false);
+  // State for password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
 
+  // Handles input changes for form fields
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  // Validation schema for login form
   const schema = yup.object().shape({
     emailOrUsername: yup.string().required("יש להזין אימייל או שם משתמש"),
     password: yup
@@ -31,6 +49,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
       .required("יש להזין סיסמה")
   });
 
+  // Handles form submission and login logic
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -67,11 +86,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
         return;
       }
 
-      // ✅ שומרים את הטוקן
+      // Stores the authentication token in localStorage
       localStorage.setItem("token", data.token);
       setSuccess("התחברת בהצלחה!");
 
-      // ✅ פה מודיעים להורה "התחברתי" – והוא מעביר אותך ל-StartPage
+      // Calls the parent callback on successful login
       if (onLoginSuccess) {
         onLoginSuccess();
       }
@@ -82,6 +101,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
     }
   };
 
+  /**
+   * Renders the login form UI, including input fields, password toggle,
+   * loading indicator, error/success messages, and navigation links.
+   */
   return (
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>

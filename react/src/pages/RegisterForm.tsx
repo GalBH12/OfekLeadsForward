@@ -1,3 +1,16 @@
+/**
+ * RegisterForm Component
+ * -----------------------------------------------------
+ * Renders the registration form for new users.
+ * Collects user details including email, username, password, display name, unit, gender, and role.
+ * Handles input changes and validates required fields before submission.
+ * Performs basic email and password validation.
+ * Sends registration request to the API and manages loading, error, and success states.
+ * Stores authentication token in localStorage on successful registration.
+ * Supports navigation to login and triggers callbacks on registration or login success.
+ * Displays loading indicator and feedback messages during the registration process.
+ */
+
 import React, { useState, useEffect } from "react";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import "../styles/RegisterForm.css";
@@ -31,7 +44,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
   const [success, setSuccess] = useState("");
   // State for loading
   const [isLoading, setIsLoading] = useState(false);
+  // State for password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
+  // State for animated loading dots
   const [loadingDots, setLoadingDots] = useState(1);
 
   // Handle input field changes
@@ -95,19 +110,19 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
         return;
       }
 
-      // ✅ success – שמירת הטוקן
+      // Stores authentication token in localStorage on success
       if (data?.token) {
         localStorage.setItem("token", data.token);
       }
 
       setSuccess("נרשמת בהצלחה!");
 
-      // ✅ מנסים ישר להיכנס פנימה (App יעשה /api/me ויעדכן loggedIn/profile)
+      // Calls login success callback if provided
       if (onLoginSuccess) {
         onLoginSuccess();
       }
 
-      // ✅ מעבירים ל-AuthFlow את התפקיד (אם עדיין רלוונטי שם)
+      // Passes user role to parent on registration success
       setTimeout(() => onRegisterSuccess(data?.user?.role || ""), 1200);
     } catch (err) {
       console.error("Network/register error:", err);
@@ -117,6 +132,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
     }
   };
 
+  // Animates loading dots while loading
   useEffect(() => {
     if (!isLoading) return;
     const interval = setInterval(() => {
@@ -125,6 +141,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
     return () => clearInterval(interval);
   }, [isLoading]);
 
+  /**
+   * Renders the registration form UI, including input fields,
+   * password visibility toggle, gender and role selection,
+   * loading indicator, and feedback messages.
+   */
   return (
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>

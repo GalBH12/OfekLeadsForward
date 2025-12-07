@@ -1,4 +1,13 @@
-// src/lib/OnboardingTour.tsx
+/**
+ * OnboardingTour Component
+ * -----------------------------------------------------
+ * Provides an interactive onboarding tour using react-joyride.
+ * Displays step-by-step guidance for new users, commanders, and admins.
+ * Supports custom step lists for different contexts (default, profile, unit, admin).
+ * Handles tour completion and skip events via callback.
+ * Customizes tooltip and button styles for consistent UI.
+ */
+
 import React from "react";
 import Joyride, { type CallBackProps, STATUS, type Step } from "react-joyride";
 import type { Placement } from "react-joyride";
@@ -37,10 +46,10 @@ const defaultSteps: Step[] = [
     placement: "auto" as Placement
   },
   {
-  target: "#ofek-articles-section",
-  content: "כאן תוכל לראות כתבות חדשות שמפקדים מעלים. לחץ על כתבה כדי לקרוא אותה במלואה.",
-  placement: "top" as Placement
-},
+    target: "#ofek-articles-section",
+    content: "כאן תוכל לראות כתבות חדשות שמפקדים מעלים. לחץ על כתבה כדי לקרוא אותה במלואה.",
+    placement: "top" as Placement
+  },
   {
     target: "#ofek-tests-section",
     content: "זה אזור המבחנים – ספורט, מקצועי ומקראות.",
@@ -61,7 +70,7 @@ const defaultSteps: Step[] = [
     content: "זהו כפתור הבית – חזרה לדף הראשי.",
     placement: "top" as Placement
   },
-    {
+  {
     target: "#ofek-btn-unit-feed",
     content: "כאן תוכל להיכנס לפיד היחידה – לראות ולשתף פוסטים עם המפקדים שלך כדי לקבל פידבק על העבודה שלך.",
     placement: "top" as Placement
@@ -99,16 +108,15 @@ const profileSteps: Step[] = [
   },
   {
     target: "#user-profile-docs",
-    content:
-      'כאן יופיעו מסמכים אישיים ("חו\"דים, ראיונות) אם הועלו עבורך.',
+    content: 'כאן יופיעו מסמכים אישיים ("חו\"דים, ראיונות) אם הועלו עבורך.',
   },
   {
     target: "#user-profile-logout",
     content: "וכאן אפשר להתנתק מהמערכת בצורה בטוחה.",
   },
 ];
-    
-    // Steps for the unit profiles / soldiers data guide
+
+// Steps for the unit profiles / soldiers data guide
 const unitProfilesSteps: Step[] = [
   {
     target: "#ofek-header-bar",
@@ -117,8 +125,7 @@ const unitProfilesSteps: Step[] = [
   },
   {
     target: "#unit-profiles-root",
-    content:
-      "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
+    content: "כאן מפקדים ומנהלים יכולים לראות את חיילי המסגרת ולערוך חלק מנתוניהם.",
   },
   {
     target: ".unitProfilesTabsRow",
@@ -138,20 +145,17 @@ const unitProfilesSteps: Step[] = [
 const adminSteps: Step[] = [
   {
     target: "#ofek-header-bar",
-    content:
-      "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
+    content: "ברוך הבא! כמנהל/מפקד תוכל לערוך הודעות חשובות לכל היחידה/למסגרת שלך.",
     placement: "bottom",
   },
   {
     target: "#ofek-articles-section",
-    content:
-      "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
+    content: "כאן תוכל לערוך כתבות קיימות או להוסיף כתבה חדשה לכל החיילים ביחידה/במסגרת שלך.",
     placement: "bottom",
   },
   {
     target: "#ofek-important-section",
-    content:
-      "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
+    content: "כאן תוכל לערוך את ההודעות החשובות שתוצגנה לכל החיילים ביחידה/במסגרת שלך.",
     placement: "top",
   },
   {
@@ -177,8 +181,10 @@ const adminSteps: Step[] = [
 ];
 
 const OnboardingTour: React.FC<OnboardingTourProps> = ({ run, onFinish, steps }) => {
+  // Determines which steps to use for the tour
   const effectiveSteps = steps && steps.length ? steps : defaultSteps;
 
+  // Handles tour completion and skip events
   const handleCallback = (data: CallBackProps) => {
     const { status } = data;
     if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
@@ -186,6 +192,9 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ run, onFinish, steps })
     }
   };
 
+  /**
+   * Renders the Joyride tour component with custom styles and localization.
+   */
   return (
     <Joyride
       steps={effectiveSteps}
@@ -209,7 +218,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ run, onFinish, steps })
           textColor: "#222",
           backgroundColor: "#fff",
           overlayColor: "rgba(44, 62, 80, 0.3)",
-          width: "250px", // קטן יותר
+          width: "250px",
         },
         buttonClose: {
           color: "#fff",

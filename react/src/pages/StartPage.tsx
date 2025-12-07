@@ -1,3 +1,16 @@
+/**
+ * StartPage Component
+ * -----------------------------------------------------
+ * Main landing page for the application after user login.
+ * Displays the sidebar, articles, tests, and important messages.
+ * Handles navigation between the home page and the unit feed.
+ * Loads the user's unit ID from the server if not provided via props.
+ * Manages modal dialogs for sport, professional, and Mikrahot tests.
+ * Handles image popups for important messages.
+ * Cleans up quiz flags and manages body class for image popups.
+ * Passes all relevant props to the Sidebar and other child components.
+ */
+
 import React, { useEffect, useState } from "react";
 import "../styles/base.css";
 import "../styles/StartPage.css";
@@ -45,14 +58,15 @@ export default function StartPage({
   unitIdFromServer = null,
   onStartTour,
 }: StartPageProps) {
+  // State for user's unit ID (loaded from server if not provided)
   const [userUnitId, setUserUnitId] = useState<string | number | null>(
     unitIdFromServer
   );
 
-  // 👇 איזה עמוד מוצג: "home" / "unitFeed"
+  // State for active page: "home" or "unitFeed"
   const [activePage, setActivePage] = useState<"home" | "unitFeed">("home");
 
-  // טוען unitId רק אם לא הגיע מלמעלה
+  // Loads unitId from server if not provided via props
   useEffect(() => {
     if (unitIdFromServer != null) return;
 
@@ -81,12 +95,14 @@ export default function StartPage({
     };
   }, [unitIdFromServer]);
 
+  // State for modal dialogs and popups
   const [showSportTest, setShowSportTest] = useState(false);
   const [showProfessionalTest, setShowProfessionalTest] = useState(false);
   const [showTheoryTest, setShowTheoryTest] = useState(false);
   const [openMikrahot, setOpenMikrahot] = useState(false);
   const [popupImage, setPopupImage] = useState<string | null>(null);
 
+  // Navigates to the home page and resets modals
   function onGoHome(): void {
     setActivePage("home");
     setShowSportTest(false);
@@ -98,7 +114,7 @@ export default function StartPage({
     }
   }
 
-  // מעבר לפיד יחידה
+  // Navigates to the unit feed and resets modals
   function onShowFeedPage(): void {
     setActivePage("unitFeed");
     setShowSportTest(false);
@@ -110,13 +126,14 @@ export default function StartPage({
     }
   }
 
-  // ניקוי "דגל" של קוויז מקצועי
+  // Removes professional quiz flag on mount
   useEffect(() => {
     try {
       localStorage.removeItem("professional_quiz_open");
     } catch {}
   }, []);
 
+  // Adds/removes body class for image popup
   useEffect(() => {
     if (popupImage) {
       document.body.classList.add("popup-open");
@@ -125,6 +142,10 @@ export default function StartPage({
     }
   }, [popupImage]);
 
+  /**
+   * Renders the StartPage UI, including sidebar, articles, tests,
+   * important messages, modals, and unit feed.
+   */
   return (
     <div>
       <Sidebar
@@ -146,12 +167,11 @@ export default function StartPage({
         onShowFeedPage={onShowFeedPage}
       />
 
-      {/* דף הבית */}
+      {/* Home page content */}
       {activePage === "home" && (
         <>
-          {/* ✅ main עם id אם תרצה צעד כללי */}
           <main className="container" id="ofek-main">
-            {/* כתבות */}
+            {/* Articles section */}
             <section
               className="grid"
               aria-labelledby="features-title"
@@ -178,7 +198,7 @@ export default function StartPage({
               </article>
             </section>
 
-            {/* מבחנים (רק לחיילים, לא מפקדים/אדמין) */}
+            {/* Tests section (only for soldiers) */}
             {!isAdmin && !isCommander && (
               <section
                 className="grid2"
@@ -213,11 +233,11 @@ export default function StartPage({
               </section>
             )}
 
-            {/* הודעות חשובות */}
+            {/* Important messages section */}
             <section
               className="grid3"
               aria-labelledby="more-features-title-2"
-              id="ofek-important-section" // ✅ Joyride
+              id="ofek-important-section"
             >
               <h2
                 className="section-title fullWidthTitle"
@@ -237,12 +257,14 @@ export default function StartPage({
             </section>
           </main>
 
+          {/* Sport test modal */}
           {showSportTest && (
             <Modal onClose={() => setShowSportTest(false)}>
               <SportTest gender={gender} />
             </Modal>
           )}
 
+          {/* Professional test modal */}
           {showProfessionalTest && (
             <Modal onClose={() => setShowProfessionalTest(false)}>
               <ProfessionalIndexPage
@@ -251,13 +273,14 @@ export default function StartPage({
             </Modal>
           )}
 
+          {/* Mikrahot quiz modal */}
           {showTheoryTest && (
             <Modal onClose={() => setShowTheoryTest(false)}>
               <MikrahotQuizPage />
             </Modal>
           )}
 
-          {/* מקראות במסך מלא */}
+          {/* Mikrahot full screen modal */}
           {openMikrahot && (
             <div className="modalOverlay">
               <div
@@ -269,7 +292,7 @@ export default function StartPage({
             </div>
           )}
 
-          {/* פופאפ תמונה */}
+          {/* Image popup modal */}
           {popupImage && (
             <div
               className="popupImageOverlay"
@@ -292,7 +315,7 @@ export default function StartPage({
         </>
       )}
 
-      {/* פיד יחידה */}
+      {/* Unit feed page */}
       {activePage === "unitFeed" && (
         <>
           <Sidebar
@@ -323,6 +346,15 @@ export default function StartPage({
   );
 }
 
+/**
+ * ImportantMessageSection Component
+ * -----------------------------------------------------
+ * Displays the important message for the unit or admin.
+ * Loads the message and image from the API.
+ * Allows admins and commanders to edit the message, upload an image, and pin the message.
+ * Handles image preview and full screen popup.
+ * Provides controls for saving and canceling edits.
+ */
 function ImportantMessageSection({
   isAdmin,
   isCommander,
@@ -345,7 +377,7 @@ function ImportantMessageSection({
   const [pinActive, setPinActive] = useState(false);
   const [pinUntil, setPinUntil] = useState<string>("");
 
-  // טוען את ההודעה החשובה (GET /api/important-message)
+  // Loads the important message (GET /api/important-message)
   useEffect(() => {
     let cancelled = false;
 
@@ -355,7 +387,7 @@ function ImportantMessageSection({
         const headers: any = {};
         if (token) headers.Authorization = `Bearer ${token}`;
 
-        // שלח unitId רק אם המשתמש מפקד
+        // Send unitId only if the user is a commander
         let url = "/api/important-message";
         if (isCommander && userUnitId) {
           url += `?unitId=${userUnitId}`;
@@ -541,7 +573,7 @@ function ImportantMessageSection({
                         reader.onload = () => {
                           const result = reader.result as string;
                           setEditImageBase64(result);
-                          setImageSrc(result); // תצוגה מקדימה מיד
+                          setImageSrc(result); //Preview immediately when selecting an image
                         };
                         reader.readAsDataURL(file);
                       }
@@ -567,7 +599,7 @@ function ImportantMessageSection({
                   )}
                 </div>
 
-                {/* נעיצת הודעה */}
+                {/* Pin message */}
                 <div style={{ margin: "12px 0" }}>
                   <label
                     style={{ fontWeight: "bold", fontSize: "14px" }}
@@ -597,7 +629,7 @@ function ImportantMessageSection({
                   )}
                 </div>
 
-                {/* טקסט לכפתור התמונה – רק אם יש תמונה */}
+                {/* Button text for the image – only if there is an image */}
                 {hasAnyImage && (
                   <div style={{ margin: "12px 0" }}>
                     <label
@@ -658,7 +690,12 @@ function ImportantMessageSection({
   );
 }
 
-// Card component
+/**
+ * Card Component
+ * -----------------------------------------------------
+ * Generic card UI component for displaying content with an optional icon.
+ * Supports click and keyboard interaction for accessibility.
+ */
 function Card({
   title,
   icon,
@@ -696,7 +733,11 @@ function Card({
   );
 }
 
-// SportCard
+/**
+ * SportCard Component
+ * -----------------------------------------------------
+ * Specialized card for the sport test, displays a running icon and handles click.
+ */
 function SportCard({
   onClick,
   className,
@@ -720,7 +761,12 @@ function SportCard({
   );
 }
 
-// Modal
+/**
+ * Modal Component
+ * -----------------------------------------------------
+ * Generic modal dialog for displaying content in an overlay.
+ * Handles close button and click outside to close.
+ */
 function Modal({
   onClose,
   children,

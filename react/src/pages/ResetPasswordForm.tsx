@@ -1,4 +1,13 @@
-// src/pages/ResetPasswordForm.tsx
+/**
+ * ResetPasswordForm Component
+ * -----------------------------------------------------
+ * Renders the password reset form for users who forgot their password.
+ * Collects the user's email address and validates its format.
+ * Sends a password reset request to the API and manages loading, error, and success states.
+ * Displays feedback messages based on the result of the request.
+ * Supports navigation to set a new password or return to the login page via callbacks.
+ */
+
 import React, { useState } from "react";
 import "../styles/RegisterForm.css";
 
@@ -12,12 +21,16 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
   onGoToSetNewPassword,
   onGoToLogin,
 }) => {
+  // State for email input
   const [email, setEmail] = useState("");
+  // State for error message
   const [error, setError] = useState("");
+  // State for success message
   const [success, setSuccess] = useState("");
+  // State for loading indicator
   const [isLoading, setIsLoading] = useState(false);
 
-  // Handle form submission
+  // Handles form submission and sends password reset request
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
@@ -43,7 +56,7 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
       try {
         data = await res.json();
       } catch (e) {
-        // אם אין JSON תקין – נתעלם בשקט
+        // Ignore if response is not valid JSON
       }
 
       if (!res.ok) {
@@ -64,6 +77,10 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
     }
   };
 
+  /**
+   * Renders the reset password form UI, including email input,
+   * loading indicator, feedback messages, and navigation links.
+   */
   return (
     <div className="register-form-container">
       <form onSubmit={handleSubmit}>
@@ -88,7 +105,7 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
           יש לך משתמש? לחץ כאן
         </div>
 
-        {/* Loading */}
+        {/* Loading indicator */}
         {isLoading && (
           <div className="loading-indicator">
             <div className="spinner"></div>
@@ -105,10 +122,10 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
           {isLoading ? "שולח..." : "שלח מייל איפוס"}
         </button>
 
-        {/* Error */}
+        {/* Error message */}
         {error && <div className="register-form-error">{error}</div>}
 
-        {/* Success */}
+        {/* Success message */}
         {success && <div className="register-form-success">{success}</div>}
       </form>
     </div>

@@ -1,3 +1,12 @@
+/**
+ * BookPage Component
+ * -----------------------------------------------------
+ * Displays the Mikrahot book page, allowing users to select episodes and view their content.
+ * Supports viewing episodes as PDF or image, marking episodes as read, and answering questions.
+ * Integrates onboarding tour for first-time users and exposes a global function to start the tour.
+ * Manages local and server state for read episodes and question progress.
+ */
+
 import React, { useState, useEffect } from "react";
 import PdfViewer from "../components/PdfViewer";
 import QuestionsModal from "../components/QuestionModal";
@@ -5,6 +14,7 @@ import { shuffleArray } from "../utils/shuffle";
 import { episodesMikrahot } from "../data/mikrahotEpisodes";
 import OnboardingTour from "../lib/OnboardingTour";
 
+// Steps for the onboarding tour
 const steps = [
   {
     target: "h2",
@@ -28,7 +38,7 @@ const steps = [
   }
 ];
 
-// הרחבת window לצורך TypeScript (לא חובה אם אתה עם any)
+// Extend window for global onboarding function (optional for TypeScript)
 declare global {
   interface Window {
     onStartTourBook?: () => void;
@@ -36,13 +46,18 @@ declare global {
 }
 
 const BookPage: React.FC = () => {
+  // State for currently open episode (PDF/image modal)
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
+  // State for currently open questions modal
   const [openQuestions, setOpenQuestions] = useState<number | null>(null);
+  // State for shuffled questions for the modal
   const [shuffledQuestions, setShuffledQuestions] = useState<any[] | null>(null);
+  // State for episodes marked as read
   const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
+  // State for showing the onboarding tour
   const [showTour, setShowTour] = useState(false);
 
-  // פעם ראשונה – להריץ אוטומטית
+  // Runs onboarding tour automatically on first visit
   useEffect(() => {
     const seen = localStorage.getItem("onboarding_seen_book");
     if (!seen) {
@@ -51,7 +66,7 @@ const BookPage: React.FC = () => {
     }
   }, []);
 
-  // רישום פונקציה גלובלית – כדי שה־Sidebar יוכל להפעיל מדריך של הדף הזה
+  // Registers global function for starting the onboarding tour (used by Sidebar)
   useEffect(() => {
     window.onStartTourBook = () => setShowTour(true);
     return () => {
@@ -61,6 +76,7 @@ const BookPage: React.FC = () => {
     };
   }, []);
 
+  // Determines current episode file type (PDF or image)
   const currentFile = openEpisode !== null
     ? episodesMikrahot.find(ep => ep.id === openEpisode)?.file
     : null;
@@ -72,7 +88,7 @@ const BookPage: React.FC = () => {
     currentFile.toLowerCase().endsWith(".jpeg")
   ));
 
-  // Prevent background scroll when image modal is open
+  // Prevents background scroll when image modal is open
   useEffect(() => {
     if (openEpisode !== null && isImage) {
       const origBody = document.body.style.overflow;
@@ -86,7 +102,7 @@ const BookPage: React.FC = () => {
     }
   }, [openEpisode, isImage]);
 
-  // טעינת "קראתי" מהשרת + לוקאל
+  // Loads "read" episodes from server and localStorage
   useEffect(() => {
     const token = localStorage.getItem("token");
     const fromLocal = localStorage.getItem("readEpisodes_mikrahot");
@@ -117,16 +133,19 @@ const BookPage: React.FC = () => {
     })();
   }, []);
 
+  // Persists read episodes to localStorage
   const persistLocal = (setObj: Set<number>) => {
     localStorage.setItem("readEpisodes_mikrahot", JSON.stringify(Array.from(setObj)));
   };
 
+  // Opens questions modal for an episode, shuffling options
   const handleOpenQuestions = (epId: number) => {
     const questions = episodesMikrahot.find(ep => ep.id === epId)?.questions || [];
     setShuffledQuestions(shuffleQuestionOptions(questions));
     setOpenQuestions(epId);
   };
 
+  // Marks an episode as read, updates local and server state
   const markEpisodeRead = (epId: number) => {
     setReadEpisodes(prev => {
       const next = new Set(prev);
@@ -158,6 +177,10 @@ const BookPage: React.FC = () => {
     } catch {}
   };
 
+  /**
+   * Renders the Mikrahot book page UI, including episode selection,
+   * PDF/image viewer, questions modal, and onboarding tour.
+   */
   return (
     <>
       <OnboardingTour run={showTour} onFinish={() => setShowTour(false)} steps={steps} />
@@ -296,6 +319,12 @@ const BookPage: React.FC = () => {
 
 export default BookPage;
 
+/**
+ * shuffleQuestionOptions Utility Function
+ * -----------------------------------------------------
+ * Shuffles the options for each question and updates the answer index accordingly.
+ * Used to randomize question options for the quiz modal.
+ */
 function shuffleQuestionOptions(questions: any[]) {
   return questions.map(q => {
     const optionsWithIndex = q.options.map((opt: any, idx: any) => ({

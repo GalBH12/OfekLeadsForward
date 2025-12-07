@@ -15,14 +15,18 @@ import {
 import { ResponsiveContainer } from "recharts";
 import "../styles/StatisticsofSoldiers.css";
 
-// קבועים
+// --------------------------------------
+// Constants – thresholds and chart colors
+// --------------------------------------
 const PASS_GRADE = 75;
 const PIE_COLORS = ["#1b7e3c", "#b20909", "#f7b32b", "#2b7af7", "#a32bf7", "#f72b7a"];
 const BAR_COLORS_PROF = ["#1b7e3c", "#b20909"];
 const BAR_COLORS_MIKRAHOT = ["#2b7af7", "#f7b32b"];
 const BAR_COLORS_AVG = ["#1b7e3c", "#2b7af7", "#f7b32b"];
 
-// ממשקים
+// --------------------------------------
+// Type definitions for data structures
+// --------------------------------------
 interface Booklet {
   id: number;
   name: string;
@@ -58,7 +62,9 @@ interface StatisticsofSoldiersProps {
   onStartTour?: () => void;
 }
 
-// פונקציות עזר
+// --------------------------------------
+// Helper functions (pure calculations)
+// --------------------------------------
 const avg = (arr: number[]) =>
   arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
@@ -67,6 +73,10 @@ const calcTotal = (soldier: SoldierStats) => {
   return avg(allScores);
 };
 
+// --------------------------------------
+// Onboarding steps configuration for Joyride
+// Each step is attached to a specific DOM element by id
+// --------------------------------------
 const steps = [
   {
     target: "#soldiers-stats-tab-btn",
@@ -100,13 +110,20 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
   episodesProfessional,
   episodesMikrahot,
 }) => {
-  // סטייטים
+  // --------------------------------------
+  // Component state: data, loading and UI state
+  // --------------------------------------
   const [stats, setStats] = useState<SoldierStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showTour, setShowTour] = useState(false);
 
-  // אפקט טעינת נתונים
+  // --------------------------------------
+  // Data loading effect
+  // - Loads cached data from localStorage (per unit)
+  // - Fetches fresh data from /api/stats/soldiers
+  // - Updates cache on successful fetch
+  // --------------------------------------
   useEffect(() => {
     let mounted = true;
     setLoading(true);
@@ -133,7 +150,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
           localStorage.setItem(cacheKey, JSON.stringify(data));
         } catch {}
       } catch (err) {
-        // אפשר להציג הודעת שגיאה אם צריך
+        // Optional: handle error state or show a user-friendly message
       } finally {
         if (mounted) setLoading(false);
       }
@@ -144,8 +161,11 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     };
   }, [currentUser.unit]);
 
+  // --------------------------------------
+  // Onboarding – run automatically the first time
+  // Uses localStorage flag to avoid showing the tour again
+  // --------------------------------------
   useEffect(() => {
-    // הפעלה אוטומטית בפעם הראשונה
     const seen = localStorage.getItem("onboarding_seen_stats");
     if (!seen) {
       setShowTour(true);
@@ -153,6 +173,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     }
   }, []);
 
+  // --------------------------------------
+  // Expose a global callback so other parts of the app
+  // can trigger the tour (e.g. from a help button)
+  // --------------------------------------
   useEffect(() => {
     if (typeof window !== "undefined") {
       (window as any).onStartTourStats = () => setShowTour(true);
@@ -164,7 +188,11 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     };
   }, []);
 
-  // משתנים מחושבים
+  // --------------------------------------
+  // Derived data: visible soldiers (filtered by user role)
+  // - Admin sees all units
+  // - Non-admin sees only their own unit
+  // --------------------------------------
   const visibleSoldiers = useMemo(
     () =>
       currentUser.isAdmin
@@ -173,6 +201,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     [stats, currentUser]
   );
 
+  // --------------------------------------
+  // Derived data: filter soldiers by search term
+  // - Search by soldier name or unit (case-insensitive)
+  // --------------------------------------
   const filteredSoldiers = useMemo(
     () =>
       visibleSoldiers.filter(
@@ -183,6 +215,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     [visibleSoldiers, search]
   );
 
+  // --------------------------------------
+  // Group soldiers by unit for the table view
+  // --------------------------------------
   const grouped = useMemo(
     () =>
       filteredSoldiers.reduce<Record<string, SoldierStats[]>>((acc, soldier) => {
@@ -193,9 +228,14 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     [filteredSoldiers]
   );
 
+  // --------------------------------------
+  // Sorted list of unit names (for section order in table)
+  // --------------------------------------
   const sortedUnits = useMemo(() => Object.keys(grouped).sort(), [grouped]);
 
-  // Pie: ספורט
+  // --------------------------------------
+  // Pie chart data: sports pass/fail
+  // --------------------------------------
   const sportPassed = visibleSoldiers.filter(
     (s) => s.sportsScores.length && Math.max(...s.sportsScores) >= PASS_GRADE
   ).length;
@@ -205,7 +245,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     { name: "לא עברו ספורט", value: sportFailed },
   ];
 
-  // Pie: רף כולל
+  // --------------------------------------
+  // Pie chart data: overall threshold (total + sports)
+  // --------------------------------------
   const totalPassed = visibleSoldiers.filter(
     (s) =>
       calcTotal(s) >= PASS_GRADE &&
@@ -218,7 +260,12 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     { name: "לא עברו רף", value: totalFailed },
   ];
 
-  // Bar: ממוצעים
+  // --------------------------------------
+  // Bar chart data: average scores per soldier
+  // - Mikraot
+  // - Professional
+  // - Overall combined
+  // --------------------------------------
   const barData = visibleSoldiers.map((s) => ({
     name: s.name,
     מקראות: Number(avg(s.mikraotScores).toFixed(1)),
@@ -226,7 +273,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     "ציון כולל": Number(calcTotal(s).toFixed(1)),
   }));
 
-  // בר מקצועית
+  // --------------------------------------
+  // Bar chart data: reading status per professional booklet
+  // --------------------------------------
   const bookletReadBarData = episodesProfessional.map((ep, idx) => {
     const read = visibleSoldiers.filter((s) =>
       s.booklets.some((b) => String(b.id) === String(ep.id) && b.watched)
@@ -239,7 +288,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     };
   });
 
-  // בר מקראות ישראל
+  // --------------------------------------
+  // Bar chart data: viewing status per Mikrahot booklet
+  // --------------------------------------
   const mikrahotReadBarData = episodesMikrahot.map((ep, idx) => {
     const read = visibleSoldiers.filter((s) =>
       s.mikraotBooklets.some((b) => String(b.id) === String(ep.id) && b.watched)
@@ -252,7 +303,9 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     };
   });
 
-  // רנדר
+  // --------------------------------------
+  // Render: loading overlay while data is fetched
+  // --------------------------------------
   if (loading)
     return (
       <div className="soldiersStatsLoadingOverlay">
@@ -264,10 +317,10 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
     );
 
   return (
-    // 👇 שורש לעמוד הנתונים – נשתמש בו ב-steps
+    // Root container for the soldiers stats page – used as a Joyride step target
     <div id="soldiers-stats-root">
       <OnboardingTour run={showTour} onFinish={() => setShowTour(false)} steps={steps} />
-      {/* חיפוש חיילים */}
+      {/* Search row: input for filtering soldiers by name or unit */}
       <div className="soldiersStatsSearchRow" id="soldiers-stats-search">
         <input
           type="text"
@@ -278,7 +331,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
         />
       </div>
 
-      {/* סקירה גרפית */}
+      {/* Graphical overview section – only shown when there is no active search */}
       {!search && (
         <div
           className="soldiersStatsGraphSection"
@@ -286,7 +339,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
         >
           <h2 className="soldiersStatsGraphTitle">סקירה גרפית</h2>
 
-          {/* 1. חוברות מקצועית */}
+          {/* 1. Bar chart: reading status by professional booklet */}
           <div className="soldiersStatsBarSection">
             <h4 className="soldiersStatsBarTitle">
               סטטוס קריאה לפי חוברת מקצועית
@@ -328,7 +381,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                   />
                   <Tooltip />
                   <Legend />
-                  {/* מקצועית */}
+                  {/* Bar series for professional booklet reading status */}
                   <Bar dataKey="קראו" yAxisId="left" fill={BAR_COLORS_PROF[0]} />
                   <Bar dataKey="לא קראו" yAxisId="right" fill={BAR_COLORS_PROF[1]} />
                 </BarChart>
@@ -336,7 +389,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             </div>
           </div>
 
-          {/* 2. חוברות מקראות ישראל */}
+          {/* 2. Bar chart: viewing status by Mikrahot booklet */}
           <div className="soldiersStatsBarSection">
             <h4 className="soldiersStatsBarTitle">
               סטטוס צפייה לפי חוברת מקראות ישראל
@@ -378,7 +431,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                   />
                   <Tooltip />
                   <Legend />
-                  {/* מקראות ישראל */}
+                  {/* Bar series for Mikrahot booklet viewing status */}
                   <Bar dataKey="צפו" yAxisId="left" fill={BAR_COLORS_MIKRAHOT[0]} />
                   <Bar dataKey="לא צפו" yAxisId="right" fill={BAR_COLORS_MIKRAHOT[1]} />
                 </BarChart>
@@ -386,7 +439,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             </div>
           </div>
 
-          {/* 3. פאי ספורט + רף */}
+          {/* 3. Pie charts: sports completion and overall threshold */}
           <div className="soldiersStatsPieSection">
             <div>
               <h4 className="soldiersStatsPieTitle">מעבר מבחני ספורט</h4>
@@ -441,7 +494,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
             </div>
           </div>
 
-          {/* 5. ממוצע ציונים */}
+          {/* 4. Bar chart: average scores for Mikraot, Professional and total */}
           <div
             className="soldiersStatsBarSection"
             style={{ maxWidth: 900, marginTop: 40 }}
@@ -465,7 +518,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                 <YAxis yAxisId="right" orientation="right" />
                 <Tooltip />
                 <Legend />
-                {/* ממוצע ציונים */}
+                {/* Bar series for averages */}
                 <Bar dataKey="מקראות" yAxisId="left" fill={BAR_COLORS_AVG[0]} />
                 <Bar dataKey="מקצועיים" yAxisId="right" fill={BAR_COLORS_AVG[1]} />
                 <Bar dataKey="ציון כולל" yAxisId="left" fill={BAR_COLORS_AVG[2]} />
@@ -475,7 +528,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
         </div>
       )}
 
-      {/* טבלת נתוני החיילים */}
+      {/* Soldiers data table – detailed per-unit breakdown */}
       <h2 className="soldiersStatsTableTitle">נתוני החיילים</h2>
 
       <div id="soldiers-stats-table">
@@ -520,7 +573,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                         <td className="soldiersStatsTableCell name">
                           {soldier.name}
                         </td>
-                        {/* חוברות מקצועית */}
+                        {/* Professional booklets status per soldier */}
                         <td className="soldiersStatsTableCell">
                           {episodesProfessional.length === 0 && (
                             <div className="soldiersStatsBookletError">
@@ -552,7 +605,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                             );
                           })}
                         </td>
-                        {/* חוברות מקראות ישראל */}
+                        {/* Mikrahot booklets status per soldier */}
                         <td className="soldiersStatsTableCell">
                           {episodesMikrahot.map((ep) => {
                             const booklet = soldier.mikraotBooklets.find(
@@ -579,7 +632,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                             );
                           })}
                         </td>
-                        {/* ספורט */}
+                        {/* Sports tests summary (pass/fail) */}
                         <td
                           className={`soldiersStatsTableCell ${
                             soldier.sportsScores.length
@@ -599,7 +652,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                             "-"
                           )}
                         </td>
-                        {/* מקראות */}
+                        {/* Mikrahot test statistics per soldier */}
                         <td className="soldiersStatsTableCell">
                           הציון הכי טוב:{" "}
                           {soldier.mikraotScores.length
@@ -632,7 +685,7 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                             </>
                           ) : null}
                         </td>
-                        {/* מקצועיים */}
+                        {/* Professional test statistics per soldier */}
                         <td className="soldiersStatsTableCell">
                           הציון הכי טוב:{" "}
                           {soldier.professionalScores.length
@@ -667,10 +720,11 @@ const StatisticsofSoldiers: React.FC<StatisticsofSoldiersProps> = ({
                             </>
                           ) : null}
                         </td>
-                        {/* ציון כולל + רף */}
+                        {/* Overall total score cell */}
                         <td className="soldiersStatsTableCell soldiersStatsTotalCell">
                           {total ? total.toFixed(1) : "-"}
                         </td>
+                        {/* Overall threshold status (total + sports) */}
                         <td
                           className={`soldiersStatsTableCell ${
                             total >= PASS_GRADE &&

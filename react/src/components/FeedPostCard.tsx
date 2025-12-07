@@ -1,13 +1,29 @@
-// components/FeedPostCard.tsx
+/**
+ * FeedPostCard Component
+ * -----------------------------------------------------
+ * Displays a single feed post, including author, image, caption, likes, and comments.
+ * Handles like actions and opens a modal for viewing and posting comments.
+ * Only users with 'admin' or 'commander' roles (from JWT) can like posts.
+ */
+
 import { useState, useEffect } from "react";
 import type { FeedPost } from "../types";
 import CommentsModal from "./CommentsModal";
 
+/**
+ * Props for FeedPostCard:
+ * - post: The feed post object to display.
+ * - onChanged: Optional callback triggered when likes or comments change.
+ */
 interface Props {
   post: FeedPost;
   onChanged?: () => void;
 }
 
+/**
+ * Reads the user's role from the JWT stored in localStorage.
+ * Returns the role string or null if not available.
+ */
 function getUserRole(): string | null {
   const token = localStorage.getItem("token");
   if (!token) return null;
@@ -21,16 +37,30 @@ function getUserRole(): string | null {
   }
 }
 
+/**
+ * Main FeedPostCard component.
+ * Handles state for likes, comments modal, and permission to like.
+ */
 export default function FeedPostCard({ post, onChanged }: Props) {
+  // State for number of likes
   const [likesCount, setLikesCount] = useState(post.likesCount);
+  // State for showing comments modal
   const [showComments, setShowComments] = useState(false);
+  // State for permission to like
   const [canLike, setCanLike] = useState(false);
 
+  /**
+   * Checks user role on mount to determine if liking is allowed.
+   */
   useEffect(() => {
     const role = getUserRole();
     setCanLike(role === "admin" || role === "commander");
   }, []);
 
+  /**
+   * Handles like button click.
+   * Sends like request to API and updates likes count.
+   */
   async function handleLike() {
     if (!canLike) return;
 
@@ -43,7 +73,7 @@ export default function FeedPostCard({ post, onChanged }: Props) {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (!res.ok) throw new Error("שגיאה בלייק");
+      if (!res.ok) throw new Error("Failed to like post");
 
       const data = await res.json();
       setLikesCount(data.likesCount);
@@ -53,10 +83,13 @@ export default function FeedPostCard({ post, onChanged }: Props) {
     }
   }
 
+  /**
+   * Renders the feed post card UI, including author, image, caption,
+   * like button, likes count, and comments modal.
+   */
   return (
     <div className="feed-post-card">
       <div className="feed-post-header">
-        {/* 🔹 כאן – רק displayName */}
         <span className="nickname">@{post.author.displayName}</span>
       </div>
 

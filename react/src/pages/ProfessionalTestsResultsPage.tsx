@@ -1,3 +1,13 @@
+/**
+ * ProfessionalTestsResultsPage Component
+ * -----------------------------------------------------
+ * Displays a list of professional quiz test results for the current user or a specific user.
+ * Fetches test results from the API and manages loading and error states.
+ * Allows viewing details for each test, including which questions were answered incorrectly.
+ * Supports closing the results modal and toggling details for each test.
+ * Sorts test results by date (most recent first).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 type TestResult = {
@@ -19,6 +29,7 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openedDetailId, setOpenedDetailId] = useState<string | null>(null);
 
+  // Fetches the list of professional test results from the API
   const fetchTestResults = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -55,10 +66,15 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
     }
   }, [showOnlyMine, userId]);
 
+  // Loads test results on initial mount and when dependencies change
   useEffect(() => {
     fetchTestResults();
   }, [fetchTestResults]);
 
+  /**
+   * Renders the details for questions answered incorrectly in a test.
+   * Shows the question prompt, user's answer, and correct answers.
+   */
   function renderWrongDetails(result: TestResult) {
     let detailsArray: any[] = Array.isArray(result.details) ? result.details : [];
     if (!detailsArray.length && result.details && typeof result.details === "object") {
@@ -111,6 +127,10 @@ export default function ProfessionalTestsResultsPage(props: { showOnlyMine?: boo
     );
   }
 
+  /**
+   * Renders the professional test results UI, including test list,
+   * details for each test, and error/loading states.
+   */
   return (
     <div
       style={{

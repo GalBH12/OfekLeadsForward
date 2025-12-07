@@ -1,3 +1,13 @@
+/**
+ * DocumentUploader Component
+ * -----------------------------------------------------
+ * Allows uploading, viewing, renaming, and deleting soldier documents.
+ * Supports two document types: "hod" (opinion) and "interview".
+ * Handles document lists, file uploads, and commander/admin notes.
+ * Only users with 'admin' or 'commander' roles can upload, edit, or delete documents.
+ * Displays document metadata and allows editing notes for interview documents.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import useDocumentUpload from "../hooks/useDocumentUpload";
 import { openDocument } from "../utils/openDocument";
@@ -5,32 +15,43 @@ import addTokenToUrl from "../utils/addTokenToUrl";
 import type { DocumentUploaderProps, DocEntry } from "../types";
 import "../styles/DocumentUploader.css";
 
+/**
+ * Main DocumentUploader component.
+ * Manages document state, upload actions, editing, and permissions.
+ */
 export default function DocumentUploader({ soldierId, docs = {}, onUploaded, openViewer }: DocumentUploaderProps) {
   const { upload, uploading } = useDocumentUpload();
   const hodRef = useRef<HTMLInputElement | null>(null);
   const interviewRef = useRef<HTMLInputElement | null>(null);
 
+  // State for document lists
   const [hodDocs, setHodDocs] = useState<DocEntry[]>([]);
   const [interviewDocs, setInterviewDocs] = useState<DocEntry[]>([]);
+  // State for editing document name
   const [editingIndex, setEditingIndex] = useState<{ type: "hod" | "interview"; index: number } | null>(null);
   const [editingName, setEditingName] = useState("");
   const [savingName, setSavingName] = useState(false);
 
-  // Interview notes for commander
+  // State for commander interview notes
   const [interviewShimurInput, setInterviewShimurInput] = useState<string>("");
   const [interviewShipurInput, setInterviewShipurInput] = useState<string>("");
   const [savingInterviewNote, setSavingInterviewNote] = useState(false);
   const [editingNoteIndex, setEditingNoteIndex] = useState<number | null>(null);
 
+  /**
+   * Extracts document arrays from the docs prop and updates state.
+   */
   useEffect(() => {
-    // Safely extract arrays from docs prop
     const hodArray = Array.isArray(docs?.hod) ? docs.hod : [];
     const interviewArray = Array.isArray(docs?.interview) ? docs.interview : [];
-    
     setHodDocs(hodArray);
     setInterviewDocs(interviewArray);
   }, [docs]);
 
+  /**
+   * Determines the current user's role from localStorage or JWT.
+   * Returns the role in lowercase or undefined if not found.
+   */
   const getCurrentUserRole = (): string | undefined => {
     try {
       const raw = localStorage.getItem("user");
@@ -58,18 +79,20 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  // Permission flags based on user role
   const viewerRole = getCurrentUserRole();
   const canUpload = viewerRole === "admin" || viewerRole === "commander";
 
+  /**
+   * Handles file upload for a given document type.
+   * Refreshes document list after successful upload.
+   */
   const handleFile = async (type: "hod" | "interview", file?: File) => {
     if (!file) return;
     try {
       await upload(soldierId, file, type, file.name);
-      
-      // Refresh documents from server immediately after upload
       await refreshDocuments();
-      
-      // Clear the file input so the same file can be uploaded again if needed
+      // Clear file input for repeated uploads
       if (type === "hod" && hodRef.current) {
         hodRef.current.value = "";
       }
@@ -82,6 +105,10 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  /**
+   * Fetches the latest documents from the server and updates state.
+   * Calls onUploaded callback if provided.
+   */
   const refreshDocuments = async () => {
     try {
       const token = localStorage.getItem("token");
@@ -92,10 +119,8 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
         const data = await res.json();
         const hodArray = Array.isArray(data?.hod) ? data.hod : [];
         const interviewArray = Array.isArray(data?.interview) ? data.interview : [];
-        
         setHodDocs(hodArray);
         setInterviewDocs(interviewArray);
-        
         if (onUploaded) {
           onUploaded("hod", hodArray);
           onUploaded("interview", interviewArray);
@@ -106,32 +131,39 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  /**
+   * Deletes a document by type and index after user confirmation.
+   * Refreshes document list after deletion.
+   */
   const deleteDocument = async (type: "hod" | "interview", index: number) => {
     if (!confirm("האם אתה בטוח שברצונך למחוק קובץ זה?")) return;
-    
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/soldier/${soldierId}/documents/${type}/${index}`, {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-      
       if (!res.ok) throw new Error("Failed to delete");
-      
       await refreshDocuments();
     } catch (err) {
       alert("שגיאה במחיקת הקובץ");
     }
   };
 
+  /**
+   * Initiates editing mode for a document name.
+   */
   const startEditingName = (type: "hod" | "interview", index: number, currentName: string) => {
     setEditingIndex({ type, index });
     setEditingName(currentName);
   };
 
+  /**
+   * Saves the edited document name to the server.
+   * Refreshes document list after saving.
+   */
   const saveName = async () => {
     if (!editingIndex) return;
-    
     setSavingName(true);
     try {
       const token = localStorage.getItem("token");
@@ -143,9 +175,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
         },
         body: JSON.stringify({ filename: editingName })
       });
-      
       if (!res.ok) throw new Error("Failed to save");
-      
       await refreshDocuments();
       setEditingIndex(null);
     } catch (err) {
@@ -155,9 +185,12 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  /**
+   * Saves commander/admin notes for an interview document.
+   * Refreshes document list after saving.
+   */
   const saveInterviewNote = async (index: number) => {
     if (viewerRole !== "commander" && viewerRole !== "admin") return;
-    
     setSavingInterviewNote(true);
     try {
       const token = localStorage.getItem("token");
@@ -172,9 +205,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
           shipur: interviewShipurInput
         })
       });
-      
       if (!res.ok) throw new Error("Failed to save note");
-      
       alert("הערות נשמרו בהצלחה");
       await refreshDocuments();
       setEditingNoteIndex(null);
@@ -187,10 +218,13 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     }
   };
 
+  /**
+   * Renders the document list for a given type ("hod" or "interview").
+   * Supports editing, deleting, and viewing documents.
+   * Displays commander notes and allows editing for authorized users.
+   */
   const renderDocumentList = (type: "hod" | "interview", docList: DocEntry[]) => {
-    // Ensure docList is always an array
     const safeDocList = Array.isArray(docList) ? docList : [];
-    
     return (
       <div className="docList">
         {safeDocList.length === 0 ? (
@@ -265,7 +299,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                     </div>
                   )}
 
-                  {/* Interview notes */}
+                  {/* Commander notes display for interview documents */}
                   {type === "interview" && doc.note && (doc.note.shimur || doc.note.shipur) && (
                     <div className="noteBlock">
                       <div className="noteTitle">הערות מפקד</div>
@@ -284,7 +318,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                     </div>
                   )}
 
-                  {/* Interview note editor for commander */}
+                  {/* Commander note editor for authorized users */}
                   {type === "interview" && (viewerRole === "commander" || viewerRole === "admin") && (
                     <>
                       {editingNoteIndex === index ? (
@@ -342,12 +376,15 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     );
   };
 
+  /**
+   * Renders the uploader UI for both document types.
+   * Includes upload buttons, document lists, and file inputs.
+   */
   return (
     <div className="uploaderContainer">
       {/* HOD Section */}
       <div className="docSection">
         <div className="docTitle">חו"ד</div>
-        
         {canUpload && (
           <div className="uploadButtonContainer">
             <button onClick={() => hodRef.current?.click()} disabled={uploading.hod}>
@@ -355,9 +392,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
             </button>
           </div>
         )}
-
         {renderDocumentList("hod", hodDocs)}
-
         <input
           ref={hodRef}
           type="file"
@@ -370,7 +405,6 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       {/* Interview Section */}
       <div className="docSection">
         <div className="docTitle">ראיון</div>
-        
         {canUpload && (
           <div className="uploadButtonContainer">
             <button onClick={() => interviewRef.current?.click()} disabled={uploading.interview}>
@@ -378,9 +412,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
             </button>
           </div>
         )}
-
         {renderDocumentList("interview", interviewDocs)}
-
         <input
           ref={interviewRef}
           type="file"

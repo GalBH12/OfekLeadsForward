@@ -1,3 +1,15 @@
+/**
+ * MikrahotQuizPage Component
+ * -----------------------------------------------------
+ * Renders the Mikrahot quiz interface, including timer, questions, navigation, and result modal.
+ * Loads questions from the Mikrahot question pool hook.
+ * Tracks user answers, current question index, and quiz progress.
+ * Persists quiz state to localStorage and restores on reload.
+ * Handles timer countdown, result calculation, and result submission to the server.
+ * Displays result modal with score, pass/fail status, and options to retry or reset.
+ * Supports navigation between questions and prevents accidental page reload/exit during the quiz.
+ */
+
 import { useState, useEffect, useRef, useMemo } from "react";
 import useMikrahotQuestionPool from "../hooks/useMikrahotQuestionPool";
 import Timer from "../components/Timer";
@@ -12,17 +24,27 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
   const { questions, loading, error, reportSetResults, resetPool } = useMikrahotQuestionPool();
   const { onClose } = props;
 
+  // State for current question index
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  // State for answers by question ID
   const [answersByQuestionId, setAnswersByQuestionId] = useState<Record<string, string[]>>({});
+  // State for result visibility
   const [isResultVisible, setIsResultVisible] = useState(false);
+  // State for result modal visibility
   const [isResultModalVisible, setIsResultModalVisible] = useState(false);
+  // State for saving result indicator
   const [isSavingResult, setIsSavingResult] = useState(false);
+  // State for save result error message
   const [saveResultError, setSaveResultError] = useState<string | null>(null);
+  // State for saved test ID (not used in UI)
   const [, setSavedTestId] = useState<string | null>(null);
   const DEFAULT_DURATION = TOTAL_SECONDS;
+  // State for remaining seconds in timer
   const [remainingSeconds, setRemainingSeconds] = useState<number>(DEFAULT_DURATION);
+  // Ref for quiz start timestamp
   const startedAtTimestampRef = useRef<number | null>(null);
 
+  // Resets question index if questions change
   useEffect(() => {
     if (!questions.length) {
       setCurrentQuestionIndex(0);
@@ -33,109 +55,113 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
     }
   }, [questions, currentQuestionIndex]);
 
-  // restore/save basic state
+  // Restores/saves quiz state from localStorage and sets up unload/reload warnings
   useEffect(() => {
-      try {
-         try { localStorage.removeItem(STORAGE_KEY); } catch {}
-          const rawState = localStorage.getItem(STORAGE_KEY);
-          if (rawState) {
-              const savedState = JSON.parse(rawState) as any;
-              if (savedState?.answers) setAnswersByQuestionId(savedState.answers);
-              if (typeof savedState?.index === "number") setCurrentQuestionIndex(savedState.index);
-              if (savedState?.startedAt) {
-                  startedAtTimestampRef.current = savedState.startedAt;
-                  const elapsedSeconds = Math.floor((Date.now() - savedState.startedAt) / 1000);
-                  const secondsLeft = Math.max(TOTAL_SECONDS - elapsedSeconds, 0);
-                  setRemainingSeconds(secondsLeft);
-                  if (secondsLeft <= 0) setIsResultVisible(true);
-              } else {
-                  startedAtTimestampRef.current = Date.now();
-              }
-          } else {
-              startedAtTimestampRef.current = Date.now();
-          }
-      } catch {
+    try {
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      const rawState = localStorage.getItem(STORAGE_KEY);
+      if (rawState) {
+        const savedState = JSON.parse(rawState) as any;
+        if (savedState?.answers) setAnswersByQuestionId(savedState.answers);
+        if (typeof savedState?.index === "number") setCurrentQuestionIndex(savedState.index);
+        if (savedState?.startedAt) {
+          startedAtTimestampRef.current = savedState.startedAt;
+          const elapsedSeconds = Math.floor((Date.now() - savedState.startedAt) / 1000);
+          const secondsLeft = Math.max(TOTAL_SECONDS - elapsedSeconds, 0);
+          setRemainingSeconds(secondsLeft);
+          if (secondsLeft <= 0) setIsResultVisible(true);
+        } else {
           startedAtTimestampRef.current = Date.now();
+        }
+      } else {
+        startedAtTimestampRef.current = Date.now();
       }
-      try { localStorage.setItem(OPEN_FLAG, "1"); } catch {}
-      
-      // beforeunload warning
-      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-          if (!isResultVisible) {
-              const message = "יש מבחן פעיל — שינויים במבחן לא ישמרו!";
-              e.returnValue = message;
-              return message;
-          }
-          return undefined;
-      };
-      window.addEventListener("beforeunload", handleBeforeUnload);
-      
-      // F5 warning
-      const handleKeyDown = (e: KeyboardEvent) => {
-          if (e.key === "F5" || (e.ctrlKey && e.key === "r")) {
-              if (!isResultVisible && !window.confirm("רענון יאבד את המבחן הנוכחי. האם להמשיך?")) {
-                  e.preventDefault();
-              }
-          }
-      };
-      window.addEventListener("keydown", handleKeyDown);
-      
-      return () => {
-          window.removeEventListener("beforeunload", handleBeforeUnload);
-          window.removeEventListener("keydown", handleKeyDown);
-          try { localStorage.removeItem(OPEN_FLAG); } catch {}
-      };
+    } catch {
+      startedAtTimestampRef.current = Date.now();
+    }
+    try { localStorage.setItem(OPEN_FLAG, "1"); } catch {}
+
+    // Warn before unloading the page if quiz is active
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isResultVisible) {
+        const message = "יש מבחן פעיל — שינויים במבחן לא ישמרו!";
+        e.returnValue = message;
+        return message;
+      }
+      return undefined;
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    // Warn on F5 or Ctrl+R if quiz is active
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F5" || (e.ctrlKey && e.key === "r")) {
+        if (!isResultVisible && !window.confirm("רענון יאבד את המבחן הנוכחי. האם להמשיך?")) {
+          e.preventDefault();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("keydown", handleKeyDown);
+      try { localStorage.removeItem(OPEN_FLAG); } catch {}
+    };
   }, [isResultVisible]);
 
+  // Persists quiz state to localStorage on changes
   useEffect(() => {
-      const persistState = () => {
-          try {
-              const stateToSave = {
-                  answers: answersByQuestionId,
-                  index: currentQuestionIndex,
-                  startedAt: startedAtTimestampRef.current || Date.now(),
-                  completed: isResultVisible || false,
-              };
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
-          } catch {}
-      };
-      const timeoutId = window.setTimeout(persistState, 200);
-      return () => window.clearTimeout(timeoutId);
+    const persistState = () => {
+      try {
+        const stateToSave = {
+          answers: answersByQuestionId,
+          index: currentQuestionIndex,
+          startedAt: startedAtTimestampRef.current || Date.now(),
+          completed: isResultVisible || false,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+      } catch {}
+    };
+    const timeoutId = window.setTimeout(persistState, 200);
+    return () => window.clearTimeout(timeoutId);
   }, [answersByQuestionId, currentQuestionIndex, isResultVisible]);
 
+  // Initializes timer when questions are loaded
   useEffect(() => {
-      if (!questions || questions.length === 0) {
-          setRemainingSeconds(DEFAULT_DURATION);
-          return;
-      }
-      if (!startedAtTimestampRef.current) {
-          startedAtTimestampRef.current = Date.now();
-          setRemainingSeconds(DEFAULT_DURATION);
-      }
+    if (!questions || questions.length === 0) {
+      setRemainingSeconds(DEFAULT_DURATION);
+      return;
+    }
+    if (!startedAtTimestampRef.current) {
+      startedAtTimestampRef.current = Date.now();
+      setRemainingSeconds(DEFAULT_DURATION);
+    }
   }, [questions]);
 
+  // Handles timer countdown and result visibility when time expires
   useEffect(() => {
-      if (isResultVisible) return;
-      if (!questions.length) return;
-      const intervalId = setInterval(() => {
-          setRemainingSeconds((secondsLeft) => {
-              if (secondsLeft <= 1) {
-                  setIsResultVisible(true);
-                  clearInterval(intervalId);
-                  return 0;
-              }
-              return secondsLeft - 1;
-          });
-      }, 1000);
-      return () => clearInterval(intervalId);
+    if (isResultVisible) return;
+    if (!questions.length) return;
+    const intervalId = setInterval(() => {
+      setRemainingSeconds((secondsLeft) => {
+        if (secondsLeft <= 1) {
+          setIsResultVisible(true);
+          clearInterval(intervalId);
+          return 0;
+        }
+        return secondsLeft - 1;
+      });
+    }, 1000);
+    return () => clearInterval(intervalId);
   }, [questions, isResultVisible]);
 
+  // Submits quiz results to the server and updates result state
   async function submitResult() {
     if (isSavingResult) return;
     setIsSavingResult(true);
     setSaveResultError(null);
 
-    // דווח תוצאות למערכת ניהול השאלות
+    // Prepare results for each question
     const resultsByQuestionId: Record<string, boolean> = {};
     for (const question of questions) {
       const givenAnswer = (answersByQuestionId[question.id] ?? []).slice().sort().join("|");
@@ -146,14 +172,15 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
         .join("|");
       resultsByQuestionId[String(question.id)] = givenAnswer === correctOptionIds;
     }
-    
-    // 👇 חשב את הציון לפני reportSetResults (כי זה ישנה את questions!)
+
+    // Calculate score before reporting results
     const currentScore = {
       correct: Object.values(resultsByQuestionId).filter(Boolean).length,
       total: questions.length,
       percent: Math.round((Object.values(resultsByQuestionId).filter(Boolean).length / questions.length) * 100)
     };
 
+    // Prepare details for each question
     const detailsArray = (questions || []).map((question: any) => {
       const correctIds = (question.options ?? [])
         .filter((option: any) => option.is_correct)
@@ -206,13 +233,13 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
 
       const json = await response.json();
       setSavedTestId(json._id || (json && json.id) || null);
-      
-      // 👇 שמור את הציון הנוכחי ל-state לפני שה-questions משתנים
+
+      // Save final score before reporting results
       setFinalScore(currentScore);
-      
-      // 👇 רק עכשיו דווח תוצאות (זה יביא שאלות חדשות)
+
+      // Report results to question pool (refreshes questions)
       reportSetResults(resultsByQuestionId);
-      
+
     } catch (err: any) {
       console.error("Save mikrahot test failed:", err);
       setSaveResultError(err?.message || "שגיאה בששמירה");
@@ -222,26 +249,26 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
     }
   }
 
-  // 👇 הוסף state לציון הסופי
+  // State for final score after submission
   const [finalScore, setFinalScore] = useState<{ correct: number; total: number; percent: number } | null>(null);
 
+  // Calculates current score (uses final score if available)
   const score = useMemo(() => {
-      // 👇 אם יש ציון סופי, השתמש בו (זה הציון האמיתי)
-      if (finalScore) return finalScore;
-      
-      if (!questions.length) return { correct: 0, total: 0, percent: 0 };
-      let correctCount = 0;
-      const totalCount = questions.length;
-      for (const question of questions) {
-          const givenAnswer = (answersByQuestionId[question.id] ?? []).slice().sort().join("|");
-          const correctOptionIds = (question.options ?? [])
-            .filter((option: any) => option.is_correct)
-            .map((option: any) => option.id)
-            .sort()
-            .join("|");
-          if (givenAnswer && givenAnswer === correctOptionIds) correctCount++;
-      }
-      return { correct: correctCount, total: totalCount, percent: Math.round((correctCount / totalCount) * 100) };
+    if (finalScore) return finalScore;
+
+    if (!questions.length) return { correct: 0, total: 0, percent: 0 };
+    let correctCount = 0;
+    const totalCount = questions.length;
+    for (const question of questions) {
+      const givenAnswer = (answersByQuestionId[question.id] ?? []).slice().sort().join("|");
+      const correctOptionIds = (question.options ?? [])
+        .filter((option: any) => option.is_correct)
+        .map((option: any) => option.id)
+        .sort()
+        .join("|");
+      if (givenAnswer && givenAnswer === correctOptionIds) correctCount++;
+    }
+    return { correct: correctCount, total: totalCount, percent: Math.round((correctCount / totalCount) * 100) };
   }, [questions, answersByQuestionId, finalScore]);
 
   if (loading) return <div className="mikrahotQuizOverlay" style={{ padding: 20 }}>טוען שאלות…</div>;
@@ -252,6 +279,7 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
   const correctOptionsCount = (currentQuestion.options ?? []).filter((option: any) => option.is_correct).length;
   const isMultipleChoice = (currentQuestion.type === "multiple" || currentQuestion.type === "multi") || correctOptionsCount > 1;
 
+  // Updates answer for a question
   function updateAnswer(questionId: string, selectedIds: string[]) {
     setAnswersByQuestionId(prev => ({ ...prev, [questionId]: selectedIds }));
   }
@@ -259,6 +287,10 @@ export default function MikrahotQuizPage(props: { onOpenResults?: () => void; on
   const totalQuestions = questions.length;
   const progressPercent = Math.round(((currentQuestionIndex + 1) / totalQuestions) * 100);
 
+  /**
+   * Renders the Mikrahot quiz UI, including timer, question navigation,
+   * answer selection, progress bar, and result modal.
+   */
   return (
     <div className="mikrahotQuizOverlay">
       <div className="mikrahotQuizOuterCenter">

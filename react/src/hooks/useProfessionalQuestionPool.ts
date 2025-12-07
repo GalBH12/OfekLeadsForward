@@ -1,3 +1,13 @@
+/**
+ * useProfessionalQuestionPool Hook
+ * -----------------------------------------------------
+ * Manages the pool of professional quiz questions for the user.
+ * Loads questions from multiple candidate API endpoints.
+ * Tracks unused, correct, and wrong question IDs for adaptive rounds.
+ * Shuffles questions and options for each round.
+ * Supports reporting results and resetting the question pool.
+ */
+
 import { useState, useMemo, useCallback, useEffect } from "react";
 import type { Question } from "../types";
 
@@ -10,6 +20,10 @@ type PoolState = {
   currentRound: number;
 };
 
+/**
+ * Utility function to shuffle an array in place.
+ * Returns a new shuffled array.
+ */
 function shuffleArray<T>(array: T[]): T[] {
   const arrCopy = array.slice();
   for (let idx = arrCopy.length - 1; idx > 0; idx--) {
@@ -20,10 +34,14 @@ function shuffleArray<T>(array: T[]): T[] {
 }
 
 export default function useProfessionalQuestionPool() {
+  // State for raw questions loaded from the API
   const [rawQuestions, setRawQuestions] = useState<Question[] | null>(null);
+  // State for loading indicator
   const [loading, setLoading] = useState(true);
+  // State for error message
   const [error, setError] = useState<string | null>(null);
 
+  // State for tracking question pool progress
   const [poolState, setPoolState] = useState<PoolState>({
     unusedIds: [],
     wrongIds: [],
@@ -31,6 +49,11 @@ export default function useProfessionalQuestionPool() {
     currentRound: 0,
   });
 
+  /**
+   * Loads questions from multiple candidate API endpoints.
+   * Tries each endpoint until one succeeds.
+   * Updates rawQuestions and error state.
+   */
   const loadQuestions = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -76,7 +99,10 @@ export default function useProfessionalQuestionPool() {
     setLoading(false);
   }, []);
 
-  // אתחל unusedIds אם ריק ויש שאלות
+  /**
+   * Initializes unusedIds in poolState if empty and questions are loaded.
+   * Shuffles question IDs for the first round.
+   */
   useEffect(() => {
     if (!rawQuestions?.length) return;
     if (poolState.unusedIds.length > 0) return;
@@ -90,7 +116,10 @@ export default function useProfessionalQuestionPool() {
     }));
   }, [rawQuestions, poolState.unusedIds.length]);
 
-  // בנה סט נוכחי של שאלות
+  /**
+   * Builds the current set of questions for the round.
+   * Selects unused or wrong questions, shuffles options if needed.
+   */
   const currentSet = useMemo(() => {
     if (!rawQuestions?.length) return [];
 
@@ -121,7 +150,11 @@ export default function useProfessionalQuestionPool() {
       });
   }, [rawQuestions, poolState]);
 
-  // דיווח תוצאות סט
+  /**
+   * Reports results for the current set of questions.
+   * Updates poolState with correct and wrong question IDs.
+   * Advances to the next round if needed.
+   */
   const reportSetResults = useCallback((results: Record<string, boolean>) => {
     setPoolState(prevState => {
       const newUnusedIds = prevState.unusedIds.filter(id => !(id in results));
@@ -155,7 +188,10 @@ export default function useProfessionalQuestionPool() {
     });
   }, []);
 
-  // איפוס מלא
+  /**
+   * Resets the question pool to its initial state.
+   * Clears all loaded questions and pool progress.
+   */
   const resetPool = useCallback(() => {
     setRawQuestions([]);
     setPoolState({
@@ -166,16 +202,20 @@ export default function useProfessionalQuestionPool() {
     });
   }, []);
 
+  /**
+   * Loads questions on initial mount.
+   */
   useEffect(() => {
     loadQuestions();
   }, [loadQuestions]);
 
+  // Returns the current question set, loading/error state, and utility functions
   return {
     questions: currentSet,
     loading,
     error,
     reportSetResults,
     resetPool,
-    poolState, // לדיבאג
+    poolState, // for debugging
   };
 }

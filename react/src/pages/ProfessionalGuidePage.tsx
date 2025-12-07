@@ -1,3 +1,15 @@
+/**
+ * ProfessionalGuidePage Component
+ * -----------------------------------------------------
+ * Displays the guide and instructions for the professional quiz.
+ * Explains allowed actions, restrictions, and how the quiz works.
+ * Handles quiz start, results viewing, and returning to the guide.
+ * Manages local state for quiz progress and results modal visibility.
+ * Integrates ProfessionalQuizPage and ProfessionalTestsResultsPage components.
+ * Sets up event listeners to block navigation and page unload during the quiz.
+ * Cleans up event listeners and localStorage flags on unmount.
+ */
+
 import React, { Suspense, useEffect, useState } from "react";
 import styles from "../styles/ProfessionalQuiz.module.css";
 
@@ -13,7 +25,7 @@ export default function ProfessionalGuidePage(props: {
   const [blockMsgVisible] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
-  // keep existing unload/popstate blockers (unchanged)
+  // Sets up navigation and unload blockers to prevent quiz interruption
   useEffect(() => {
     function beforeUnload(e: BeforeUnloadEvent) {
       try {
@@ -60,6 +72,11 @@ export default function ProfessionalGuidePage(props: {
   }, []);
   const handleCloseResults = () => setShowResults(false);
 
+  /**
+   * Renders the professional quiz guide UI, including instructions,
+   * allowed and forbidden actions, quiz details, and control buttons.
+   * Also renders the quiz and results modal as needed.
+   */
   return (
     <div className={styles.overlay}>
       {showGuide ? (
@@ -125,7 +142,7 @@ export default function ProfessionalGuidePage(props: {
             <ProfessionalQuizImpl {...props} />
           </Suspense>
 
-          {/* inline temporary block message */}
+          {/* Inline temporary block message for active quiz */}
           {blockMsgVisible ? (
             <div
               style={{
@@ -149,7 +166,7 @@ export default function ProfessionalGuidePage(props: {
 
       {/* Results modal (opens on guide) */}
       {showResults ? (
-        // render results as a fullscreen modal so it is always visible above the guide
+        // Render results as a fullscreen modal so it is always visible above the guide
         <div
           style={{
             position: "fixed",

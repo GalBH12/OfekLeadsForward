@@ -1,3 +1,11 @@
+/**
+ * useMikrahotQuestionPool Hook
+ * -----------------------------------------------------
+ * Provides functionality for loading, resetting, and reporting results for mikrahot quiz questions.
+ * Fetches questions from /api/quiz endpoint and manages loading and error states.
+ * Supports refreshing the question pool after reporting results or resetting.
+ */
+
 import { useState, useEffect, useCallback } from "react";
 
 type Question = {
@@ -12,16 +20,16 @@ export default function useMikrahotQuestionPool() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 👇 טען שאלות מ-/api/quiz (לא מ-/api/question-bank!)
+  // Loads questions from /api/quiz endpoint and updates state
   const loadQuestions = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("jwt");
-      
+
       console.log("🔄 Loading questions from /api/quiz...");
-      
-      const res = await fetch("/api/quiz", {  // 👈 השתמש ב-/api/quiz
+
+      const res = await fetch("/api/quiz", {
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -35,7 +43,7 @@ export default function useMikrahotQuestionPool() {
 
       const data = await res.json();
       console.log(`✅ Loaded ${data.length} questions from server`);
-      
+
       setQuestions(data);
     } catch (err: any) {
       console.error("❌ Error loading questions:", err);
@@ -46,29 +54,30 @@ export default function useMikrahotQuestionPool() {
     }
   }, []);
 
-  // טען שאלות בפעם הראשונה
+  // Loads questions on initial mount
   useEffect(() => {
     loadQuestions();
   }, [loadQuestions]);
 
-  // 👇 כשמדווחים תוצאות, טען שאלות חדשות
+  // Reports quiz results and refreshes the question pool
   const reportSetResults = useCallback(
     async (results: Record<string, boolean>) => {
       console.log("📊 Reporting results:", Object.keys(results).length, "questions");
       console.log("🔄 Loading new questions...");
-      
-      // טען שאלות חדשות (השרת ידאג לתת שאלות חדשות + משאלות שטעית בהן)
+
+      // Refreshes questions after reporting results
       await loadQuestions();
     },
     [loadQuestions]
   );
 
-  // 👇 אפס הכל - טען שאלות מחדש
+  // Resets the question pool and reloads questions
   const resetPool = useCallback(async () => {
     console.log("🔄 Resetting question pool...");
     await loadQuestions();
   }, [loadQuestions]);
 
+  // Returns question pool state and utility functions
   return {
     questions,
     loading,

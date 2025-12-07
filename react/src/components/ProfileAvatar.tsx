@@ -1,3 +1,11 @@
+/**
+ * ProfileAvatar Component
+ * -----------------------------------------------------
+ * Displays a user's profile avatar image or a default icon.
+ * Allows the user to upload a new avatar image by clicking the avatar.
+ * Handles file selection and passes the selected file to the parent via onUpload.
+ */
+
 import React, { useRef } from "react";
 import type { ProfileAvatarProps } from "../types";
 

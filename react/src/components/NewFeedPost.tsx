@@ -1,12 +1,26 @@
-// components/NewFeedPost.tsx
+/**
+ * NewFeedPost Component
+ * -----------------------------------------------------
+ * Allows soldiers to create and publish new feed posts with an image and caption.
+ * Handles image selection, preview, caption input, and post submission.
+ * Only users with the 'soldier' role (from JWT) can see and use the post creation form.
+ */
+
 import { useState, type ChangeEvent } from "react";
 import { FaCamera } from "react-icons/fa";
 
+/**
+ * Props for NewFeedPost:
+ * - onPosted: Callback triggered after a successful post creation.
+ */
 interface NewFeedPostProps {
   onPosted: () => void;
 }
 
-// 🔹 לקרוא role מה־JWT ב־localStorage
+/**
+ * Reads the user's role from the JWT stored in localStorage.
+ * Returns the role string or null if not available.
+ */
 function getUserRole(): string | null {
   const token = localStorage.getItem("token");
   if (!token) return null;
@@ -20,6 +34,10 @@ function getUserRole(): string | null {
   }
 }
 
+/**
+ * Main NewFeedPost component.
+ * Handles state for caption, image selection, uploading status, and permission to post.
+ */
 export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
   const [caption, setCaption] = useState("");
   const [imageBase64, setImageBase64] = useState<string | null>(null);
@@ -28,6 +46,9 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
   const role = getUserRole();
   const canPost = role === "soldier";
 
+  /**
+   * Handles image file selection and converts it to a base64 string for preview and upload.
+   */
   function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -39,6 +60,10 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
     reader.readAsDataURL(file);
   }
 
+  /**
+   * Handles post submission.
+   * Sends the image and caption to the API and resets the form on success.
+   */
   async function handleSubmit() {
     if (!imageBase64) {
       alert("חובה לבחור תמונה");
@@ -82,7 +107,9 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
     }
   }
 
-  // ❌ מי שלא חייל – לא רואה את הטופס להעלאת פוסט
+  /**
+   * Renders a message if the user is not allowed to post.
+   */
   if (!canPost) {
     return (
       <div className="new-post-box" style={{ opacity: 0.7 }}>
@@ -94,6 +121,9 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
     );
   }
 
+  /**
+   * Renders the post creation form, including image upload, preview, caption input, and submit button.
+   */
   return (
     <div className="new-post-box">
       <h3 style={{ marginBottom: 10 }}>יצירת פוסט חדש</h3>

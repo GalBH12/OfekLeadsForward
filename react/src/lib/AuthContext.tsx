@@ -1,3 +1,12 @@
+/**
+ * AuthContext Module
+ * -----------------------------------------------------
+ * Provides authentication context and state management for the app.
+ * Exposes user object, login, and logout functions via React context.
+ * Includes AuthProvider component to wrap the app and supply auth state.
+ * Includes useAuth hook for accessing authentication context in components.
+ */
+
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 // User object interface

@@ -1,3 +1,12 @@
+/**
+ * useSoldiers Hook
+ * -----------------------------------------------------
+ * Fetches the list of soldiers for a given unit or all users for admin.
+ * Manages loading and error states.
+ * Uses authentication token from localStorage for API requests.
+ * Returns soldiers array, loading indicator, and error message.
+ */
+
 import { useEffect, useState } from "react";
 import type { Soldier } from "../types";
 

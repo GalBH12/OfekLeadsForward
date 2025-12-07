@@ -1,3 +1,17 @@
+/**
+ * SoliderChecklistPage Component
+ * -----------------------------------------------------
+ * Renders the personal checklist page for soldiers.
+ * Fetches the user's checklist tasks from the API on mount.
+ * Displays a loading indicator while fetching data.
+ * Calculates and displays progress as a percentage of completed tasks.
+ * Shows a vertical progress bar on the left side.
+ * Lists all tasks, supporting both single tasks and grouped tasks.
+ * Allows expanding groups to view sub-tasks and their completion status.
+ * Provides a close button to exit the checklist view.
+ * Displays a message if there are no tasks to show.
+ */
+
 import React, { useEffect, useState } from "react";
 import type { Task } from "../types";
 
@@ -18,7 +32,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       });
   }, []);
 
-  // חישוב התקדמות
+  // Calculates the total number of tasks (including sub-tasks in groups)
   const totalTasks = taskList.reduce((sum, task) => {
     if (task.type === "group" && Array.isArray(task.items)) {
       return sum + task.items.length;
@@ -26,6 +40,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     return sum + 1;
   }, 0);
 
+  // Calculates the number of completed tasks
   const completedTasks = taskList.reduce((sum, task) => {
     if (task.type === "group" && Array.isArray(task.items)) {
       return sum + task.items.filter((item: any) => item.done).length;
@@ -33,6 +48,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     return sum + (task.done ? 1 : 0);
   }, 0);
 
+  // Calculates the progress percentage
   const progressPercent = totalTasks ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   if (isLoading)
@@ -67,6 +83,10 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       </div>
     );
 
+  /**
+   * Renders the checklist UI, including progress bar, task list,
+   * group expansion, and close button.
+   */
   return (
     <div
       style={{
@@ -91,7 +111,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           display: "flex"
         }}
       >
-        {/* סרגל התקדמות עבר לצד שמאל */}
+        {/* Progress bar on the left side */}
         <div style={{
           order: 2,
           width: 48,
@@ -127,7 +147,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             {progressPercent}%
           </div>
         </div>
-        {/* תוכן המשימות */}
+        {/* Task list content */}
         <div style={{ flex: 1, order: 1 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: 8, marginTop: -16 }}>
             <h2 style={{ margin: 0, fontSize: 22, marginLeft: "auto" }}>מעקב משימות אישיות</h2>
@@ -190,7 +210,7 @@ const SoliderChecklistPage: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                     <div style={{ marginTop: 4, color: "#888", fontSize: 15 }}>{task.details}</div>
                   </div>
                 </div>
-                {/* ליסט פנימי לפרקים */}
+                {/* Inner list for group tasks */}
                 {task.type === "group" && openedGroupIndex === idx && (
                   <ul style={{ listStyle: "none", padding: "8px 0 0 0" }}>
                     {Array.isArray(task.items) &&

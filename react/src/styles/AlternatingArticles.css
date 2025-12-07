@@ -10,16 +10,15 @@
   overflow: hidden;
 }
 
-/* תמונה עם רווח מהקצוות */
 .article-img,
 .article-img-vertical {
-  width: calc(100% - 32px);      /* רווח 16px מכל צד */
+  width: calc(100% - 32px);
   max-width: 220px;
-  height: 200px; /* ← גובה מוגדל */
+  height: 200px;
   object-fit: cover;
   border-radius: 12px;
   background: #eee;
-  margin: 16px 16px 16px 16px;   /* רווח מכל הצדדים */
+  margin: 16px 16px 16px 16px;
   display: block;
   box-shadow: 0 2px 8px #0001;
 }
@@ -32,14 +31,14 @@
   white-space: pre-line;
   margin-bottom: 8px;
   width: 100%;
-  padding: 0 16px 0 16px;        /* רווח מימין ומשמאל */
+  padding: 0 16px 0 16px;
 }
 
 .article-title-vertical {
   font-weight: bold;
   margin-bottom: 10px;
   text-align: center;
-  padding: 0 16px;               /* רווח מימין ומשמאל */
+  padding: 0 16px;
 }
 
 /* Article row */
@@ -196,8 +195,8 @@
   .article-img,
   .article-img-vertical {
     max-width: 98vw;
-    height: 140px; /* ← גובה מוגדל גם במובייל */
-    margin: 12px 8px 12px 8px;  /* רווח קטן יותר במובייל */
+    height: 140px;
+    margin: 12px 8px 12px 8px;
     width: calc(100% - 16px);
   }
   .article-content-vertical,

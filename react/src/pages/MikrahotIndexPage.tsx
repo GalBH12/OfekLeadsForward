@@ -1,3 +1,13 @@
+/**
+ * MikrahotIndexPage Component
+ * -----------------------------------------------------
+ * Main entry page for the Mikrahot quiz flow.
+ * Displays the guide and instructions before starting the quiz.
+ * Handles quiz start, results viewing, and returning to the guide.
+ * Manages local state for quiz progress and results modal visibility.
+ * Integrates MikrahotGuidePage, MikrahotQuizPage, and MikrahotTestsResultsPage components.
+ */
+
 import { useState } from "react";
 import MikrahotGuidePage from "./MikrahotGuidePage";
 import MikrahotQuizPage from "./MikrahotQuizPage";
@@ -7,6 +17,10 @@ export default function MikrahotIndexPage(props?: { onClose?: () => void }) {
   const [started, setStarted] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
+  /**
+   * Renders the Mikrahot quiz flow UI, including guide, quiz, and results modal.
+   * Handles navigation between guide, quiz, and results.
+   */
   return (
     <div style={{ direction: "rtl", padding: 12 }}>
       {!started ? (

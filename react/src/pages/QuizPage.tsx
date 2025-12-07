@@ -1,3 +1,14 @@
+/**
+ * QuizPage Component
+ * -----------------------------------------------------
+ * Renders the quiz page for displaying and managing quiz questions.
+ * Loads questions from the question bank using a custom hook.
+ * Fetches all questions from the API on mount and separates new and incorrect questions.
+ * Handles loading and error states for question fetching.
+ * Provides a button to refresh the question list.
+ * Displays the first question's data as a JSON string for debugging or preview.
+ */
+
 import { useEffect, useState } from "react";
 import useQuestionBank from "../hooks/useQuestionBank";
 
@@ -14,6 +25,7 @@ export default function QuizPage() {
   const { questions: questionList, loading: isLoading, error: errorMessage, refresh: refreshQuestions } = useQuestionBank("question_bank_miktzohi", 30000);
   const [, setAllQuestions] = useState<QuizQuestion[]>([]);
 
+  // Fetches all quiz questions from the API on component mount
   useEffect(() => {
     const fetchAllQuestions = async () => {
       try {
@@ -49,6 +61,9 @@ export default function QuizPage() {
   if (errorMessage) return <div>שגיאה: {errorMessage}</div>;
   if (!questionList || questionList.length === 0) return <div>אין שאלות</div>;
 
+  /**
+   * Renders the quiz page UI, including refresh button and question preview.
+   */
   return (
     <div>
       <div style={{ display: "flex", gap: 8 }}>

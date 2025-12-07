@@ -7,14 +7,14 @@ import "../styles/UserProfileCard.css";
 
 // User profile interface
 interface UserProfile {
-  _id?: string;      // 👈 אופציונלי
-  userId?: string;   // 👈 userId מהשרת / טוקן
+  _id?: string;
+  userId?: string;
   displayName: string;
   email: string;
   avatar?: {
     base64?: string;
     contentType?: string;
-    dataUrl?: string; // 👈 מגיע מ-buildAvatarPayload בשרת
+    dataUrl?: string;
   };
   unitId?: string;
   rank?: string;

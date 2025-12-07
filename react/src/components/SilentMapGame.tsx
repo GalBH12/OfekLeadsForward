@@ -1,3 +1,13 @@
+/**
+ * SilentMapGame Component
+ * -----------------------------------------------------
+ * Interactive map game for matching city names to their correct locations.
+ * Allows users to drag and drop city names onto map zones.
+ * Supports shuffling cities, checking answers, and returning cities to the list.
+ * Displays feedback for correct and incorrect placements.
+ * Locks body scroll while the game is open.
+ */
+
 import { useEffect, useState } from "react";
 import { shuffleArray } from "../utils/shuffle";
 import "../styles/SilentMapGame.css";
@@ -34,7 +44,12 @@ interface CityItem {
   cityIndex: number;
 }
 
+/**
+ * Main SilentMapGame component.
+ * Manages zones, city list, selection state, answer checking, and UI interactions.
+ */
 export default function SilentMapGame({ onClose }: { onClose: () => void }) {
+  // State for map zones and their assigned city labels
   const [zones, setZones] = useState<Zone[]>(
     dropZones.map((position, zoneIdx) => ({
       ...position,
@@ -44,12 +59,21 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
       cityName: cities[zoneIdx]
     }))
   );
+  // State for list of cities available to place
   const [cityList, setCityList] = useState<CityItem[]>([]);
+  // State for currently selected city name
   const [selectedCityName, setSelectedCityName] = useState<string | null>(null);
+  // State for whether answers have been checked
   const [answersChecked, setAnswersChecked] = useState(false);
+  // State for currently active zone index
   const [activeZoneIndex, setActiveZoneIndex] = useState<number | null>(null);
+  // State for showing the check answers button
   const [showCheckButton, setShowCheckButton] = useState(false);
 
+  /**
+   * Locks body and html scroll while the game is open.
+   * Restores scroll on unmount.
+   */
   useEffect(() => {
     const originalBodyOverflow = document.body.style.overflow;
     const originalHtmlOverflow = document.documentElement.style.overflow;
@@ -61,10 +85,18 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  /**
+   * Handles city selection from the city list.
+   * Toggles selection state.
+   */
   const handleCityClick = (cityName: string) => {
     setSelectedCityName(cityName === selectedCityName ? null : cityName);
   };
 
+  /**
+   * Handles assigning a selected city to a map zone.
+   * Updates zone label and city list accordingly.
+   */
   const handleZoneClick = (zoneIndex: number) => {
     setActiveZoneIndex(zoneIndex);
     if (!selectedCityName) return;
@@ -99,6 +131,10 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     });
   };
 
+  /**
+   * Checks user answers and marks zones as correct or incorrect.
+   * Updates feedback state for each zone.
+   */
   const handleCheckAnswers = () => {
     setZones(previousZones =>
       previousZones.map(zone => {
@@ -114,6 +150,10 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     setAnswersChecked(true);
   };
 
+  /**
+   * Returns a city from a zone back to the city list.
+   * Resets the zone label and feedback state.
+   */
   const handleReturnCity = (zone: Zone) => {
     setCityList(cityList => [
       ...cityList,
@@ -132,6 +172,10 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     setAnswersChecked(false);
   };
 
+  /**
+   * Shuffles the city list and resets all zones.
+   * Prepares the game for a new round.
+   */
   const handleShuffleCities = () => {
     setZones(previousZones =>
       previousZones.map((zone, zoneIdx) => ({
@@ -149,6 +193,9 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
     setShowCheckButton(true);
   };
 
+  /**
+   * Renders the SilentMapGame UI, including map zones, city list, and control buttons.
+   */
   return (
     <div
       className="silentMapGameOverlay"
@@ -195,7 +242,7 @@ export default function SilentMapGame({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-      {/* רשימת ערים בתחתית */}
+      {/* City list bar at the bottom */}
       <div className="silentMapGameCityBar">
         <div className="silentMapGameCityList">
           {cityList.map(cityItem => (

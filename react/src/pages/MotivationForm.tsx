@@ -1,3 +1,14 @@
+/**
+ * MotivationForm Component
+ * -----------------------------------------------------
+ * Renders a motivation questionnaire form for users.
+ * Collects answers to a series of questions, including single-choice, multiple-choice, and free-text responses.
+ * Validates multiple-choice questions to ensure 1-3 selections.
+ * Handles form submission by sending answers to the API.
+ * Displays success or error messages based on submission result.
+ * Supports a callback on successful submission.
+ */
+
 import React, { useState } from "react";
 import "../styles/MotivationForm.css";
 
@@ -34,6 +45,7 @@ interface MotivationFormProps {
 }
 
 const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
+    // State for all answers to the form questions
     const [answers, setAnswers] = useState<Answers>({
         question1: "",
         question2: "",
@@ -47,8 +59,10 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
         question10: [],
         question10Other: ""
     });
+    // State for displaying feedback messages
     const [message, setMessage] = useState("");
 
+    // Handles changes for input, select, and textarea fields
     const handleChange = (
         event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
     ) => {
@@ -72,11 +86,12 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
         });
     };
 
-    // "Other" input for question10
+    // Handles changes for the "Other" input in question 10
     const handleOtherChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         setAnswers({ ...answers, question10Other: event.target.value });
     };
 
+    // Handles form submission, validates answers, and sends data to the API
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
         // Validation: require 1-3 answers for each multiple-choice
@@ -107,7 +122,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
         }
     };
 
-    // Add options for questions 6, 7, and 8
+    // Options for questions 6, 7, and 8
     const question6Options = [
         "כן, בהחלט",
         "כן, במידה מסויימת",
@@ -131,12 +146,16 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
         "בהחלט לא"
     ];
 
+    /**
+     * Renders the motivation form UI, including all questions,
+     * input fields, validation, and feedback messages.
+     */
     return (
         <div className="motivation-form-container">
             <form className="motivation-form" onSubmit={handleSubmit}>
                 <h2 className="motivation-form-title">טופס מוטיבציה</h2>
 
-                {/* שאלה 1 */}
+                {/* Question 1 */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label" htmlFor="question1">
                         מהי המטרה שלך בשירות הצבאי?
@@ -158,7 +177,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     </select>
                 </div>
 
-                {/* שאלה 2 */}
+                {/* Question 2 */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label" htmlFor="question2">
                         התרומה שלי משפיעה על הצלחת היחידה?
@@ -179,7 +198,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     </select>
                 </div>
 
-                {/* שאלה 3 */}
+                {/* Question 3 */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label" htmlFor="question3">
                         רמת המוטיבציה שלי בביצוע משימות?
@@ -199,7 +218,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     </select>
                 </div>
 
-                {/* שאלה 4 */}
+                {/* Question 4 */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label" htmlFor="question4">
                         אני מוכן לקחת משימות עם אחריות גדולה ביחידה?
@@ -221,7 +240,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     </select>
                 </div>
 
-                {/* שאלה 5 - בחירה מרובה */}
+                {/* Question 5 - Multiple choice */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         מה חשוב לך בשירות?<br />(בחר עד 3)
@@ -241,7 +260,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     ))}
                 </div>
 
-                {/* שאלה 6 - רדיו */}
+                {/* Question 6 - Radio */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         האם היו מצבים בהם הרגשת שיכולת למלא תפקיד קצין בהתחלה?
@@ -262,7 +281,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     ))}
                 </div>
 
-                {/* שאלה 7 - רדיו */}
+                {/* Question 7 - Radio */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         אני מרגיש שיש לי יכולת להוביך אנשים ולהשפיע עליהם?
@@ -283,7 +302,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     ))}
                 </div>
 
-                {/* שאלה 8 - רדיו */}
+                {/* Question 8 - Radio */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         אם תינתן לי ההזדמנות לצאת לקורס קצינים, אני פותח לשקול זאת?
@@ -304,7 +323,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     ))}
                 </div>
 
-                {/* שאלה 9 - בחירה מרובה */}
+                {/* Question 9 - Multiple choice */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         אילו תחומים מעניינים אותך? (בחר עד 3)
@@ -324,7 +343,7 @@ const MotivationForm: React.FC<MotivationFormProps> = ({ onSuccess }) => {
                     ))}
                 </div>
 
-                {/* שאלה 10 - בחירה מרובה + אחר */}
+                {/* Question 10 - Multiple choice + Other */}
                 <div className="motivation-form-group">
                     <label className="motivation-form-label">
                         מה היית רוצה לעשות בעתיד? (בחר עד 3)

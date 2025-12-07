@@ -1,3 +1,12 @@
+/**
+ * MikrahotGuidePage Component
+ * -----------------------------------------------------
+ * Displays the guide and instructions for the Mikrahot quiz.
+ * Explains allowed actions, restrictions, and how the quiz works.
+ * Provides buttons to start the quiz, view results, or cancel.
+ * Handles quiz start by updating localStorage and calling the onStart callback.
+ */
+
 import { useCallback } from "react";
 
 export default function MikrahotGuidePage(props: {
@@ -7,11 +16,16 @@ export default function MikrahotGuidePage(props: {
 }) {
   const { onStart, onClose, onOpenResults } = props;
 
+  // Handles starting the quiz and updates localStorage
   const handleStart = useCallback(() => {
     try { localStorage.setItem("mikrahot_quiz_open", "1"); } catch {}
     onStart();
   }, [onStart]);
 
+  /**
+   * Renders the Mikrahot quiz guide UI, including instructions,
+   * allowed and forbidden actions, quiz details, and control buttons.
+   */
   return (
     <div
       style={{

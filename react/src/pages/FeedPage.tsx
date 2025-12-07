@@ -1,4 +1,13 @@
-// pages/UnitFeedPage.tsx
+/**
+ * UnitFeedPage Component
+ * -----------------------------------------------------
+ * Displays the unit feed page, showing posts from unit members.
+ * Allows users to create new posts if permitted (canPost).
+ * Fetches posts from the API and manages loading and error states.
+ * Renders each post using the FeedPostCard component.
+ * Supports refreshing the feed after posting or editing.
+ */
+
 import { useEffect, useState } from "react";
 import type { FeedPost } from "../types";
 import FeedPostCard from "../components/FeedPostCard";
@@ -6,15 +15,19 @@ import NewFeedPost from "../components/NewFeedPost";
 import "../styles/FeedPage.css";
 
 interface UnitFeedPageProps {
-  /** אם true – מציגים לחייל אפשרות להעלות פוסט חדש */
+  /** If true – shows the option for the user to create a new post */
   canPost?: boolean;
 }
 
 export default function UnitFeedPage({ canPost = true }: UnitFeedPageProps) {
+  // State for feed posts
   const [posts, setPosts] = useState<FeedPost[]>([]);
+  // State for loading indicator
   const [loading, setLoading] = useState(true);
+  // State for error message
   const [error, setError] = useState<string | null>(null);
 
+  // Fetches posts from the API and updates state
   async function fetchPosts() {
     try {
       setLoading(true);
@@ -29,7 +42,7 @@ export default function UnitFeedPage({ canPost = true }: UnitFeedPageProps) {
 
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(`סטטוס ${res.status}: ${text}`);
+        throw new Error(` סטטוס ${res.status}: ${text}`);
       }
 
       const data = await res.json();
@@ -41,6 +54,7 @@ export default function UnitFeedPage({ canPost = true }: UnitFeedPageProps) {
     }
   }
 
+  // Loads posts on initial mount
   useEffect(() => {
     fetchPosts();
   }, []);
@@ -61,18 +75,22 @@ export default function UnitFeedPage({ canPost = true }: UnitFeedPageProps) {
     );
   }
 
-  const isAdmin = false; // נניח שיש לך משתנה isAdmin
-  const isCommander = false; // נניח שיש לך משתנה isCommander
+  // Example admin/commander flags (replace with actual logic if needed)
+  const isAdmin = false;
+  const isCommander = false;
 
+  /**
+   * Renders the unit feed UI, including new post creation and post list.
+   */
   return (
     <div className="unit-feed">
       <h2>פיד היחידה</h2>
 
-      {/* ✨ אזור יצירת פוסט חדש – נשלט ע"י canPost מההורה */}
+      {/* New post area – controlled by canPost prop */}
       {canPost && !isAdmin && !isCommander && <NewFeedPost onPosted={fetchPosts} />}
 
       {posts.length === 0 ? (
-        <div className="unit-feed-status">עדיין אין פוסטים בפיד 👀</div>
+        <div className="unit-feed-status">אין פוסטים בפיד עדיין 👀</div>
       ) : (
         posts.map((post) => (
           <FeedPostCard

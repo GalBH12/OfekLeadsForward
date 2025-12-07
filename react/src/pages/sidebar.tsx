@@ -1,5 +1,17 @@
+/**
+ * Sidebar Component
+ * -----------------------------------------------------
+ * Renders the main sidebar and navigation bars for the application.
+ * Displays header and footer bars with navigation buttons for notifications, tasks, books, and profile.
+ * Shows notification badge if there are unread notifications.
+ * Provides access to the checklist, Mikrahot book, professional book, and unit feed.
+ * Shows different buttons based on user role (admin, commander, or soldier).
+ * Supports launching the onboarding tour and navigating to various pages.
+ * Handles button clicks via callback props passed from the parent.
+ */
+
 import React from "react";
-import {FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars, FaQuestionCircle, FaShareAlt} from "react-icons/fa";
+import { FaUser, FaHome, FaUsers, FaBell, FaBook, FaBriefcase, FaBars, FaQuestionCircle, FaShareAlt } from "react-icons/fa";
 import "../styles/sidebar.css";
 
 // Props for the Sidebar component
@@ -16,9 +28,9 @@ interface SidebarProps {
   isAdmin?: boolean;
   isCommander?: boolean;
   onShowChecklist?: () => void;
-  /** כפתור הפעלת מדריך Joyride */
+  /** Button to start Joyride onboarding tour */
   onStartTour?: () => void;
-  /** כפתור פתיחת פיד יחידה */
+  /** Button to open unit feed */
   onShowFeedPage?: () => void;
   hideTourBtn?: boolean;
 }
@@ -42,7 +54,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* HEADER BAR */}
       <div id="ofek-header-bar" className="ofek-header-bar">
-        {/* פעמון שמאל */}
+        {/* Notifications button (left side) */}
         <button
           id="ofek-btn-notifications"
           className="ofek-icon-btn ofek-notifications-btn"
@@ -55,7 +67,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           )}
         </button>
 
-        {/* כפתורי מרכז – רק לחייל */}
+        {/* Center buttons – visible only for soldiers */}
         {!(isAdmin || isCommander) && (
           <div className="ofek-center-buttons">
             <div className="ofek-center-item">
@@ -108,7 +120,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       {/* FOOTER BAR */}
       <div className="ofek-footer-bar">
-        {/* מדריך – בצד ימין למטה */}
+        {/* Onboarding tour button (bottom right) */}
         {!hideTourBtn && onStartTour && (
           <button
             id="ofek-btn-tour-footer"
@@ -120,7 +132,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {/* פיד יחידה – בין המדריך לבית */}
+        {/* Unit feed button (between tour and home) */}
         {onShowFeedPage && (
           <button
             id="ofek-btn-unit-feed"
@@ -132,7 +144,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {/* Home */}
+        {/* Home button */}
         <button
           id="ofek-btn-home"
           className="ofek-footer-btn ofek-home-btn"
@@ -142,7 +154,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <FaHome />
         </button>
 
-        {/* Profile */}
+        {/* Profile button */}
         <button
           id="ofek-btn-profile"
           className="ofek-footer-btn ofek-profile-btn"
@@ -152,7 +164,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <FaUser />
         </button>
 
-        {/* Unit Profiles */}
+        {/* Unit profiles button (admin/commander only) */}
         {(isAdmin || isCommander) && onShowUnitProfiles && (
           <button
             id="ofek-btn-unit-profiles"

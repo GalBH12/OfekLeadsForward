@@ -1,3 +1,16 @@
+/**
+ * ProfessionalQuizPage Component
+ * -----------------------------------------------------
+ * Renders the professional quiz interface, including timer, questions, navigation, and result display.
+ * Loads questions from the professional question pool hook.
+ * Tracks user answers, current question index, and quiz progress.
+ * Uses a countdown timer and auto-submits when time expires.
+ * Persists quiz state in memory during the session.
+ * Handles result calculation and submission to the server.
+ * Displays result summary with score, pass/fail status, and options to retry or reset.
+ * Supports navigation between questions and prevents accidental page reload/exit during the quiz.
+ */
+
 import { useEffect, useMemo, useState } from "react";
 import styles from "../styles/ProfessionalQuiz.module.css";
 import "../styles/ProfessionalQuizPage.css";
@@ -12,17 +25,24 @@ const PASS_PERCENT = 70;
 export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void }) {
   const { questions, loading, error: loadError, reportSetResults, resetPool } = useProfessionalQuestionPool();
 
+  // State for answers by question ID
   const [answersByQuestionId, setAnswersByQuestionId] = useState<Record<string, string[]>>({});
+  // State for quiz submission status
   const [isSubmitted, setIsSubmitted] = useState(false);
+  // Timer hook for countdown and expiration
   const { remainingSeconds, resetTimer } = useTimer(TOTAL_SECONDS, () => setIsSubmitted(true));
 
+  // Resets timer on component mount
   useEffect(() => {
     resetTimer(TOTAL_SECONDS);
   }, []);
 
+  // State for current question index
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  // State for final score after submission
   const [finalScore, setFinalScore] = useState<{ correctCount: number; total: number; percent: number } | null>(null);
 
+  // Handles answer selection for current question
   function handleSelectOption(optionId: string, checked?: boolean) {
     const currentQuestion = questions[currentQuestionIndex];
     const currentAnswers = answersByQuestionId[currentQuestion.id] || [];
@@ -40,6 +60,7 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
     }
   }
 
+  // Handles quiz submission, calculates results, and sends to server
   function handleSubmit() {
     setIsSubmitted(true);
 
@@ -100,12 +121,14 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
     })();
   }
 
+  // Calculates current score using memoization
   const result = useMemo(() => {
     if (finalScore) return { ...finalScore, score: finalScore.percent, details: [] as any[] };
     if (!questions || questions.length === 0) return { correctCount: 0, total: 0, percent: 0, score: 0, details: [] as any[] };
     return gradeAnswers(questions, answersByQuestionId);
   }, [questions, answersByQuestionId, finalScore]);
 
+  // Sets up event listeners to block page unload and refresh during quiz
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!isSubmitted) {
@@ -166,6 +189,10 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
   const correctOptionsCount = currentQuestion.options.filter(o => o.is_correct).length;
   const isMultipleChoice = correctOptionsCount > 1;
 
+  /**
+   * Renders the professional quiz UI, including timer, question navigation,
+   * answer selection, progress bar, and result summary.
+   */
   return (
     <div className={`professionalQuizContainer ${styles.container}`}>
       <div className={`professionalQuizHeader ${styles.header}`}>

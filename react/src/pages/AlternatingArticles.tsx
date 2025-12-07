@@ -1,3 +1,12 @@
+/**
+ * AlternatingArticles Component
+ * -----------------------------------------------------
+ * Displays a rotating list of articles for a given slot.
+ * Supports admin/commander editing, uploading, and deleting articles.
+ * Handles article transitions, editing state, and error reporting.
+ * Fetches articles from the API and updates on changes.
+ */
+
 import { useState, useEffect } from "react";
 import "../styles/AlternatingArticles.css";
 
@@ -15,19 +24,30 @@ export default function AlternatingArticles({
   isCommander = false,
   slot = 0
 }: { isAdmin?: boolean; isCommander?: boolean; slot?: number | string }) {
+  // State for articles list
   const [articles, setArticles] = useState<ArticleData[]>([]);
+  // State for current displayed article index
   const [current, setCurrent] = useState(0);
+  // State for new article being uploaded
   const [newArticle, setNewArticle] = useState<ArticleData>({ title: "", text: "", image: "", link: "", slot });
+  // State for showing upload form
   const [showUpload, setShowUpload] = useState(false);
+  // State for upload progress
   const [uploading, setUploading] = useState(false);
+  // State for error messages
   const [error, setError] = useState<string | null>(null);
+  // State for editing article index
   const [editIdx, setEditIdx] = useState<number | null>(null);
+  // State for editing article data
   const [editArticle, setEditArticle] = useState<ArticleData | null>(null);
+  // State for saving edit progress
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Determines if user can edit articles
   const canEdit = isAdmin || isCommander;
 
   useEffect(() => {
+    // Fetch articles for the given slot from the API
     fetch(`/api/articles?slot=${slot}`, {
       headers: { "ngrok-skip-browser-warning": "true" }
     })
@@ -39,11 +59,13 @@ export default function AlternatingArticles({
   }, [slot]);
 
   useEffect(() => {
+    // Automatically rotate articles every 4 seconds
     if (!articles.length) return;
     const timer = setInterval(() => setCurrent(prev => (prev + 1) % articles.length), 4000);
     return () => clearInterval(timer);
   }, [articles.length]);
 
+  // Handles uploading a new article
   const handleUpload = async (event: React.FormEvent) => {
     event.preventDefault();
     setUploading(true);
@@ -70,6 +92,7 @@ export default function AlternatingArticles({
     setUploading(false);
   };
 
+  // Handles editing an existing article
   const handleEdit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editArticle || editIdx === null) return;
@@ -118,6 +141,7 @@ export default function AlternatingArticles({
     }
   };
 
+  // Handles deleting an article
   const handleDelete = async () => {
     if (!editArticle || editIdx === null) return;
     if (!window.confirm("האם אתה בטוח שברצונך למחוק את המאמר?")) return;
@@ -152,8 +176,13 @@ export default function AlternatingArticles({
     }
   };
 
+  // Current article to display
   const article = articles[current] || null;
 
+  /**
+   * Renders the alternating articles UI, including article display,
+   * edit/upload forms, navigation dots, and modal for editing.
+   */
   return (
     <div className="card" data-slot={slot}>
       {article ? (

@@ -1,4 +1,12 @@
-// src/lib/AuthFlow.tsx
+/**
+ * AuthFlow Component
+ * -----------------------------------------------------
+ * Manages the authentication flow for the app, including registration, login, motivation form, and password reset.
+ * Handles navigation between different authentication steps using local state.
+ * Supports registration for commanders and regular users, showing motivation form for non-commanders.
+ * Displays feedback and transitions between steps, including automatic redirect after registration.
+ */
+
 import { useState, useEffect } from "react";
 import RegisterForm from "../pages/RegisterForm";
 import MotivationForm from "../pages/MotivationForm";
@@ -11,10 +19,12 @@ interface AuthFlowProps {
 }
 
 const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
+  // State for current authentication step
   const [step, setStep] = useState<
     "register" | "login" | "motivation" | "done" | "reset" | "setNewPassword"
   >("login");
 
+  // Handles successful registration and determines next step based on user role
   const handleRegisterSuccess = (role: string) => {
     if (role === "commander") {
       setStep("done");
@@ -23,6 +33,7 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
     }
   };
 
+  // Automatically transitions from "done" to "login" after a short delay
   useEffect(() => {
     if (step === "done") {
       const timer = setTimeout(() => setStep("login"), 2000);
@@ -30,6 +41,9 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
     }
   }, [step]);
 
+  /**
+   * Renders the appropriate authentication form or feedback message based on the current step.
+   */
   return (
     <>
       {step === "register" && (

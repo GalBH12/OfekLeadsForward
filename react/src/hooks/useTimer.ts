@@ -1,7 +1,17 @@
+/**
+ * useTimer Hook
+ * -----------------------------------------------------
+ * Provides a countdown timer with reset and expiration callback support.
+ * Manages timer state and interval cleanup.
+ * Calls onExpire when the timer reaches zero.
+ */
+
 import { useEffect, useRef, useState } from "react";
 
 export default function useTimer(initialSeconds: number, onExpire?: () => void) {
+  // State for remaining seconds in the countdown
   const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
+  // Ref to track if the timer is running
   const isRunningRef = useRef(true);
 
   useEffect(() => {
@@ -23,9 +33,11 @@ export default function useTimer(initialSeconds: number, onExpire?: () => void) 
     };
   }, []);
 
+  // Resets the timer to the initial or specified number of seconds
   const resetTimer = (newSeconds?: number) => {
     setRemainingSeconds(newSeconds ?? initialSeconds);
   };
 
+  // Returns timer state and reset function
   return { remainingSeconds, resetTimer };
 }

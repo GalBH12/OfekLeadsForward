@@ -1,3 +1,17 @@
+/**
+ * SportTest Component
+ * -----------------------------------------------------
+ * Renders the sport test interface for users to record and track their physical test results.
+ * Supports automatic GPS-based distance tracking for a 2km run, including timer and distance calculation.
+ * Allows users to input the number of push-ups performed.
+ * Determines pass/fail status based on gender, distance, and run time.
+ * Saves test results locally and sends them to the backend API.
+ * Displays a list of previous test results, both from local storage and the server.
+ * Handles errors related to GPS, network, and input validation.
+ * Provides controls to start, stop, and reset the run, as well as to view past results.
+ * Cleans up timers and GPS watchers on component unmount.
+ */
+
 import React, { useState, useRef, useEffect } from "react";
 import "../styles/SportTest.css";
 
@@ -18,13 +32,14 @@ interface TestResult {
 const PASS_TIME_MALE = "16:44";
 const PASS_TIME_FEMALE = "21:00";
 
+// Formats seconds as mm:ss string
 function formatTime(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes < 10 ? "0" : ""}${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
 }
 
-// Calculate distance between two GPS points (Haversine formula)
+// Calculates distance between two GPS points using the Haversine formula
 function calcDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const earthRadiusKm = 6371; // kilometers
   const deltaLat = (lat2 - lat1) * Math.PI / 180;
@@ -39,6 +54,7 @@ function calcDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return earthRadiusKm * angularDistance;
 }
 
+// Determines if the test is passed based on gender, distance, and time
 function didPassTest(gender: "זכר" | "נקבה", distance: number, time: string) {
   // Must run at least 2km
   if (distance < 2) return false;
@@ -57,29 +73,30 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
   const [, setRunning] = useState(false);
   const intervalRef = useRef<number | null>(null);
 
-  // GPS tracking
+  // GPS tracking state
   const [tracking, setTracking] = useState(false);
   const [, setPositions] = useState<{ lat: number; lon: number }[]>([]);
   const watchIdRef = useRef<number | null>(null);
 
-  // Results
+  // Run result and distance state
   const [runResult, setRunResult] = useState<string>("");
   const [distance, setDistance] = useState<number>(0);
-  // keep pushUps as string so the input can be emptied while editing
+  // Push-ups input state (string for editable input)
   const [pushUps, setPushUps] = useState<string>("");
 
-  // Saved tests
+  // Saved test results
   const [results, setResults] = useState<TestResult[]>([]);
   const [showResults, setShowResults] = useState(false);
 
-  // Error state
+  // Error message state
   const [error, setError] = useState<string>("");
 
-  // Timer functions
+  // Starts the timer for the run
   const startTimer = () => {
     setRunning(true);
     intervalRef.current = window.setInterval(() => setTimer(previousTime => previousTime + 1), 1000);
   };
+  // Stops the timer and records the run result
   const stopTimer = () => {
     setRunning(false);
     if (intervalRef.current !== null) {
@@ -88,6 +105,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     }
     setRunResult(formatTime(timer));
   };
+  // Resets the timer, distance, and tracking state
   const resetTimer = () => {
     setRunning(false);
     if (intervalRef.current !== null) {
@@ -106,7 +124,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     }
   };
 
-  // GPS tracking functions
+  // Starts GPS tracking for the run
   const startTracking = () => {
     setError("");
     setTracking(true);
@@ -137,6 +155,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     }
   };
 
+  // Stops GPS tracking and timer
   const stopTracking = () => {
     setTracking(false);
     if (watchIdRef.current !== null && navigator.geolocation) {
@@ -146,7 +165,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     stopTimer();
   };
 
-  // Save results
+  // Handles saving the test result locally and to the backend
   const handleSave = async () => {
     if (distance < 0.01) {
       setError("לא נמדד מרחק ריצה תקין.");
@@ -163,12 +182,12 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
       passed
     };
 
-    // Save locally (optional)
+    // Save locally
     const updatedResults = [newResult, ...results];
     setResults(updatedResults);
     localStorage.setItem("sportTestResults", JSON.stringify(updatedResults));
 
-    // Save to DB
+    // Save to backend API
     try {
       const token = localStorage.getItem("token");
       await fetch("/api/sport-tests", {
@@ -183,14 +202,14 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           distance: newResult.distance,
           time: newResult.time,
           pushUps: pushUpsNum,
-          passed // <-- send to backend
+          passed
         })
       });
     } catch (e) {
       setError("שמירת תוצאה לבסיס הנתונים נכשלה.");
     }
 
-    // reset UI
+    // Reset UI after saving
     setRunResult("");
     setPushUps("");
     setTimer(0);
@@ -201,13 +220,13 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     if (onClose) onClose();
   };
 
-  // Load saved results on mount
+  // Loads saved results from localStorage on mount and cleans up on unmount
   useEffect(() => {
     const saved = localStorage.getItem("sportTestResults");
     if (saved) {
       setResults(JSON.parse(saved));
     }
-    // Cleanup on unmount
+    // Cleanup timers and GPS watchers on unmount
     return () => {
       if (intervalRef.current !== null) clearInterval(intervalRef.current);
       if (watchIdRef.current !== null && navigator.geolocation) {
@@ -216,6 +235,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     };
   }, []);
 
+  // Fetches test results from the backend API
   const fetchResultsFromDB = async () => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -240,6 +260,10 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     }
   };
 
+  /**
+   * Renders the sport test UI, including run tracking, push-up input,
+   * save and results buttons, error messages, and previous results list.
+   */
   return (
     <div className="sport-test-card">
       <h3 className="sport-test-title">מבחן ספורט</h3>

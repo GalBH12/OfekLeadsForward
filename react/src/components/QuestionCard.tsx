@@ -1,3 +1,12 @@
+/**
+ * QuestionCard Component
+ * -----------------------------------------------------
+ * Displays a single question with selectable options.
+ * Supports both single and multiple choice questions.
+ * Handles selection state and triggers onChange when user selects/deselects options.
+ * Optionally displays correct answer badges if showCorrect is enabled.
+ */
+
 import type { Question } from "../types.ts";
 
 type Props = {
@@ -7,10 +16,17 @@ type Props = {
   showCorrect?: boolean;
 };
 
+/**
+ * Main QuestionCard component.
+ * Renders question prompt, options, and handles selection logic.
+ */
 export default function QuestionCard({ question, selected, onChange, showCorrect }: Props) {
   const multi = question.type === "multiple";
 
-
+  /**
+   * Handles option selection and toggling for single/multiple choice.
+   * Updates selected options and calls onChange callback.
+   */
   function toggle(id: string) {
     if (multi) {
       if (selected.includes(id)) onChange(selected.filter(x => x !== id));
@@ -20,6 +36,9 @@ export default function QuestionCard({ question, selected, onChange, showCorrect
     }
   }
 
+  /**
+   * Renders the question UI, including prompt, options, and correct answer badges.
+   */
   return (
     <div>
       <div style={{ fontWeight: 700, marginBottom: 8 }}>{question.prompt}</div>

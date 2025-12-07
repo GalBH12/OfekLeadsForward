@@ -1,3 +1,12 @@
+/**
+ * SoldierModal Component
+ * -----------------------------------------------------
+ * Displays a modal with detailed information about a soldier.
+ * Shows avatar, personal details, motivation answers, sport results, professional and mikrahot test results.
+ * Allows document upload and PDF viewing for soldier documents.
+ * Supports extra actions and closes on Escape key or overlay click.
+ */
+
 import {
   useEffect,
   useState,
@@ -24,19 +33,26 @@ export default function SoldierModal({
   onDocUploaded,
   extraActions,
 }: SoldierModalProps) {
+  // State for local soldier object (syncs with prop)
   const [localSoldier, setLocalSoldier] = useState<Soldier>(soldier);
 
+  // State for showing/hiding different panels
   const [showMotivation, setShowMotivation] = useState(false);
   const [showSportResults, setShowSportResults] = useState(false);
   const [showProfessionalResults, setShowProfessionalResults] = useState(false);
   const [showMikrahotResults, setShowMikrahotResults] = useState(false);
 
+  // State for sport results data and loading/error indicators
   const [sportResults, setSportResults] = useState<any[]>([]);
   const [loadingSportResults, setLoadingSportResults] = useState(false);
   const [errorSportResults, setErrorSportResults] = useState<string | null>(null);
 
+  // State for currently viewed PDF document URL
   const [viewingUrl, setViewingUrl] = useState<string | null>(null);
 
+  /**
+   * Handles Escape key to close modal.
+   */
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose?.();
@@ -45,13 +61,21 @@ export default function SoldierModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  /**
+   * Syncs local soldier state when prop changes.
+   */
   useEffect(() => {
     setLocalSoldier(soldier);
   }, [soldier]);
 
+  // Extracts avatar image source from soldier object
   const avatarSrc: string | null =
     (localSoldier as any).avatar?.dataUrl ?? null;
 
+  /**
+   * Toggles visibility of panels (motivation, sport, professional, mikrahot).
+   * Loads sport results if sport panel is opened.
+   */
   const togglePanel = (
     panel: "motivation" | "sport" | "professional" | "mikrahot"
   ) => {
@@ -80,6 +104,7 @@ export default function SoldierModal({
     }
   };
 
+  // Motivation questions mapping for display
   const motivationQuestions: Record<string, string> = {
     question1: "למה בחרת להגיע למפקדה?",
     question2: "מה אתה מצפה מהשירות שלך?",
@@ -94,6 +119,10 @@ export default function SoldierModal({
     question10Other: "הערות נוספות",
   };
 
+  /**
+   * Fetches sport test results for the soldier from the API.
+   * Updates loading and error states.
+   */
   const fetchSportResults = async (soldierId: string) => {
     setLoadingSportResults(true);
     setErrorSportResults(null);
@@ -113,6 +142,7 @@ export default function SoldierModal({
     setLoadingSportResults(false);
   };
 
+  // Prepares document arrays for DocumentUploader
   const docsForUploader: { hod?: DocEntry[]; interview?: DocEntry[] } = {
     hod: localSoldier.documents?.hod
       ? Array.isArray(localSoldier.documents.hod)
@@ -128,8 +158,13 @@ export default function SoldierModal({
 
   if (!soldier) return null;
 
+  // Extracts soldier ID for API calls and document uploads
   const soldierId = localSoldier._id ?? soldier._id;
 
+  /**
+   * Renders the modal content, including avatar, info, panels, document uploader, and PDF viewer.
+   * Handles overlay click to close modal.
+   */
   const modalContent = (
     <div
       className="soldierModalOverlay"
@@ -200,7 +235,7 @@ export default function SoldierModal({
           )}
         </div>
 
-        {/* Buttons */}
+        {/* Buttons for opening panels */}
         <div className="soldierModalActionsRow">
           <button
             onClick={() => togglePanel("motivation")}
@@ -231,7 +266,7 @@ export default function SoldierModal({
           </button>
         </div>
 
-        {/* Panels */}
+        {/* Panels for motivation, sport, professional, and mikrahot results */}
         <div className="soldierModalPanel">
           {showMotivation && (
             <div className="soldierModalPanelContent">
@@ -322,7 +357,7 @@ export default function SoldierModal({
             </div>
           )}
 
-          {/* Document uploader */}
+          {/* Document uploader for soldier documents */}
           <div>
             {soldierId ? (
               <DocumentUploader
@@ -343,6 +378,7 @@ export default function SoldierModal({
             ) : null}
           </div>
 
+          {/* PDF viewer for viewing documents */}
           {viewingUrl && (
             <PdfViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />
           )}
@@ -351,5 +387,6 @@ export default function SoldierModal({
     </div>
   );
 
+  // Renders the modal using React portal
   return ReactDOM.createPortal(modalContent, document.body);
 }

@@ -1,7 +1,22 @@
-// src/components/PdfViewer.tsx
+/**
+ * PdfViewer Component
+ * -----------------------------------------------------
+ * Displays a PDF document in a modal overlay.
+ * Handles secure fetching of PDF files with authentication tokens.
+ * Supports loading state, error handling, and fallback download links.
+ * Optionally supports auto fullscreen and external container refs.
+ */
+
 import { useEffect, useRef, useState } from "react";
 import "../styles/PdfViewer.css";
 
+/**
+ * Props for PdfViewer:
+ * - url: The URL of the PDF document to display.
+ * - onClose: Callback to close the viewer.
+ * - autoFullscreen: Optional flag to request fullscreen mode.
+ * - containerRefProp: Optional external ref for the container div.
+ */
 interface PdfViewerProps {
   url: string;
   onClose: () => void;
@@ -9,6 +24,11 @@ interface PdfViewerProps {
   containerRefProp?: React.RefObject<HTMLDivElement>;
 }
 
+/**
+ * Main PdfViewer component.
+ * Handles loading, error, and display states for the PDF document.
+ * Fetches the PDF securely, manages object URLs, and cleans up resources.
+ */
 export default function PdfViewer({
   url,
   onClose,
@@ -22,6 +42,10 @@ export default function PdfViewer({
   const containerRef = containerRefProp ?? internalRef;
   const [, setFilename] = useState<string | null>(null);
 
+  /**
+   * Appends authentication token and timestamp to the PDF URL.
+   * Used for secure access and cache busting.
+   */
   const appendTokenToUrl = (u: string) => {
     try {
       const token = localStorage.getItem("token");
@@ -33,6 +57,11 @@ export default function PdfViewer({
     }
   };
 
+  /**
+   * Effect to fetch the PDF document when the URL changes.
+   * Handles authentication, error states, and resource cleanup.
+   * Locks body scroll while the viewer is open.
+   */
   useEffect(() => {
     let cancelled = false;
     let objectUrl: string | null = null;
@@ -104,7 +133,7 @@ export default function PdfViewer({
         objectUrl = URL.createObjectURL(blob);
         if (!cancelled) setSrc(objectUrl);
 
-        // autoFullscreen נשאר אופציונלי – חלק מהדפדפנים יחסמו בלי gesture
+        // autoFullscreen is optional; some browsers require user gesture
       } catch (err: any) {
         if (!cancelled) {
           setError(err?.message || "Failed to load document");
@@ -121,11 +150,18 @@ export default function PdfViewer({
     };
   }, [url, autoFullscreen, containerRef]);
 
+  /**
+   * Returns the download URL for the PDF, including authentication token.
+   */
   const downloadUrl = () => appendTokenToUrl(url);
 
+  /**
+   * Renders the PDF viewer UI, including loading spinner, error message,
+   * fallback download link, and embedded PDF object.
+   */
   return (
     <div ref={containerRef} className="pdfOverlay" onClick={onClose}>
-      {/* כפתור סגירה צף */}
+      {/* Floating close button */}
       <button
         onClick={(e) => {
           e.stopPropagation();
@@ -159,7 +195,7 @@ export default function PdfViewer({
               </a>
             </div>
             <div className="pdfNote">
-              אם ההורדה לא מתחילה — נסה לפתוח את הקישור בכרטיסיה חדשה.
+              אם ההורדה לא מתחילה - נסה לפתוח את הקישור בכרטיסיה חדשה
             </div>
           </div>
         ) : (
@@ -173,7 +209,7 @@ export default function PdfViewer({
               <div className="pdfFallback">
                 <div className="pdfFallbackInner">
                   <div className="pdfFallbackTitle">
-                    הצגת ה-PDF אינה נתמכת בדפדפן זה
+                    הצגת PDF לא נתמחת בדפדפן הזה
                   </div>
                   <div className="pdfFallbackActions">
                     <a

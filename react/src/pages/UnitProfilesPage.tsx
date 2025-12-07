@@ -15,7 +15,7 @@ interface UnitProfilesPageProps {
   isAdmin?: boolean;
 }
 
-// מחושב סינכרונית מה־localStorage / token בשביל טען UI מהיר
+// Synchronously computes the initial viewer from localStorage or token for fast UI rendering
 const getInitialViewer = () => {
   try {
     const raw = localStorage.getItem("user");
@@ -68,28 +68,40 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
   unitId,
   isAdmin = false,
 }) => {
+  // State for soldiers list
   const [soldiers, setSoldiers] = useState<Soldier[]>([]);
+  // State for currently selected soldier (for modal)
   const [selectedSoldier, setSelectedSoldier] =
     useState<Soldier | null>(null);
+  // State for search input
   const [search, setSearch] = useState("");
+  // State to handle commander image loading errors
   const [commanderImgError, setCommanderImgError] = useState(false);
+  // State for commanders mapping by unit
   const [commanders, setCommanders] = useState<
     Record<string, Soldier>
   >({});
+  // State for loading indicator
   const [loading, setLoading] = useState(true);
+  // State for modal loading indicator
   const [modalLoading, setModalLoading] = useState(false);
+  // State to show soldier tests modal
   const [showSoldierTests, setShowSoldierTests] = useState(false);
+  // State for active tab ("unit" or "stats")
   const [activeTab, setActiveTab] = useState<"unit" | "stats">("unit");
 
+  // Memoized initial viewer (from localStorage or token)
   const initialViewer = useMemo(() => getInitialViewer(), []);
+  // State for viewer's role
   const [viewerRole, setViewerRole] = useState<string | undefined>(
     initialViewer.role
   );
+  // State for viewer's unitId
   const [viewerUnitId, setViewerUnitId] = useState<string | undefined>(
     initialViewer.unitId
   );
 
-  // fallback ל־/api/me בשביל רענון עדכני מהשרת
+  // Fallback to /api/me for up-to-date viewer info from server
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -119,13 +131,14 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     };
   }, []);
 
+  // Determines if the user can search (admin or commander of the unit)
   const canSearch =
     isAdmin ||
     (viewerRole === "commander" &&
       viewerUnitId &&
       String(viewerUnitId) === String(unitId));
 
-  // ✅ עדכון soldier בזיכרון + cache, תואם ל־onDocUploaded החדש (entries: DocEntry[])
+  // Updates soldier in memory and cache, compatible with onDocUploaded (entries: DocEntry[])
   const handleDocUploaded = useCallback(
     (
       soldierId: string,
@@ -168,7 +181,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     [unitId]
   );
 
-  // טעינת חיילים מהשרת (עם cache)
+  // Loads soldiers from server (with cache)
   useEffect(() => {
     let mounted = true;
     setLoading(true);
@@ -209,7 +222,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
           if (mounted) setCommanders(commanderMap);
         }
       } catch (fetchError) {
-        // fallback כבר מה־cache
+        // fallback from cache already handled
       } finally {
         if (mounted) setLoading(false);
       }
@@ -220,7 +233,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     };
   }, [unitId, isAdmin]);
 
-  // ✅ Avatar לפי dataUrl (כמו SoldierCard)
+  // Renders avatar based on dataUrl (like SoldierCard)
   const renderAvatar = useCallback((soldier: Soldier) => {
     const avatarSrc: string | null =
       (soldier as any).avatar?.dataUrl ?? null;
@@ -251,7 +264,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
   const searchTrim = search.trim();
   const searchLower = searchTrim.toLowerCase();
 
-  // Group soldiers by unitId
+  // Groups soldiers by unitId
   const groupedSoldiers = useMemo(() => {
     const grouped: Record<string, Soldier[]> = {};
     soldiers.forEach((soldierItem) => {
@@ -263,7 +276,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     return grouped;
   }, [soldiers]);
 
-  // Filtered grouped soldiers (search by name / unit)
+  // Filters grouped soldiers (search by name/unit)
   const filteredGroupedSoldiers = useMemo(() => {
     if (!searchTrim) return groupedSoldiers;
     const result: Record<string, Soldier[]> = {};
@@ -286,6 +299,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     return result;
   }, [groupedSoldiers, searchTrim, searchLower]);
 
+  // Finds matching unit names for search
   const matchingUnitNames = useMemo(
     () =>
       searchTrim
@@ -296,9 +310,11 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     [groupedSoldiers, searchTrim, searchLower]
   );
 
+  // Determines if searching by unit
   const isSearchingUnit =
     searchTrim !== "" && matchingUnitNames.length > 0;
 
+  // Search results for soldiers by name
   const searchResults: Soldier[] = useMemo(
     () =>
       searchTrim
@@ -314,6 +330,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     [soldiers, searchTrim, searchLower]
   );
 
+  // Opens soldier modal and fetches documents if needed
   const openSoldier = useCallback(
     async (soldierToOpen: Soldier) => {
       if (modalLoading) return;
@@ -372,6 +389,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
     [modalLoading]
   );
 
+  // Renders a unit block with commander and soldiers
   const renderUnitBlock = useCallback(
     (unitName: string, soldiersInUnit: Soldier[]) => {
       const soldiersWithoutCommander = soldiersInUnit.filter(
@@ -443,6 +461,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
 
   return (
     <>
+      {/* Loading overlay for main data */}
       {loading && (
         <div className="unitProfilesLoadingOverlay">
           <div className="unitProfilesLoadingCenter">
@@ -454,6 +473,7 @@ const UnitProfilesPage: React.FC<UnitProfilesPageProps> = ({
         </div>
       )}
 
+      {/* Loading overlay for modal */}
       {modalLoading && (
         <div className="unitProfilesModalLoadingOverlay">
           <div className="unitProfilesModalLoadingCenter">

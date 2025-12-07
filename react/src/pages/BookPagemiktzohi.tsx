@@ -1,3 +1,13 @@
+/**
+ * BookPage Component
+ * -----------------------------------------------------
+ * Displays the professional booklet page, allowing users to select episodes and view their content.
+ * Supports viewing episodes as PDF or image, marking episodes as read, and answering questions.
+ * Integrates onboarding tour for first-time users and exposes a global function to start the tour.
+ * Includes a silent map game for interactive learning.
+ * Manages local and server state for read episodes and question progress.
+ */
+
 import React, { useState, useEffect } from "react";
 import PdfViewer from "../components/PdfViewer";
 import SilentMapGame from "../components/SilentMapGame";
@@ -6,6 +16,7 @@ import { shuffleArray } from "../utils/shuffle";
 import { episodesProfessional } from "../data/miktzohiEpisodes";
 import OnboardingTour from "../lib/OnboardingTour";
 
+// Extends window for global onboarding function
 declare global {
   interface Window {
     onStartTourProfessional?: () => void;
@@ -14,6 +25,7 @@ declare global {
 
 type PlacementType = "auto" | "center" | "top" | "bottom" | "left" | "right";
 
+// Steps for the onboarding tour
 const steps = [
   {
     target: "h2",
@@ -43,14 +55,20 @@ const steps = [
 ];
 
 const BookPage: React.FC = () => {
+  // State for currently open episode (PDF/image modal)
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
+  // State for showing the silent map game
   const [showMapGame, setShowMapGame] = useState(false);
+  // State for currently open questions modal
   const [openQuestions, setOpenQuestions] = useState<number | null>(null);
+  // State for shuffled questions for the modal
   const [shuffledQuestions, setShuffledQuestions] = useState<any[] | null>(null);
+  // State for episodes marked as read
   const [readEpisodes, setReadEpisodes] = useState<Set<number>>(new Set());
+  // State for showing the onboarding tour
   const [showTour, setShowTour] = useState(false);
 
-  // פעם ראשונה – להריץ אוטומטית
+  // Runs onboarding tour automatically on first visit
   useEffect(() => {
     const seen = localStorage.getItem("onboarding_seen_professional");
     if (!seen) {
@@ -59,7 +77,7 @@ const BookPage: React.FC = () => {
     }
   }, []);
 
-  // רישום פונקציה גלובלית
+  // Registers global function for starting the onboarding tour (used by Sidebar)
   useEffect(() => {
     window.onStartTourProfessional = () => setShowTour(true);
     return () => {
@@ -71,6 +89,7 @@ const BookPage: React.FC = () => {
 
   const episodes = episodesProfessional;
 
+  // Determines current episode file type (PDF or image)
   const currentFile = openEpisode !== null
     ? episodes.find(ep => ep.id === openEpisode)?.file
     : null;
@@ -82,6 +101,7 @@ const BookPage: React.FC = () => {
     currentFile.toLowerCase().endsWith(".jpeg")
   ));
 
+  // Prevents background scroll when image modal is open
   useEffect(() => {
     if (openEpisode !== null && isImage) {
       const origBody = document.body.style.overflow;
@@ -95,13 +115,14 @@ const BookPage: React.FC = () => {
     }
   }, [openEpisode, isImage]);
 
+  // Opens questions modal for an episode, shuffling options
   const handleOpenQuestions = (epId: number) => {
     const questions = episodes.find(q => q.id === epId)?.questions || [];
     setShuffledQuestions(shuffleQuestionOptions(questions));
     setOpenQuestions(epId);
   };
 
-  // Load saved "read" from server/localStorage
+  // Loads "read" episodes from server and localStorage
   useEffect(() => {
     const token = localStorage.getItem("token");
     const fromLocal = localStorage.getItem("readEpisodes_miktzohi");
@@ -132,10 +153,12 @@ const BookPage: React.FC = () => {
     })();
   }, []);
 
+  // Persists read episodes to localStorage
   const persistLocal = (setObj: Set<number>) => {
     localStorage.setItem("readEpisodes_miktzohi", JSON.stringify(Array.from(setObj)));
   };
 
+  // Marks an episode as read, updates local and server state
   const markEpisodeRead = (epId: number) => {
     setReadEpisodes(prev => {
       const next = new Set(prev);
@@ -167,6 +190,10 @@ const BookPage: React.FC = () => {
     } catch {}
   };
 
+  /**
+   * Renders the professional booklet page UI, including episode selection,
+   * PDF/image viewer, silent map game, questions modal, and onboarding tour.
+   */
   return (
     <>
       <OnboardingTour run={showTour} onFinish={() => setShowTour(false)} steps={steps} />
@@ -333,6 +360,12 @@ const BookPage: React.FC = () => {
 
 export default BookPage;
 
+/**
+ * shuffleQuestionOptions Utility Function
+ * -----------------------------------------------------
+ * Shuffles the options for each question and updates the answer index accordingly.
+ * Used to randomize question options for the quiz modal.
+ */
 function shuffleQuestionOptions(questions: any[]) {
   return questions.map(q => {
     const optionsWithIndex = q.options.map((opt: any, idx: any) => ({

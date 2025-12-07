@@ -1,7 +1,22 @@
+/**
+ * NotificationsPage Component
+ * -----------------------------------------------------
+ * Displays a popup with important notifications for the user.
+ * Supports pinned notifications with countdown timers, image previews, and marking notifications as seen.
+ * Fetches unseen notifications from the API and updates the list in real time.
+ * Allows users to view images in full screen and dismiss notifications.
+ */
+
 import React, { useEffect, useState } from "react";
 import { fetchUnseenNotifications } from "./UnseenNotifications";
 import "../styles/NotificationsPage.css";
 
+/**
+ * CountdownTimer Component
+ * -----------------------------------------------------
+ * Displays a countdown timer until a specified date/time.
+ * Updates every second and shows "הסתיים" when the countdown is over.
+ */
 function CountdownTimer({ until }: { until: string }) {
   const [timeLeft, setTimeLeft] = useState("");
 
@@ -27,6 +42,11 @@ function CountdownTimer({ until }: { until: string }) {
   return <div className="notificationsPinnedTimer">{timeLeft}</div>;
 }
 
+/**
+ * ImportantMessage interface
+ * -----------------------------------------------------
+ * Represents the structure of a notification message.
+ */
 interface ImportantMessage {
   _id: string;
   message: string;
@@ -36,30 +56,57 @@ interface ImportantMessage {
   pinUntil?: string;
 }
 
+/**
+ * NotificationsPageProps interface
+ * -----------------------------------------------------
+ * Props for NotificationsPage:
+ * - onClose: Callback to close the notifications popup.
+ * - isAdmin: Optional flag for admin users.
+ * - refreshNotifications: Optional callback to refresh notifications.
+ */
 interface NotificationsPageProps {
   onClose: () => void;
   isAdmin?: boolean;
   refreshNotifications?: () => void;
 }
 
+/**
+ * Main NotificationsPage component.
+ * Handles state for notifications, image preview, loading indicators, and fetches unseen notifications.
+ * Supports marking notifications as seen and viewing images in full screen.
+ */
 const NotificationsPage: React.FC<NotificationsPageProps> = ({
   onClose,
   refreshNotifications,
 }) => {
 
+  // State for notifications list
   const [notifications, setNotifications] = useState<ImportantMessage[]>([]);
+  // State for full screen image preview
   const [fullScreenImageUrl, setFullScreenImageUrl] = useState<string | null>(null);
+  // State for loading indicator when marking notification as seen
   const [loadingSeenId, setLoadingSeenId] = useState<string | null>(null);
 
+  /**
+   * Forces a re-render every second to update countdown timers.
+   */
   useEffect(() => {
     const interval = setInterval(() => setNotifications(current => [...current]), 1000);
     return () => clearInterval(interval);
   }, []);
 
+  /**
+   * Fetches unseen notifications on mount.
+   */
   useEffect(() => {
     fetchUnseenNotifications().then(setNotifications);
   }, []);
 
+  /**
+   * Handles marking a notification as seen.
+   * Removes the notification from the list and updates the server.
+   * Refreshes notifications if needed.
+   */
   const handleSeenNotification = async (messageId: string) => {
     setNotifications(prevNotifications =>
       prevNotifications.filter(notification => notification._id !== messageId)
@@ -82,12 +129,16 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({
       const unseenNotifications = await fetchUnseenNotifications();
       setNotifications(unseenNotifications);
     } catch {
-      // אפשר להחזיר את ההתראה אם יש שגיאה
+      // Optionally restore the notification if there was an error
     } finally {
       setLoadingSeenId(null);
     }
   };
 
+  /**
+   * Separates pinned notification from regular notifications.
+   * Pinned notification is displayed at the top with a countdown timer.
+   */
   const pinnedNotification = notifications.find(
     notification =>
       notification.pinActive &&
@@ -98,6 +149,10 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({
     ? notifications.filter(notification => notification._id !== pinnedNotification._id)
     : notifications;
 
+  /**
+   * Renders the notifications popup UI, including pinned notification,
+   * regular notifications, image previews, and full screen image modal.
+   */
   return (
     <>
       <div className="notificationsOverlay" onClick={onClose} />

@@ -1,3 +1,13 @@
+/**
+ * MikrahotTestsResultsPage Component
+ * -----------------------------------------------------
+ * Displays a list of Mikrahot quiz test results for the current user or a specific user.
+ * Fetches test results from the API and manages loading and error states.
+ * Allows viewing details for each test, including which questions were answered incorrectly.
+ * Supports closing the results modal and toggling details for each test.
+ * Sorts test results by date (most recent first).
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import "../styles/MikrahotTestsResultsPage.css";
 
@@ -20,6 +30,7 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openedDetailTestId, setOpenedDetailTestId] = useState<string | null>(null);
 
+  // Fetches the list of Mikrahot test results from the API
   const fetchTestList = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -56,10 +67,15 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
     }
   }, [showOnlyMine, userId]);
 
+  // Loads test results on initial mount and when dependencies change
   useEffect(() => {
     fetchTestList();
   }, [fetchTestList]);
 
+  /**
+   * Renders the details for questions answered incorrectly in a test.
+   * Shows the question prompt, user's answer, and correct answers.
+   */
   function renderWrongDetails(test: MikrahotTest) {
     let detailsArray: any[] = Array.isArray(test.details) ? test.details : [];
     if (!detailsArray.length && test.details && typeof test.details === "object") {
@@ -114,6 +130,10 @@ export default function MikrahotTestsResultsPage(props: { showOnlyMine?: boolean
     );
   }
 
+  /**
+   * Renders the Mikrahot test results UI, including test list,
+   * details for each test, and error/loading states.
+   */
   return (
     <div className="mikrahotResultsPage">
       <div className="mikrahotResultsHeader">

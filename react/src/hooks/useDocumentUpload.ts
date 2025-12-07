@@ -1,12 +1,26 @@
-// src/hooks/useDocumentUpload.ts
+/**
+ * useDocumentUpload Hook
+ * -----------------------------------------------------
+ * Provides document upload functionality for soldier documents.
+ * Manages uploading state for "hod" and "interview" document types.
+ * Converts files to base64 data URLs and uploads them to the server.
+ * Handles API requests, authentication, and error reporting.
+ */
+
 import { useState } from "react";
 
 export default function useDocumentUpload() {
+  // State for tracking upload status for each document type
   const [uploading, setUploading] = useState<{ hod: boolean; interview: boolean }>({
     hod: false,
     interview: false,
   });
 
+  /**
+   * Uploads a document for a soldier.
+   * Converts the file to base64, sends it to the API, and returns the response data.
+   * Handles authentication and updates uploading state.
+   */
   const upload = async (
     soldierId: string,
     file: File,
@@ -16,7 +30,7 @@ export default function useDocumentUpload() {
     setUploading((prev) => ({ ...prev, [type]: true }));
 
     try {
-      // 1️⃣ להמיר את הקובץ ל-base64 (data URL)
+      // Converts the file to a base64 data URL
       const fileBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result as string); // data:application/pdf;base64,XXXX
@@ -26,7 +40,7 @@ export default function useDocumentUpload() {
 
       const token = localStorage.getItem("token");
 
-      // 2️⃣ לשלוח לראוט החדש: /api/soldier/:soldierId/upload-base64/:type
+      // Sends the base64 file to the API endpoint for document upload
       const res = await fetch(`/api/soldier/${soldierId}/upload-base64/${type}`, {
         method: "POST",
         headers: {
@@ -53,5 +67,6 @@ export default function useDocumentUpload() {
     }
   };
 
+  // Returns the upload function and uploading state
   return { upload, uploading };
 }
