@@ -1,8 +1,17 @@
-// models/User.ts
+// =======================================================
+// Imports
+// =======================================================
+// Import Schema, model, Types from mongoose for schema and model creation
 import { Schema, model, Types } from "mongoose";
 import mongoose from "mongoose";
 
-// define a sub-schema for a booklet entry
+// =======================================================
+// BookletEntry Sub-Schema Definition
+// =======================================================
+// Defines the structure for a single booklet entry in user's progress tracking.
+// - name: Name of the booklet or chapter.
+// - watched: Indicates if the user has watched/read the booklet.
+// - quizAnswered: Indicates if the user has answered the quiz for this booklet.
 const BookletEntrySchema = new mongoose.Schema(
   {
     name: { type: String, default: "" },
@@ -12,28 +21,42 @@ const BookletEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+// =======================================================
+// User Schema Definition
+// =======================================================
+// Defines the structure of a User document in MongoDB.
+// Includes authentication, profile, progress, motivation, and document fields.
+// - email, username, passwordHash: Authentication fields (unique, required).
+// - role: User role ("soldier", "commander", "admin").
+// - displayName, avatar, unitId, rank, serviceYears, kaba, medicalProfile, gender: Profile fields.
+// - resetCode, resetCodeExpires: For password reset functionality.
+// - motivationQuestions, motivationCompleted: Motivation form fields and status.
+// - stats: Profile statistics, including last scores, tests taken, last test date, and booklet progress.
+// - documents: Arrays for holding multiple documents (hod, interview), including file data and metadata.
+//   - interview documents include commander notes ("shimur" and "shipur").
+// - timestamps: Automatically adds createdAt and updatedAt fields.
 const UserSchema = new Schema({
   email: { type: String, required: true, unique: true, index: true },
   username: { type: String, required: true, unique: true, index: true },
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ["soldier", "commander", "admin"], default: "soldier", index: true },
-  // פרופיל
+  // Profile fields
   displayName: String,
   avatar: {
     data: Buffer,
     contentType: String
   },
   unitId: { type: String },
-  rank: { type: String }, // דרגה
-  serviceYears: { type: Number }, // ותק
-  planningIndex: { type: Number }, // מדד תכנוני
-  kaba: { type: Number }, // קבא
-  medicalProfile: { type: String }, // פרופיל רפואי
-  gender: { type: String, enum: ["זכר", "נקבה"] }, // מין
-  //reset password
+  rank: { type: String },
+  serviceYears: { type: Number },
+  planningIndex: { type: Number },
+  kaba: { type: Number },
+  medicalProfile: { type: String },
+  gender: { type: String, enum: ["זכר", "נקבה"] },
+  // Password reset fields
   resetCode: String,
   resetCodeExpires: Date,
-  // motivation questions
+  // Motivation form fields
   motivationQuestions: {
     question1: { type: String },
     question2: { type: String },
@@ -47,7 +70,7 @@ const UserSchema = new Schema({
     question10: [{ type: String }]
   },
   motivationCompleted: { type: Boolean, default: false },
-  // statistics for profile display
+  // Profile statistics
   stats: {
     lastScores: {
       professional: { type: Number, default: 0 },
@@ -55,14 +78,13 @@ const UserSchema = new Schema({
     },
     testsTaken: { type: Number, default: 0 },
     lastTestAt: { type: Date },
-
-    // maps: episodeId -> BookletEntry
+    // Booklet progress tracking (maps episodeId to BookletEntry)
     bookletsProgress: {
       professional: { type: mongoose.Schema.Types.Mixed, default: {} },
       mikrahot: { type: mongoose.Schema.Types.Mixed, default: {} },
     },
   },
-  // 👇 UPDATED: Support multiple documents as arrays
+  // Documents arrays for multiple uploads
   documents: {
     hod: [{
       data: Buffer,
@@ -77,7 +99,7 @@ const UserSchema = new Schema({
       filename: String,
       uploadedAt: { type: Date, default: Date.now },
       uploadedBy: Types.ObjectId,
-      // commander-entered notes: separate "שימור" and "שיפור"
+      // Commander notes for interview documents
       note: {
         shimur: String,
         shipur: String,
@@ -88,4 +110,8 @@ const UserSchema = new Schema({
   }
 }, { timestamps: true, strict: true });
 
+// =======================================================
+// User Model Export
+// =======================================================
+// Exports the User model for use in database operations.
 export default model("User", UserSchema);

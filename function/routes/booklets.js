@@ -1,11 +1,40 @@
-// server/routes/booklets.js
+/**
+ * Booklets Progress Routes
+ * ------------------------
+ * This file manages API endpoints related to user progress in booklets (learning modules).
+ * It allows users to save their progress, retrieve progress data, and reset progress.
+ * 
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - authMiddleware: Middleware for authenticating requests using JWT.
+ * - User: Mongoose user model for accessing and updating user data.
+ */
+
 import express from "express";
 import authMiddleware from "../Middleware/auth.js";
 import User from "../models/usershema.js";
 
 const router = express.Router();
 
-// POST /api/booklet-progress
+/**
+ * POST /api/booklet-progress
+ * --------------------------
+ * Saves or updates the user's progress for a specific booklet episode.
+ * 
+ * Request Body:
+ * - category: Booklet category ("professional" or "mikrahot").
+ * - episodeId: Unique identifier for the booklet episode.
+ * - title/name: Title or name of the booklet.
+ * - watched: Boolean indicating if the episode was watched.
+ * - quizAnswered: Boolean indicating if the quiz was answered.
+ * 
+ * Middleware:
+ * - Requires authentication (authMiddleware).
+ * 
+ * Response:
+ * - Returns the updated progress object for the specified episode.
+ * - Handles missing fields, invalid categories, and user not found errors.
+ */
 router.post("/booklet-progress", authMiddleware, async (req, res) => {
   try {
     const { category, episodeId, title, name, watched, quizAnswered } =
@@ -54,7 +83,24 @@ router.post("/booklet-progress", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/booklet-progress
+/**
+ * GET /api/booklet-progress
+ * -------------------------
+ * Retrieves booklet progress for a user.
+ * 
+ * Query Parameters:
+ * - mine: If "1" or "true", returns progress for the current user.
+ * - userId: If provided, returns progress for the specified user (admin or commander only).
+ * 
+ * Authorization:
+ * - Admins can access any user's progress.
+ * - Commanders can access progress of users in their unit.
+ * - Regular users can only access their own progress.
+ * 
+ * Response:
+ * - Returns an object with progress for "professional" and "mikrahot" categories.
+ * - Handles unauthorized access and user not found errors.
+ */
 router.get("/booklet-progress", authMiddleware, async (req, res) => {
   try {
     const { mine, userId } = req.query;
@@ -98,7 +144,18 @@ router.get("/booklet-progress", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/booklet-progress/reset – איפוס למשתמש הנוכחי
+/**
+ * POST /api/booklet-progress/reset
+ * --------------------------------
+ * Resets the booklet progress for the current user.
+ * 
+ * Middleware:
+ * - Requires authentication (authMiddleware).
+ * 
+ * Response:
+ * - Returns { ok: true } on success.
+ * - Handles user not found and server errors.
+ */
 router.post(
   "/booklet-progress/reset",
   authMiddleware,

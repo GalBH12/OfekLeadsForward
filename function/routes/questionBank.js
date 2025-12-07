@@ -10,10 +10,29 @@ import authMiddleware from "../Middleware/auth.js";
 const router = express.Router();
 const fsp = fs.promises;
 
-/* =========================================================
-   GET /api/question-bank/:name
-   טוען קובץ JSON / JSONL (גם כשיש פורמט שבור) ומחזיר מערך שאלות
-   ========================================================= */
+/**
+ * Question Bank Routes
+ * -------------------
+ * This file provides API endpoints for serving question banks and quizzes to users.
+ * Features include:
+ * - Loading question banks from JSON/JSONL files (with support for broken formats).
+ * - Serving personalized quizzes based on user answer history.
+ * - Serving professional quizzes.
+ *
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - path, fs: For file system operations.
+ * - loadQuestionBankByName: Utility for loading question banks by name.
+ * - MikrahotTest: Mongoose model for user test results.
+ * - authMiddleware: Middleware for authenticating requests using JWT.
+ */
+
+/**
+ * GET /api/question-bank/:name
+ * ----------------------------
+ * Loads a question bank file (JSON/JSONL) by name and returns an array of questions.
+ * Returns 404 if the file is not found or cannot be parsed.
+ */
 router.get("/question-bank/:name", async (req, res) => {
   const name = req.params.name;
   try {
@@ -25,15 +44,21 @@ router.get("/question-bank/:name", async (req, res) => {
   }
 });
 
-/* =========================================================
-   GET /api/mikrahot-questions
-   מחזיר 50 שאלות ממקראות ל-user מחובר (ע״פ היסטוריית תשובות)
-   ========================================================= */
+/**
+ * GET /api/mikrahot-questions
+ * ---------------------------
+ * Returns up to 50 questions from the "mikrahot" question bank for the authenticated user.
+ * Selection logic:
+ * - Prioritizes new (unanswered) questions.
+ * - If fewer than 50, adds questions the user answered incorrectly.
+ * - If still fewer than 50, adds random questions from the bank.
+ * Uses user answer history from MikrahotTest.
+ */
 router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
   try {
     const userId = req.user.userId;
 
-    // טען את כל השאלות מקובץ mikrahot דרך ה-loader
+    // Load all questions from "mikrahot" using the loader
     const allQuestions = await loadQuestionBankByName("mikrahot");
 
     const userTests = await MikrahotTest.find({ userId })
@@ -62,13 +87,13 @@ router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
       }
     });
 
-    // שאלות חדשות
+    // New questions (not answered yet)
     const newQuestions = allQuestions.filter(
       (q) => !answeredQuestionIds.has(String(q.id))
     );
     let finalQuestions = [...newQuestions].slice(0, 50);
 
-    // אם חסר – שאלות שטעו בהן
+    // If less than 50, add questions answered incorrectly
     if (finalQuestions.length < 50 && wrongQuestionIds.size > 0) {
       const needed = 50 - finalQuestions.length;
       let wrongQuestions = allQuestions.filter((q) =>
@@ -81,7 +106,7 @@ router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
       ];
     }
 
-    // אם עדיין חסר – רנדומלי מהמאגר
+    // If still less than 50, add random questions from the bank
     if (finalQuestions.length < 50) {
       const stillNeeded = 50 - finalQuestions.length;
       const alreadyIncludedIds = new Set(
@@ -107,16 +132,18 @@ router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================================================
-   GET /api/quiz
-   אותה לוגיקה כמו mikrahot-questions, עם לוגים יותר מפורטים
-   ========================================================= */
+/**
+ * GET /api/quiz
+ * -------------
+ * Returns up to 50 questions from the "mikrahot" question bank for the authenticated user.
+ * Same logic as /mikrahot-questions, but includes detailed logging for debugging.
+ */
 router.get("/quiz", authMiddleware, async (req, res) => {
   try {
     const userId = req.user.userId;
     console.log(`\n📝 GET /api/quiz - User: ${userId}`);
 
-    // ✅ השתמש ב-loader במקום לקרוא ידנית מהקובץ
+    // Use loader to get all questions from "mikrahot"
     const allQuestionsFromFile = await loadQuestionBankByName("mikrahot");
     console.log(
       `   📚 Loaded ${allQuestionsFromFile.length} questions from loader(mikrahot)`
@@ -221,10 +248,11 @@ router.get("/quiz", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================================================
-   GET /api/professional-quiz
-   חידון מקצועי – טען JSONL והחזר את כל השאלות
-   ========================================================= */
+/**
+ * GET /api/professional-quiz
+ * --------------------------
+ * Loads and returns all questions from the "miktzohi" (professional) question bank.
+ */
 router.get("/professional-quiz", async (req, res) => {
   try {
     const questions = await loadQuestionBankByName("miktzohi");

@@ -8,11 +8,32 @@ import { canManageOrViewDocs } from "../utils/permissions.js";
 
 const router = express.Router();
 
-// Multer – שומר קבצים בזיכרון (Buffer ב־Mongo)
+/**
+ * Documents Routes
+ * ---------------
+ * This file provides API endpoints for uploading, retrieving, updating, and deleting user documents.
+ * Supported document types: "hod" (special forms) and "interview" (interview documents).
+ * Documents are stored as buffers in MongoDB and can be uploaded via multipart/form-data or base64.
+ *
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - multer: For handling file uploads.
+ * - User: Mongoose user model for accessing and updating user data.
+ * - authMiddleware: Middleware for authenticating requests using JWT.
+ * - canManageOrViewDocs: Utility for checking document permissions.
+ */
+
+/**
+ * Multer Setup
+ * ------------
+ * Uses memory storage to keep uploaded files in memory as buffers.
+ */
 const upload = multer({ storage: multer.memoryStorage() });
 
 /**
- * עטיפה ל-multer כדי להחזיר שגיאה מסודרת אם busboy זורק
+ * uploadFileMiddleware
+ * --------------------
+ * Wraps multer's single file upload and returns a formatted error if upload fails.
  */
 function uploadFileMiddleware(req, res, next) {
   upload.single("file")(req, res, (err) => {
@@ -27,7 +48,9 @@ function uploadFileMiddleware(req, res, next) {
 }
 
 /**
- * פונקציה עזר – מוודאת ש-documents תמיד במבנה של מערכים
+ * ensureDocumentsArrays
+ * ---------------------
+ * Ensures the user.documents object always contains arrays for "hod" and "interview".
  */
 function ensureDocumentsArrays(user) {
   if (!user.documents) {
@@ -43,15 +66,19 @@ function ensureDocumentsArrays(user) {
   }
 }
 
-/*
-  POST /api/soldier/:id/documents
-  body: type=hod|interview, file=file
-  (גרסה ישנה – עכשיו גם היא שומרת כ-array)
-*/
+/**
+ * POST /api/soldier/:id/documents
+ * -------------------------------
+ * Uploads a document (hod or interview) for a specific user.
+ * Requires authentication and permission check.
+ * Accepts multipart/form-data with a file and type.
+ * Stores the document as a buffer in MongoDB.
+ * Returns metadata and a URL for accessing the document.
+ */
 router.post(
   "/soldier/:id/documents",
-  uploadFileMiddleware, // קודם multer
-  authMiddleware, // אחר כך auth
+  uploadFileMiddleware,
+  authMiddleware,
   async (req, res) => {
     try {
       const targetId = req.params.id;
@@ -108,16 +135,22 @@ router.post(
   }
 );
 
-// ✅ upload תואם ל-hook הישן: POST /api/soldier/:soldierId/upload/:type
-// נשאיר אותו למקרה שתשתמש בו בעתיד, אבל הפרונט החדש ישתמש בבסיס-64.
+/**
+ * POST /api/soldier/:soldierId/upload/:type
+ * -----------------------------------------
+ * Legacy upload route for documents.
+ * Accepts multipart/form-data.
+ * Only accessible by admin or commander (commander must be in same unit).
+ * Stores the document and returns metadata and access URL.
+ */
 router.post(
   "/soldier/:soldierId/upload/:type",
   (req, res, next) => {
     console.log("📤 Upload route hit", req.params);
     next();
   },
-  uploadFileMiddleware, // קודם multer (כולל טיפול בשגיאות שלו)
-  authMiddleware, // אחר כך auth
+  uploadFileMiddleware,
+  authMiddleware,
   async (req, res) => {
     try {
       const { soldierId, type } = req.params;
@@ -177,9 +210,12 @@ router.post(
 );
 
 /**
- * ✅ ראוט חדש: העלאת מסמך כ-base64 (ללא multer)
  * POST /api/soldier/:soldierId/upload-base64/:type
- * body: { fileBase64, filename, contentType }
+ * ------------------------------------------------
+ * Uploads a document as a base64 string (no multer).
+ * Requires authentication and permission check.
+ * Accepts JSON body with fileBase64, filename, and contentType.
+ * Stores the document and returns metadata and access URL.
  */
 router.post(
   "/soldier/:soldierId/upload-base64/:type",
@@ -199,12 +235,10 @@ router.post(
         return res.status(400).json({ error: "Invalid document type" });
       }
 
-      // רק admin / commander יכולים להעלות
       if (req.user.role !== "admin" && req.user.role !== "commander") {
         return res.status(403).json({ error: "Unauthorized" });
       }
 
-      // אם זה מפקד – לוודא שהחייל באותה יחידה
       if (req.user.role === "commander") {
         const commander = await User.findById(req.user.userId).lean();
         const soldier = await User.findById(soldierId).lean();
@@ -222,7 +256,6 @@ router.post(
 
       ensureDocumentsArrays(user);
 
-      // תמיכה גם ב-data URL: data:application/pdf;base64,XXXX
       const parts = String(fileBase64).split(",");
       const base64Part = parts.length === 2 ? parts[1] : fileBase64;
 
@@ -256,7 +289,13 @@ router.post(
   }
 );
 
-// GET metadata: /api/soldier/:id/documents
+/**
+ * GET /api/soldier/:id/documents
+ * ------------------------------
+ * Retrieves metadata for all documents (hod and interview) for a user.
+ * Requires authentication and permission check.
+ * Returns filenames, URLs, upload dates, and uploader info.
+ */
 router.get("/soldier/:id/documents", authMiddleware, async (req, res) => {
   try {
     const targetId = req.params.id;
@@ -310,7 +349,13 @@ router.get("/soldier/:id/documents", authMiddleware, async (req, res) => {
   }
 });
 
-// Serve PDF: /api/soldier/:id/documents/:type/:index
+/**
+ * GET /api/soldier/:id/documents/:type/:index
+ * -------------------------------------------
+ * Serves the actual document file (PDF or other type) for a user.
+ * Requires authentication and permission check.
+ * Sets appropriate headers for inline display and filename encoding.
+ */
 router.get(
   "/soldier/:id/documents/:type/:index",
   authMiddleware,
@@ -393,7 +438,13 @@ router.get(
   }
 );
 
-// DELETE /api/soldier/:soldierId/documents/:type/:index
+/**
+ * DELETE /api/soldier/:soldierId/documents/:type/:index
+ * -----------------------------------------------------
+ * Deletes a document by index for a user.
+ * Requires authentication and permission check.
+ * Returns success status.
+ */
 router.delete(
   "/soldier/:soldierId/documents/:type/:index",
   authMiddleware,
@@ -427,7 +478,13 @@ router.delete(
   }
 );
 
-// PATCH filename
+/**
+ * PATCH /api/soldier/:soldierId/documents/:type/:index
+ * ----------------------------------------------------
+ * Updates the filename of a document for a user.
+ * Requires authentication and permission check.
+ * Returns the updated document metadata.
+ */
 router.patch(
   "/soldier/:soldierId/documents/:type/:index",
   authMiddleware,
@@ -462,7 +519,13 @@ router.patch(
   }
 );
 
-// PATCH interview note
+/**
+ * PATCH /api/soldier/:soldierId/interview-note/:index
+ * ---------------------------------------------------
+ * Updates the note (shimur, shipur) for an interview document.
+ * Requires authentication and permission check.
+ * Returns the updated document metadata.
+ */
 router.patch(
   "/soldier/:soldierId/interview-note/:index",
   authMiddleware,

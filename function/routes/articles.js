@@ -1,4 +1,5 @@
 // server/routes/articles.js
+
 import express from "express";
 import mongoose from "mongoose";
 
@@ -8,14 +9,18 @@ import authMiddleware from "../Middleware/auth.js";
 
 const router = express.Router();
 
-/**
- * POST /api/articles
- * יצירת כתבה חדשה:
- * - admin: יכול ליצור:
- *    - slot 0 או 1 -> מופץ לכל היחידות (עם articleGroupId)
- *    - כל slot ספציפי אחר
- * - commander: יכול ליצור רק slot של היחידה שלו (unitId או unitId_x)
- */
+// ===============================
+// POST /api/articles
+// ===============================
+// Create a new article.
+// Admin:
+//   - Can create articles for global slots (0/1) or any specific slot.
+//   - If slot is 0 or 1, the article is distributed to all units (with articleGroupId).
+// Commander:
+//   - Can create articles only for their own unit slot (unitId or unitId_x).
+// Validates required fields (title, image, link).
+// Handles global article duplication for all units.
+// Returns the created article or error.
 router.post("/", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
@@ -25,7 +30,7 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    // 🌟 מצא את המספר הבא הגלובלי ל-articleGroupId
+    // Find the next global articleGroupId
     const allArticles = await Article.find().sort({ createdAt: 1 });
     const existingGroupIds = allArticles
       .map((a) => a.articleGroupId)
@@ -41,10 +46,10 @@ router.post("/", authMiddleware, async (req, res) => {
     const isGlobalSlot = slotStr === "0" || slotStr === "1";
 
     if (user.role === "admin") {
-      // נשמור את 0/1 כמספרים, ושאר ה-slots כפי שהם (String)
+      // Save 0/1 as numbers, other slots as strings
       const normalizedSlot = isGlobalSlot ? Number(slotStr) : slot;
 
-      // אדמין: יוצר כתבה בסיסית ב-slot שנשלח
+      // Admin: create base article in the sent slot
       const article = new Article({
         title,
         text,
@@ -55,7 +60,7 @@ router.post("/", authMiddleware, async (req, res) => {
       });
       await article.save();
 
-      // אם זה slot כללי (0 או 1) – לשכפל לכל היחידות
+      // If global slot (0 or 1) – duplicate to all units
       if (isGlobalSlot) {
         const allUsers = await User.find({
           unitId: { $exists: true, $ne: null, $ne: "" },
@@ -87,12 +92,12 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 
     if (user.role === "commander") {
-      // מפקד: יכול רק ל-slot של היחידה שלו
+      // Commander: can only for their own unit slot
       const commander = await User.findById(user.userId);
       if (!commander || !commander.unitId) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה - unitId לא נמצא" });
+          .json({ error: "No permission - unitId not found" });
       }
 
       const commanderUnit = String(commander.unitId);
@@ -103,7 +108,7 @@ router.post("/", authMiddleware, async (req, res) => {
       ) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה להוסיף כתבה ליחידה זו" });
+          .json({ error: "No permission to add article to this unit" });
       }
 
       const article = new Article({
@@ -111,42 +116,44 @@ router.post("/", authMiddleware, async (req, res) => {
         text,
         image,
         link,
-        slot, // כאן נשמור כמו שהגיע (לרוב "6432" או "6432_1")
+        slot, // Save as received (usually "6432" or "6432_1")
         articleGroupId,
       });
       await article.save();
       return res.status(201).json({ success: true, article });
     }
 
-    return res.status(403).json({ error: "אין הרשאה" });
+    return res.status(403).json({ error: "No permission" });
   } catch (err) {
     console.error("Failed to upload article:", err);
     res.status(500).json({ error: "Failed to upload article" });
   }
 });
 
-/**
- * GET /api/articles
- * אפשר להעביר ?slot=... כדי לסנן על פי slot
- * תומך גם במספר וגם בטקסט (6432 / "6432")
- */
+// ===============================
+// GET /api/articles
+// ===============================
+// Fetch articles.
+// Supports filtering by slot (?slot=...).
+// Handles both numeric and string slot values (e.g., 6432, "6432", "6432_1").
+// Returns sorted articles or error.
 router.get("/", async (req, res) => {
   try {
     const { slot } = req.query;
     const query = {};
 
     if (slot !== undefined) {
-      const slotStr = String(slot);      // לדוגמה "6432"
-      const slotNum = Number(slotStr);   // 6432 או NaN
+      const slotStr = String(slot);      // e.g. "6432"
+      const slotNum = Number(slotStr);   // 6432 or NaN
 
       if (!Number.isNaN(slotNum)) {
-        // מחפש גם כמספר וגם כמחרוזת – כדי לתפוס רשומות ישנות וחדשות
+        // Search as number and string – to catch old and new records
         query.$or = [
           { slot: slotNum },
           { slot: slotStr },
         ];
       } else {
-        // ערכים כמו "6432_1"
+        // Values like "6432_1"
         query.slot = slotStr;
       }
     }
@@ -159,16 +166,18 @@ router.get("/", async (req, res) => {
   }
 });
 
-/**
- * PUT /api/articles/:id
- * עדכון כתבה:
- * - admin:
- *   - אם הכתבה ב-slot 0/1 עם articleGroupId → מעדכן גם את כל ההעתקים בכל היחידות
- *   - וגם את הכתבה המקורית
- * - commander:
- *   - יכול לערוך רק כתבה ש-slot שלה תואם ליחידה שלו (או unitId_x)
- *   - עורך רק את הכתבה הספציפית (לא מפיץ)
- */
+// ===============================
+// PUT /api/articles/:id
+// ===============================
+// Update an article.
+// Admin:
+//   - If the article is in a global slot (0/1) with articleGroupId, updates all copies in all units.
+//   - Also updates the original article.
+// Commander:
+//   - Can edit only articles matching their unit slot (unitId or unitId_x).
+//   - Edits only the specific article (no distribution).
+// Validates article ID and permissions.
+// Returns the updated article or error.
 router.put("/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
@@ -191,7 +200,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
       originalSlotStr === "0" || originalSlotStr === "1";
 
     if (user.role === "admin") {
-      // אם זה 0/1 (גם כמספר וגם כמחרוזת) עם groupId → עדכן גם את כל ה-slots היחידתיים
+      // If 0/1 (number or string) with groupId → update all unit slots
       if (isGlobalSlot && articleGroupId) {
         const allUsers = await User.find({
           unitId: { $exists: true, $ne: null, $ne: "" },
@@ -225,7 +234,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
       if (!commander || !commander.unitId) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה - unitId לא נמצא" });
+          .json({ error: "No permission - unitId not found" });
       }
 
       const articleSlotStr = String(article.slot);
@@ -237,7 +246,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
       ) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה לערוך כתבה זו" });
+          .json({ error: "No permission to edit this article" });
       }
 
       article.title = title;
@@ -249,22 +258,24 @@ router.put("/:id", authMiddleware, async (req, res) => {
       return res.json({ success: true, article });
     }
 
-    return res.status(403).json({ error: "אין הרשאה" });
+    return res.status(403).json({ error: "No permission" });
   } catch (err) {
     console.error("Failed to update article:", err);
     res.status(500).json({ error: "Failed to update article" });
   }
 });
 
-/**
- * DELETE /api/articles/:id
- * מחיקת כתבה:
- * - admin:
- *   - מוחק את המקור
- *   - אם זו כתבה גלובלית (slot 0/1 עם groupId) → מוחק גם מכל היחידות
- * - commander:
- *   - מוחק רק כתבה שמתאימה ל-slot של היחידה שלו
- */
+// ===============================
+// DELETE /api/articles/:id
+// ===============================
+// Delete an article.
+// Admin:
+//   - Deletes the original article.
+//   - If the article is global (slot 0/1 with groupId), deletes all copies from all units.
+// Commander:
+//   - Can delete only articles matching their unit slot.
+// Validates article ID and permissions.
+// Returns success message or error.
 router.delete("/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
@@ -314,7 +325,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
       if (!commander || !commander.unitId) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה - unitId לא נמצא" });
+          .json({ error: "No permission - unitId not found" });
       }
 
       const articleSlotStr = String(article.slot);
@@ -326,7 +337,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
       ) {
         return res
           .status(403)
-          .json({ error: "אין הרשאה למחוק כתבה זו" });
+          .json({ error: "No permission to delete this article" });
       }
 
       await Article.findByIdAndDelete(id);
@@ -336,7 +347,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
       });
     }
 
-    return res.status(403).json({ error: "אין הרשאה" });
+    return res.status(403).json({ error: "No permission" });
   } catch (err) {
     console.error("Failed to delete article:", err);
     res.status(500).json({ error: "Failed to delete article" });

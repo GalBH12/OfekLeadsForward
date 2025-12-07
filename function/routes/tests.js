@@ -7,10 +7,27 @@ import User from "../models/usershema.js";
 
 const router = express.Router();
 
-/* =========================
-   מקצועי – שמירת תוצאה
-   POST /api/professional-tests
-   ========================= */
+/**
+ * Professional Tests API
+ * ----------------------
+ * Endpoints for saving and retrieving professional test results.
+ * Features:
+ * - Save a new professional test result for the authenticated user.
+ * - Retrieve professional test results for the authenticated user, a specific user, or all users (admin only).
+ * - Retrieve a single professional test result by its ID.
+ * - Updates user statistics after saving a new test result.
+ */
+
+/**
+ * POST /api/professional-tests
+ * ----------------------------
+ * Save a new professional test result for the authenticated user.
+ * Request body must include:
+ * - percent (required)
+ * - score, correctCount, total, details (optional)
+ * Also updates user statistics (last score, tests taken, last test date).
+ * Returns the created test document.
+ */
 router.post("/professional-tests", authMiddleware, async (req, res) => {
   try {
     const { score, percent, correctCount, total, details } = req.body;
@@ -27,7 +44,7 @@ router.post("/professional-tests", authMiddleware, async (req, res) => {
       details: details ?? null,
     });
 
-    // עדכון סטטיסטיקות מהירות על המשתמש
+    // Update user statistics after saving a test
     try {
       const user = await User.findById(req.user.userId);
       if (user) {
@@ -49,12 +66,19 @@ router.post("/professional-tests", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================
-   מקצועי – קריאת תוצאות
-   GET /api/professional-tests
-   - ?mine=1 → של המשתמש הנוכחי
-   - ?userId=... → אדמין/מפקד (אותה יחידה)
-   ========================= */
+/**
+ * GET /api/professional-tests
+ * ---------------------------
+ * Retrieve professional test results.
+ * Query parameters:
+ * - mine=1 or mine=true: Get results for the authenticated user.
+ * - userId: Get results for a specific user (admin or commander of same unit).
+ * - No parameters: Admins can get up to 200 recent results for all users.
+ * Access control:
+ * - Admins can access all results.
+ * - Commanders can access results for users in their unit.
+ * - Other users can only access their own results.
+ */
 router.get("/professional-tests", authMiddleware, async (req, res) => {
   try {
     const { mine, userId } = req.query;
@@ -92,7 +116,7 @@ router.get("/professional-tests", authMiddleware, async (req, res) => {
 
         return res
           .status(403)
-          .json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+          .json({ error: "Unauthorized - user not in your unit" });
       }
 
       return res.status(403).json({ error: "Unauthorized" });
@@ -112,10 +136,13 @@ router.get("/professional-tests", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================
-   מקצועי – מבחן בודד לפי ID
-   GET /api/professional-tests/:id
-   ========================= */
+/**
+ * GET /api/professional-tests/:id
+ * -------------------------------
+ * Retrieve a single professional test result by its ID.
+ * Only the test owner or an admin can access the result.
+ * Returns 404 if not found, 403 if unauthorized.
+ */
 router.get("/professional-tests/:id", authMiddleware, async (req, res) => {
   try {
     const doc = await ProfessionalTest.findById(req.params.id);
@@ -135,10 +162,25 @@ router.get("/professional-tests/:id", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================
-   מקראות – שמירת תוצאה
-   POST /api/mikrahot-tests
-   ========================= */
+/**
+ * Mikrahot Tests API
+ * ------------------
+ * Endpoints for saving and retrieving mikrahot test results.
+ * Features:
+ * - Save a new mikrahot test result for the authenticated user.
+ * - Retrieve mikrahot test results for the authenticated user, a specific user, or all users (admin only).
+ */
+
+/**
+ * POST /api/mikrahot-tests
+ * ------------------------
+ * Save a new mikrahot test result for the authenticated user.
+ * Request body must include:
+ * - percent (number, required)
+ * - total (number, required)
+ * - score, correctCount, details (optional)
+ * Returns the created test document.
+ */
 router.post("/mikrahot-tests", authMiddleware, async (req, res) => {
   try {
     const { score = null, percent, correctCount, total, details } =
@@ -163,10 +205,19 @@ router.post("/mikrahot-tests", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================
-   מקראות – קריאת תוצאות
-   GET /api/mikrahot-tests
-   ========================= */
+/**
+ * GET /api/mikrahot-tests
+ * -----------------------
+ * Retrieve mikrahot test results.
+ * Query parameters:
+ * - mine=1 or mine=true: Get results for the authenticated user.
+ * - userId: Get results for a specific user (admin or commander of same unit).
+ * - No parameters: Admins can get up to 200 recent results for all users.
+ * Access control:
+ * - Admins can access all results.
+ * - Commanders can access results for users in their unit.
+ * - Other users can only access their own results.
+ */
 router.get("/mikrahot-tests", authMiddleware, async (req, res) => {
   try {
     const { mine, userId } = req.query;
@@ -206,7 +257,7 @@ router.get("/mikrahot-tests", authMiddleware, async (req, res) => {
 
         return res
           .status(403)
-          .json({ error: "אין הרשאה - חייל לא ביחידה שלך" });
+          .json({ error: "Unauthorized - user not in your unit" });
       }
 
       return res.status(403).json({ error: "Unauthorized" });

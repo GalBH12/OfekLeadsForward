@@ -1,21 +1,22 @@
 // server/data/checklistData.js
 
 export default {
-  // ============================
-  // משימות כלליות
-  // ============================
+  // =======================================================
+  // General Tasks
+  // =======================================================
+  // List of general tasks for soldiers (motivation form, sports test, etc.)
   tasks: [
     { key: "motivation", title: "מילוי טופס מוטיבציה" },
     { key: "sportTest", title: "מבחן ספורט" },
-
-    // מבחנים גדולים
+    // Major tests
     { key: "bigProfessionalTest", title: "מבחן מקצועי גדול" },
     { key: "bigMikrahotTest", title: "מבחן מקראות גדול" }
   ],
 
-  // ============================
-  // פרקי מקצועי
-  // ============================
+  // =======================================================
+  // Professional Episodes
+  // =======================================================
+  // Chapters for professional material (used for tests and study)
   professionalEpisodes: [
     { id: 1, name: "פרק 1 - יסודות מקצועיים" },
     { id: 2, name: "פרק 2 - תחקיר" },
@@ -25,9 +26,10 @@ export default {
     { id: 6, name: "פרק 6 - טופוגרפיה" }
   ],
 
-  // ============================
-  // פרקי מקראות ישראל
-  // ============================
+  // =======================================================
+  // Mikrahot Israel Episodes
+  // =======================================================
+  // Chapters for Mikrahot Israel material (used for tests and study)
   mikrahotEpisodes: [
     { id: 1, name: "פרק 1 - ישראל תעודת זהות" },
     { id: 2, name: "פרק 2 - הפסיפס הישראלי" },
@@ -38,9 +40,10 @@ export default {
     { id: 7, name: "פרק 7 - ביטחון ישראל" }
   ],
 
-  // ============================
-  // מבחנים מקצועיים (גדול + לפי פרקים)
-  // ============================
+  // =======================================================
+  // Professional Tests (Big + By Episodes)
+  // =======================================================
+  // Definitions for professional tests: one big test and smaller tests per episode
   professionalTests: {
     big: { id: "big", title: "מבחן מקצועי גדול" },
     small: [
@@ -53,9 +56,10 @@ export default {
     ]
   },
 
-  // ============================
-  // מבחני מקראות (גדול + לפי פרקים)
-  // ============================
+  // =======================================================
+  // Mikrahot Tests (Big + By Episodes)
+  // =======================================================
+  // Definitions for Mikrahot tests: one big test and smaller tests per episode
   mikrahotTests: {
     big: { id: "big", title: "מבחן מקראות גדול" },
     small: [

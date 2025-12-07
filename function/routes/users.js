@@ -10,12 +10,13 @@ import { isAdmin } from "../utils/permissions.js";
 const router = express.Router();
 
 /**
- * Helper: הופך user.avatar ל-base64 + data URL
- * avatar במודל:
+ * Helper: Converts user.avatar to base64 and data URL format.
+ * Avatar model:
  * {
  *   data: <Buffer | base64 string>,
  *   contentType: "image/jpeg" | "image/png" | ...
  * }
+ * Returns an object with base64 string, content type, and data URL for use in <img src={dataUrl} />.
  */
 function buildAvatarPayload(avatar) {
   if (!avatar || !avatar.data) return undefined;
@@ -30,9 +31,9 @@ function buildAvatarPayload(avatar) {
     const dataUrl = `data:${contentType};base64,${base64}`;
 
     return {
-      base64,      // רק המחרוזת base64
-      contentType, // סוג תוכן
-      dataUrl,     // מוכן לשימוש ב-<img src={dataUrl} />
+      base64,      // base64 string only
+      contentType, // content type
+      dataUrl,     // ready for use in <img src={dataUrl} />
     };
   } catch (e) {
     console.error("Error building avatar payload:", e);
@@ -40,7 +41,13 @@ function buildAvatarPayload(avatar) {
   }
 }
 
-// ===================== GET /api/me =====================
+/**
+ * GET /api/me
+ * -----------
+ * Returns the authenticated user's profile information.
+ * Excludes password hash.
+ * Includes avatar as base64/data URL, stats, and documents.
+ */
 router.get("/me", authMiddleware, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select("-passwordHash");
@@ -70,7 +77,12 @@ router.get("/me", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== GET /api/profile/:nickname =====================
+/**
+ * GET /api/profile/:nickname
+ * --------------------------
+ * Returns public profile information for a user by nickname.
+ * Includes avatar, motivation status, and basic info.
+ */
 router.get("/profile/:nickname", async (req, res) => {
   try {
     const { nickname } = req.params;
@@ -95,8 +107,13 @@ router.get("/profile/:nickname", async (req, res) => {
   }
 });
 
-// ===================== POST /api/profile/avatar =====================
-// העלאת אווטאר בשיטת base64 (כמו important image)
+/**
+ * POST /api/profile/avatar
+ * ------------------------
+ * Uploads a new avatar for the authenticated user.
+ * Accepts base64 image data and content type.
+ * Stores avatar as buffer and returns the avatar payload.
+ */
 router.post("/profile/avatar", authMiddleware, async (req, res) => {
   try {
     const { avatarBase64, avatarType } = req.body;
@@ -108,7 +125,7 @@ router.post("/profile/avatar", authMiddleware, async (req, res) => {
 
     const contentType = avatarType || "image/jpeg";
 
-    // מצפה ל־data URL: data:image/png;base64,XXXX...
+    // Expects data URL: data:image/png;base64,XXXX...
     const parts = avatarBase64.split(",");
     const base64Part = parts.length === 2 ? parts[1] : avatarBase64;
 
@@ -139,7 +156,12 @@ router.post("/profile/avatar", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== GET /api/profile/avatar/:userId =====================
+/**
+ * GET /api/profile/avatar/:userId
+ * -------------------------------
+ * Returns the avatar image for a user by userId.
+ * If not found, redirects to the default avatar image.
+ */
 router.get("/profile/avatar/:userId", async (req, res) => {
   try {
     const { userId } = req.params;
@@ -168,7 +190,13 @@ router.get("/profile/avatar/:userId", async (req, res) => {
   }
 });
 
-// ===================== POST /api/profile/motivation =====================
+/**
+ * POST /api/profile/motivation
+ * ----------------------------
+ * Saves motivation answers for the authenticated user.
+ * Marks motivation as completed.
+ * Returns updated user object.
+ */
 router.post("/profile/motivation", authMiddleware, async (req, res) => {
   try {
     const answers = req.body;
@@ -194,7 +222,13 @@ router.post("/profile/motivation", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== POST /api/user/motivational-message =====================
+/**
+ * POST /api/user/motivational-message
+ * -----------------------------------
+ * Saves motivational questions for the authenticated user.
+ * Marks motivation as completed.
+ * Returns updated user object.
+ */
 router.post("/user/motivational-message", authMiddleware, async (req, res) => {
   try {
     const { motivationQuestions } = req.body;
@@ -220,7 +254,13 @@ router.post("/user/motivational-message", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== GET /api/unit/:unitId/soldiers =====================
+/**
+ * GET /api/unit/:unitId/soldiers
+ * ------------------------------
+ * Returns all soldiers in a specific unit.
+ * Includes document info (hod, interview), avatar, stats, and motivation form.
+ * Commanders can view interview notes for their own unit.
+ */
 router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   try {
     const unitId = req.params.unitId;
@@ -255,7 +295,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
       soldiers.map((s) => {
         const docs = {};
 
-        // hod - מערך, לוקחים האחרון
+        // hod document: take the latest
         if (Array.isArray(s.documents?.hod) && s.documents.hod.length > 0) {
           const lastHod = s.documents.hod[s.documents.hod.length - 1];
           docs.hod = {
@@ -267,7 +307,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
           };
         }
 
-        // interview - מערך
+        // interview document: take the latest
         if (
           Array.isArray(s.documents?.interview) &&
           s.documents.interview.length > 0
@@ -282,6 +322,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
             }`,
           };
 
+          // Admins and commanders of the unit can view interview notes
           if (
             ((decoded && decoded.role === "admin") || allowCommanderView) &&
             lastInterview.note
@@ -295,7 +336,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
           docs.interview = interviewObj;
         }
 
-        // איחוד סטטיסטיקות – גם testsTaken וגם testTaken
+        // Merge stats: supports both testsTaken and testTaken fields
         const stats = s.stats || {};
         const mergedStats = {
           ...stats,
@@ -335,7 +376,12 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== GET /api/unit/:unitId/commander =====================
+/**
+ * GET /api/unit/:unitId/commander
+ * -------------------------------
+ * Returns commander information for a specific unit.
+ * Includes avatar and basic info.
+ */
 router.get("/unit/:unitId/commander", authMiddleware, async (req, res) => {
   try {
     const commander = await User.findOne({
@@ -362,7 +408,13 @@ router.get("/unit/:unitId/commander", authMiddleware, async (req, res) => {
   }
 });
 
-// ===================== GET /api/all-users (admin) =====================
+/**
+ * GET /api/all-users (admin only)
+ * -------------------------------
+ * Returns all users in the system.
+ * Includes avatar, stats, motivation form, and document info.
+ * Admin access required.
+ */
 router.get("/all-users", authMiddleware, isAdmin, async (req, res) => {
   try {
     const users = await User.find({});
@@ -446,7 +498,12 @@ router.get("/all-users", authMiddleware, isAdmin, async (req, res) => {
   }
 });
 
-// ===================== GET /api/all-units (admin) =====================
+/**
+ * GET /api/all-units (admin only)
+ * -------------------------------
+ * Returns all distinct unit IDs in the system.
+ * Admin access required.
+ */
 router.get("/all-units", authMiddleware, isAdmin, async (req, res) => {
   try {
     const units = await User.distinct("unitId");

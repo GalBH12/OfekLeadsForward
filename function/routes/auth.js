@@ -1,4 +1,19 @@
-// server/routes/auth.js
+/**
+ * Authentication Routes
+ * ---------------------
+ * This file contains all authentication-related API endpoints for user registration,
+ * login, password reset, and protected route access.
+ * 
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - bcrypt: For secure password hashing and verification.
+ * - nodemailer: For sending password reset codes via email.
+ * - jwt.js: For JWT token generation and verification.
+ * - usershema.js: Mongoose user model.
+ * - seedDefaults.js: Seeds default data for new users.
+ * - params.js: Contains configuration parameters for email.
+ */
+
 import express from "express";
 import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
@@ -11,9 +26,18 @@ import { GMAIL_USER, GMAIL_PASS } from "../config/params.js";
 
 const router = express.Router();
 
-/* =========================
-   POST /api/register
-   ========================= */
+/**
+ * POST /api/register
+ * ------------------
+ * Registers a new user.
+ * - Validates required fields (email, password, displayName).
+ * - Checks for existing user by email.
+ * - Hashes the password.
+ * - Creates a new user document.
+ * - Seeds default data for the new user.
+ * - Generates a JWT token for the user.
+ * - Returns token and user info.
+ */
 router.post("/register", async (req, res) => {
   console.log("[REGISTER] body:", JSON.stringify(req.body, null, 2));
   try {
@@ -77,9 +101,16 @@ router.post("/register", async (req, res) => {
   }
 });
 
-/* =========================
-   POST /api/login
-   ========================= */
+/**
+ * POST /api/login
+ * ---------------
+ * Authenticates a user.
+ * - Accepts email or username and password.
+ * - Finds user by email or username.
+ * - Verifies password using bcrypt.
+ * - Generates a JWT token on success.
+ * - Returns token and basic user info.
+ */
 router.post("/login", async (req, res) => {
   console.log("[LOGIN] start. body:", JSON.stringify(req.body, null, 2));
   try {
@@ -139,9 +170,16 @@ router.post("/login", async (req, res) => {
   }
 });
 
-/* =========================
-   POST /api/request-reset-code
-   ========================= */
+/**
+ * POST /api/request-reset-code
+ * ----------------------------
+ * Initiates password reset process.
+ * - Accepts user's email.
+ * - Generates a 6-digit reset code if user exists.
+ * - Saves code and expiration to user document.
+ * - Sends code via email using nodemailer.
+ * - Always returns a generic message to avoid revealing user existence.
+ */
 router.post("/request-reset-code", async (req, res) => {
   console.log("[REQUEST RESET CODE] body:", JSON.stringify(req.body, null, 2));
   try {
@@ -200,9 +238,16 @@ router.post("/request-reset-code", async (req, res) => {
   }
 });
 
-/* =========================
-   POST /api/reset-password-with-code
-   ========================= */
+/**
+ * POST /api/reset-password-with-code
+ * ----------------------------------
+ * Resets user's password using a code.
+ * - Accepts email, reset code, and new password.
+ * - Validates code and expiration.
+ * - Hashes and updates the new password.
+ * - Clears reset code and expiration.
+ * - Returns success status.
+ */
 router.post("/reset-password-with-code", async (req, res) => {
   console.log(
     "[RESET PASSWORD WITH CODE] body:",
@@ -237,9 +282,14 @@ router.post("/reset-password-with-code", async (req, res) => {
   }
 });
 
-/* =========================
-   GET /api/protected
-   ========================= */
+/**
+ * GET /api/protected
+ * ------------------
+ * Example of a protected route.
+ * - Requires Authorization header with Bearer token.
+ * - Verifies JWT token.
+ * - Returns protected data and user payload if valid.
+ */
 router.get("/protected", (req, res) => {
   console.log("[PROTECTED] headers:", JSON.stringify(req.headers, null, 2));
   const authHeader = req.headers.authorization;

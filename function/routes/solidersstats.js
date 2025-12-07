@@ -8,23 +8,62 @@ import ProfessionalTest from "../models/ProfessionalTest.js";
 
 const router = express.Router();
 
+/**
+ * GET /api/stats/soldiers
+ * -----------------------
+ * Returns statistics for all soldiers (excluding admins and commanders).
+ * For each soldier, the response includes:
+ * - Basic user info (id, displayName, unitId)
+ * - Booklets progress (professional and mikrahot)
+ * - Test scores and details for sport, mikrahot, and professional tests
+ *
+ * Steps:
+ * 1. Fetch all users with role not in ["admin", "commander"]
+ * 2. Fetch all tests (sport, mikrahot, professional) for these users
+ * 3. Map tests by userId for efficient lookup
+ * 4. Build the result array for the frontend, including:
+ *    - Booklets progress (professional and mikrahot)
+ *    - Arrays of scores for each test type
+ *    - Full test objects for mikrahot and professional tests
+ *
+ * Returns:
+ * [
+ *   {
+ *     id: string,
+ *     name: string,
+ *     unit: string,
+ *     booklets: [
+ *       { id: number, name: string, watched: boolean, quizAnswered: boolean }
+ *     ],
+ *     mikraotBooklets: [
+ *       { id: number, name: string, watched: boolean, quizAnswered: boolean }
+ *     ],
+ *     sportsScores: number[],
+ *     mikraotScores: number[],
+ *     professionalScores: number[],
+ *     mikraotTests: object[],
+ *     professionalTests: object[]
+ *   },
+ *   ...
+ * ]
+ */
 router.get("/soldiers", authMiddleware, async (req, res) => {
   try {
-    // 1. שולפים את כל החיילים (בלי אדמין/מפקד)
+    // Fetch all soldiers (excluding admins and commanders)
     const soldiers = await User.find({
       role: { $nin: ["admin", "commander"] },
     }).select("_id displayName unitId stats.bookletsProgress");
 
     const userIds = soldiers.map((s) => s._id);
 
-    // 2. שולפים את כל המבחנים בבת אחת
+    // Fetch all tests for these users
     const [sportTests, mikraTests, profTests] = await Promise.all([
       SportTest.find({ userId: { $in: userIds } }),
       MikrahotTest.find({ userId: { $in: userIds } }),
       ProfessionalTest.find({ userId: { $in: userIds } }),
     ]);
 
-    // 3. עושים מיפוי לפי userId
+    // Helper: map array of tests by userId
     const byUser = (arr) =>
       arr.reduce((acc, item) => {
         const id = item.userId.toString();
@@ -37,7 +76,7 @@ router.get("/soldiers", authMiddleware, async (req, res) => {
     const mikraByUser = byUser(mikraTests);
     const profByUser = byUser(profTests);
 
-    // 4. בונים את האובייקט שאתה מצפה לו בפרונט
+    // Build result array for frontend
     const result = soldiers.map((s) => {
       const id = s._id.toString();
 
@@ -49,7 +88,7 @@ router.get("/soldiers", authMiddleware, async (req, res) => {
       const mikraotScores = mikras.map((t) => t.percent || t.score || 0);
       const professionalScores = profs.map((t) => t.percent || t.score || 0);
 
-      // שליפת bookletsProgress מהמשתמש
+      // Extract booklets progress from user stats
       const progress = s.stats?.bookletsProgress || {};
       const professionalBooklets = progress.professional || {};
       const mikrahotBooklets = progress.mikrahot || {};

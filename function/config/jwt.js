@@ -1,11 +1,25 @@
 // config/jwt.js
+
+// =======================================================
+// Imports
+// =======================================================
+// Import jsonwebtoken for JWT operations
 import jwt from "jsonwebtoken";
+// Import defineSecret for managing secrets in Firebase Functions
 import { defineSecret } from "firebase-functions/params";
 
-// מגדירים את ה-Secret של ה-JWT דרך Firebase params
+// =======================================================
+// JWT Secret Configuration
+// =======================================================
+// Define the JWT secret using Firebase params for secure storage
 export const JWT_SECRET = defineSecret("JWT_SECRET");
 
-// פונקציה לחתימת טוקן
+// =======================================================
+// Token Signing Function
+// =======================================================
+// Signs a JWT token with the provided payload and secret.
+// Throws an error if the secret is missing or invalid.
+// Sets token expiration to 7 days.
 export function signToken(payload) {
   const secret = JWT_SECRET.value();
 
@@ -16,7 +30,11 @@ export function signToken(payload) {
   return jwt.sign(payload, secret, { expiresIn: "7d" });
 }
 
-// אופציונלי – פונקציה לבדיקה / פירוק טוקן
+// =======================================================
+// Token Verification Function (Optional)
+// =======================================================
+// Verifies and decodes a JWT token using the secret.
+// Throws an error if the secret is missing or invalid.
 export function verifyToken(token) {
   const secret = JWT_SECRET.value();
 

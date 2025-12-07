@@ -7,9 +7,31 @@ import FeedLike from "../models/FeedLike.js";
 
 const router = express.Router();
 
-/* -----------------------------
-   פונקציית עזר – מי יכול לקרוא פוסט
-   ----------------------------- */
+/**
+ * Feed Routes
+ * -----------
+ * This file provides API endpoints for managing the social feed, including posts, comments, and likes.
+ * The feed supports role-based access:
+ * - Admins: Can view, like, and comment on all posts.
+ * - Commanders: Can view, like, and comment on posts from their unit.
+ * - Soldiers: Can view and create their own posts, but cannot like or comment on others' posts.
+ * 
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - authMiddleware: Middleware for authenticating requests using JWT.
+ * - FeedPost: Mongoose model for feed posts.
+ * - FeedComment: Mongoose model for post comments.
+ * - FeedLike: Mongoose model for post likes.
+ */
+
+/**
+ * canReadPost
+ * -----------
+ * Determines if a user can read a specific post based on their role and unit.
+ * - Admin: Can read all posts.
+ * - Commander: Can read posts from their unit.
+ * - Soldier: Can read only their own posts.
+ */
 function canReadPost(user, post) {
   const userId = String(user._id);
   const postAuthorId = String(post.author);
@@ -25,9 +47,14 @@ function canReadPost(user, post) {
   return postAuthorId === userId;
 }
 
-/* -----------------------------
-   GET /api/feed/posts – מי רואה מה
-   ----------------------------- */
+/**
+ * GET /api/feed/posts
+ * -------------------
+ * Returns posts visible to the authenticated user based on their role:
+ * - Admin: All posts.
+ * - Commander: Posts from their unit.
+ * - Soldier: Only their own posts.
+ */
 router.get("/posts", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
@@ -56,15 +83,18 @@ router.get("/posts", authMiddleware, async (req, res) => {
   }
 });
 
-/* -----------------------------
-   POST /api/feed/posts – יצירת פוסט חדש
-   ----------------------------- */
+/**
+ * POST /api/feed/posts
+ * --------------------
+ * Creates a new post for the authenticated user.
+ * Only soldiers can create posts.
+ * Requires imageUrl and user/unit identifiers.
+ */
 router.post("/posts", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
     const { imageUrl, caption = "", type = "other" } = req.body;
 
-    // ❌ רק חיילים יכולים לפרסם פוסטים
     if (user.role !== "soldier") {
       return res.status(403).json({ error: "רק חיילים יכולים לפרסם פוסטים" });
     }
@@ -94,9 +124,13 @@ router.post("/posts", authMiddleware, async (req, res) => {
   }
 });
 
-/* -----------------------------
-   LIKE – רק admin / commander
-   ----------------------------- */
+/**
+ * POST /api/feed/posts/:id/like
+ * -----------------------------
+ * Adds a like to a post.
+ * Only admins and commanders can like posts.
+ * Updates the post's likes count.
+ */
 router.post("/posts/:id/like", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
@@ -133,9 +167,13 @@ router.post("/posts/:id/like", authMiddleware, async (req, res) => {
   }
 });
 
-/* -----------------------------
-   UNLIKE – רק admin / commander
-   ----------------------------- */
+/**
+ * DELETE /api/feed/posts/:id/like
+ * -------------------------------
+ * Removes a like from a post.
+ * Only admins and commanders can unlike posts.
+ * Updates the post's likes count.
+ */
 router.delete("/posts/:id/like", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
@@ -170,9 +208,12 @@ router.delete("/posts/:id/like", authMiddleware, async (req, res) => {
   }
 });
 
-/* -----------------------------
-   GET COMMENTS – כולם קוראים לפי canReadPost
-   ----------------------------- */
+/**
+ * GET /api/feed/posts/:id/comments
+ * --------------------------------
+ * Retrieves comments for a specific post.
+ * All users can read comments if they have access to the post.
+ */
 router.get("/posts/:id/comments", authMiddleware, async (req, res) => {
   try {
     const user = req.user;
@@ -199,9 +240,13 @@ router.get("/posts/:id/comments", authMiddleware, async (req, res) => {
   }
 });
 
-/* -----------------------------
-   POST COMMENT – רק admin / commander
-   ----------------------------- */
+/**
+ * POST /api/feed/posts/:id/comments
+ * ---------------------------------
+ * Adds a comment to a post.
+ * Only admins and commanders can comment.
+ * Updates the post's comments count.
+ */
 router.post("/posts/:id/comments", authMiddleware, async (req, res) => {
   try {
     const user = req.user;

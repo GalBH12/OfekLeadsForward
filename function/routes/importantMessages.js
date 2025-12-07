@@ -7,10 +7,34 @@ import authMiddleware from "../Middleware/auth.js";
 
 const router = express.Router();
 
-/* =========================
-   GET /api/important-message
-   ההודעה האחרונה + תמונה (אם יש)
-   ========================= */
+/**
+ * Important Messages Routes
+ * ------------------------
+ * This file provides API endpoints for managing important messages in the system.
+ * Features include:
+ * - Retrieving the latest important message (with optional image).
+ * - Creating new important messages (with optional image, pin status, and unit assignment).
+ * - Tracking which users have seen which messages.
+ * - Retrieving unseen messages for a user.
+ *
+ * Role-based access:
+ * - Only admins and commanders can create important messages.
+ * - All authenticated users can view and mark messages as seen.
+ *
+ * Dependencies:
+ * - express: For routing and handling HTTP requests.
+ * - ImportantMessage: Mongoose model for storing important messages.
+ * - ImportantMessageSeen: Mongoose model for tracking message views per user.
+ * - authMiddleware: Middleware for authenticating requests using JWT.
+ */
+
+/**
+ * GET /api/important-message
+ * -------------------------
+ * Returns the latest important message, including its text, image (if available), button text,
+ * pin status, and pin expiration date.
+ * The image is returned as a data URL if present.
+ */
 router.get("/important-message", async (req, res) => {
   try {
     const doc = await ImportantMessage.findOne().sort({ createdAt: -1 });
@@ -52,15 +76,24 @@ router.get("/important-message", async (req, res) => {
   }
 });
 
-/* =========================
-   רק אדמין
-   ========================= */
+/**
+ * isAdmin
+ * -------
+ * Middleware to allow only admin users to proceed.
+ * Returns 403 Unauthorized for non-admins.
+ */
 function isAdmin(req, res, next) {
   console.log("isAdmin req.user:", req.user);
   if (req.user && req.user.role === "admin") return next();
   return res.status(403).json({ error: "Unauthorized" });
 }
 
+/**
+ * isAdminOrCommander
+ * ------------------
+ * Middleware to allow only admins or commanders (with unitId) to proceed.
+ * Returns 403 Unauthorized for other roles.
+ */
 function isAdminOrCommander(req, res, next) {
   console.log("isAdminOrCommander req.user:", req.user);
   if (req.user?.role === "admin") return next();
@@ -68,18 +101,22 @@ function isAdminOrCommander(req, res, next) {
   return res.status(403).json({ error: "Unauthorized" });
 }
 
-/* =========================
-   POST /api/important-message
-   JSON בלבד:
-   {
-     message: string,
-     imageButtonText?: string,
-     pinActive?: boolean,
-     pinUntil?: string | null,
-     imageBase64?: string,      // אופציונלי
-     imageType?: string         // אופציונלי, למשל "image/png"
-   }
-   ========================= */
+/**
+ * POST /api/important-message
+ * --------------------------
+ * Creates a new important message.
+ * Only accessible by admins or commanders.
+ * Accepts JSON body with:
+ * - message: string (required)
+ * - imageButtonText: string (optional, default "צפה בתמונה")
+ * - pinActive: boolean (optional)
+ * - pinUntil: string (optional, date)
+ * - imageBase64: string (optional, image as base64 or data URL)
+ * - imageType: string (optional, MIME type)
+ * If imageBase64 is provided, stores the image as a buffer.
+ * If created by a commander, assigns the message to their unit.
+ * Returns the created message and image URL.
+ */
 router.post(
   "/important-message",
   authMiddleware,
@@ -106,10 +143,8 @@ router.post(
         imageButtonText = "צפה בתמונה";
       }
 
-      // בוליאן
       pinActive = !!pinActive;
 
-      // תאריך
       let pinUntilDate = null;
       if (typeof pinUntil === "string" && pinUntil.trim() !== "") {
         const d = new Date(pinUntil);
@@ -118,7 +153,6 @@ router.post(
         }
       }
 
-      // שמור את unitId אם זה מפקד
       let unitId = null;
       if (req.user.role === "commander" && req.user.unitId) {
         unitId = req.user.unitId;
@@ -132,9 +166,7 @@ router.post(
         unitId,
       });
 
-      // אם יש תמונה ב-base64 – נשמור כ-Buffer
       if (imageBase64 && typeof imageBase64 === "string") {
-        // אם הגיע כ-data URL שלם – נוריד את ה-header
         const commaIdx = imageBase64.indexOf(",");
         let pureBase64 = imageBase64;
         let contentType = imageType || "image/png";
@@ -180,9 +212,12 @@ router.post(
   }
 );
 
-/* =========================
-   GET /api/important-message/unseen
-   ========================= */
+/**
+ * GET /api/important-message/unseen
+ * ---------------------------------
+ * Returns all important messages that the authenticated user has not yet seen.
+ * Each message includes its text, image (if available), button text, creation date, pin status, and pin expiration.
+ */
 router.get("/important-message/unseen", authMiddleware, async (req, res) => {
   console.log("GET /api/important-message/unseen req.user:", req.user);
   try {
@@ -235,9 +270,15 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
   }
 });
 
-/* =========================
-   POST /api/important-message/seen
-   ========================= */
+/**
+ * POST /api/important-message/seen
+ * --------------------------------
+ * Marks a specific important message as seen by the authenticated user.
+ * Accepts JSON body with:
+ * - messageId: string (required)
+ * If the message has not been marked as seen before, creates a new record.
+ * Returns success status.
+ */
 router.post("/important-message/seen", authMiddleware, async (req, res) => {
   console.log("POST /api/important-message/seen req.user:", req.user);
   try {

@@ -4,9 +4,13 @@ dotenv.config();
 import Article from "./models/Article.js";
 import ImportantMessage from "./models/ImportantMessage.js";
 
+// Load MongoDB connection string from environment variables, or use default local URI
 const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/map-app";
 
-// Define User schema inline if model doesn't exist
+/**
+ * Inline User schema definition for seeding purposes.
+ * If the User model already exists, it will be reused.
+ */
 const UserSchema = new mongoose.Schema({
   email: String,
   username: String,
@@ -22,6 +26,9 @@ const UserSchema = new mongoose.Schema({
 
 const User = mongoose.models.User || mongoose.model("User", UserSchema);
 
+/**
+ * Default articles to be used if no custom articles are found for a slot.
+ */
 const baseArticles = [
   {
     title: "לאור ההתפתחויות - הרמטכל כינס הערכת מצב מיוחדת.",
@@ -43,27 +50,31 @@ const baseArticles = [
   }
 ];
 
-// 👇 פונקציה למצוא את הכתבות המעודכנות ביותר - עם הבחנה בין סט 1 וסט 2
+/**
+ * Retrieves the most recent articles for a given slot and user role.
+ * If no articles are found, returns the default base articles.
+ * @param {string|number} slot - The slot identifier.
+ * @param {string} userRole - The role of the user ('soldier' or 'commander').
+ * @returns {Promise<Array>} - Array of articles.
+ */
 async function getArticlesForSlot(slot, userRole = 'soldier') {
   console.log(`     🔍 Checking articles for slot ${slot} (user role: ${userRole})...`);
   
   const unitId = String(slot).replace('_1', '');
   const isSet2 = String(slot).endsWith('_1');
   
-  // 👇 בדוק רק את ה-slots הרלוונטיים לסט הזה
+  // Determine which slots to check based on user role and slot set
   let slotsToCheck;
   
   if (userRole === 'commander') {
-    // 👈 מפקד: בדוק רק את האדמין (לא את המפקד של היחידה)
     if (isSet2) {
-      slotsToCheck = [1]; // רק אדמין כללי סט 2
+      slotsToCheck = [1];
       console.log(`     📋 Commander Set 2: Checking only admin slot: ${slotsToCheck.join(', ')}`);
     } else {
-      slotsToCheck = [0]; // רק אדמין כללי סט 1
+      slotsToCheck = [0];
       console.log(`     📋 Commander Set 1: Checking only admin slot: ${slotsToCheck.join(', ')}`);
     }
   } else {
-    // 👈 חייל: בדוק גם אדמין וגם מפקד
     if (isSet2) {
       slotsToCheck = [1, `${unitId}_1`];
       console.log(`     📋 Soldier Set 2: Checking slots: ${slotsToCheck.join(', ')}`);
@@ -77,7 +88,7 @@ async function getArticlesForSlot(slot, userRole = 'soldier') {
   let mostRecentDate = null;
   let mostRecentSlot = null;
 
-  // 👇 עבור על כל slot ומצא את המעודכן ביותר
+  // Iterate through each slot and find the most recently updated articles
   for (const checkSlot of slotsToCheck) {
     const articles = await Article.find({ slot: checkSlot })
       .sort({ articleGroupId: 1 })
@@ -117,7 +128,10 @@ async function getArticlesForSlot(slot, userRole = 'soldier') {
   }));
 }
 
-// 👇 פונקציה חדשה - מעדכנת slots קיימים
+/**
+ * Updates existing slots with the latest articles if changes are detected.
+ * Compares current articles with the best available and replaces if needed.
+ */
 async function updateExistingSlots() {
   console.log("\n🔄 Checking if existing slots need updates...");
 
@@ -138,7 +152,7 @@ async function updateExistingSlots() {
       continue;
     }
 
-    // 👇 מצא את המשתמש כדי לדעת את ה-role שלו
+    // Find user role for the slot
     const unitId = String(slot).replace('_1', '');
     const user = await User.findOne({ unitId });
     const userRole = user?.role || 'soldier';
@@ -181,6 +195,12 @@ async function updateExistingSlots() {
   }
 }
 
+/**
+ * Seeds articles for a new user registration.
+ * Checks for existing articles and slots, inserts new articles for new slots,
+ * and ensures important messages are present.
+ * @param {Object|null} newUser - The new user object, if available.
+ */
 export async function seedForNewUser(newUser = null) {
   console.log("\n🌱 Running seed check for new user registration...");
 
@@ -225,14 +245,13 @@ export async function seedForNewUser(newUser = null) {
     let articlesToUse = baseArticles;
     
     if (slot !== 0 && slot !== 1) {
-      // 👇 מצא את ה-role של המשתמש החדש
+      // Determine user role for the new slot
       const unitId = String(slot).replace('_1', '');
       const user = newUser || await User.findOne({ unitId });
       const userRole = user?.role || 'soldier';
       
       console.log(`     👤 User role: ${userRole}`);
       
-      // 👇 קריאה לפונקציה עם ה-role
       articlesToUse = await getArticlesForSlot(slot, userRole);
     } else {
       console.log(`     ℹ️  Using default articles for general slot ${slot}`);
@@ -259,6 +278,7 @@ export async function seedForNewUser(newUser = null) {
   
   await updateExistingSlots();
 
+  // Ensure an important message exists
   const currentMsg = await ImportantMessage.findOne().sort({ createdAt: -1 });
   if (!currentMsg) {
     await ImportantMessage.create({ message: "ברוכים הבאים — עדכון חשוב יופיע כאן." });
@@ -266,6 +286,10 @@ export async function seedForNewUser(newUser = null) {
   }
 }
 
+/**
+ * Main seeding function.
+ * Connects to MongoDB, runs the seeding logic, and disconnects.
+ */
 async function seed() {
   console.log("Using MONGO_URI =", MONGO_URI);
   await mongoose.connect(MONGO_URI);
@@ -276,6 +300,10 @@ async function seed() {
   console.log("✅ Seeding complete!");
 }
 
+/**
+ * Entry point for running the seed script directly.
+ * Handles errors and exits the process if seeding fails.
+ */
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}`) {
   seed().catch(err => {
     console.error("❌ Seed error:", err);

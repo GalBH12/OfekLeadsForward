@@ -29,12 +29,23 @@ import {
   FRONTEND_ORIGIN_2,
 } from "./config/params.js";
 
-// =====================================================
-// 📦 יצירת אפליקציית Express פעם אחת (לא בכל בקשה)
-// =====================================================
+/**
+ * =====================================================
+ * Express Application Initialization
+ * =====================================================
+ * The Express app is created once and reused for all requests.
+ */
 const app = express();
 
-// 🧠 body parsers – JSON + טפסים רגילים (urlencoded)
+/**
+ * =====================================================
+ * Body Parsers Configuration
+ * =====================================================
+ * Supports JSON and URL-encoded form data with increased size limits.
+ */
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
@@ -43,7 +54,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 app.use(express.static(path.join(process.cwd(), "public")));
 
-// 🌐 CORS – מחשבים origins *בכל בקשה* דרך params.value()
+/**
+ * =====================================================
+ * CORS Middleware Configuration
+ * =====================================================
+ * Dynamically computes allowed origins from environment parameters.
+ * Allows requests without an Origin header (e.g., Postman, curl).
+ * Restricts requests to specified origins and exposes selected headers.
+ */
 const corsMiddleware = cors({
   origin: (origin, callback) => {
     const allowedOrigins = [
@@ -68,7 +86,12 @@ const corsMiddleware = cors({
 
 app.use(corsMiddleware);
 
-// 🗄️ חיבור למסד הנתונים – נוודא שזה קורה פעם אחת
+/**
+ * =====================================================
+ * Database Connection Management
+ * =====================================================
+ * Ensures a single connection to MongoDB is established and reused.
+ */
 let dbReady = null;
 async function ensureDB() {
   if (!dbReady) {
@@ -79,7 +102,13 @@ async function ensureDB() {
   return dbReady;
 }
 
-// פונקציה בטוחה להרכבת ראוטרים
+/**
+ * =====================================================
+ * Safe Router Mounting Utility
+ * =====================================================
+ * Mounts routers only if the handler is a valid function.
+ * Logs success or error for each router.
+ */
 function safeUse(pathPrefix, handler, name) {
   if (typeof handler === "function") {
     console.log(`✅ Mounting router '${name}' on ${pathPrefix}`);
@@ -89,7 +118,12 @@ function safeUse(pathPrefix, handler, name) {
   }
 }
 
-// ✅ חיבור כל הראוטרים
+/**
+ * =====================================================
+ * API Routes Registration
+ * =====================================================
+ * Registers all route handlers to the Express app.
+ */
 safeUse("/api", authRoutes, "authRoutes");
 safeUse("/api", userRoutes, "userRoutes");
 safeUse("/api", importantMessageRoutes, "importantMessageRoutes");
@@ -103,14 +137,23 @@ safeUse("/api/feed", Feed, "feedRoutes");
 app.use("/api/sport-tests", sportTestsRouter);
 app.use("/api/stats", startsRouter);
 
-// בדיקה אם ה-API פועל
+/**
+ * =====================================================
+ * API Health Check Endpoint
+ * =====================================================
+ * Provides a simple endpoint to verify the API is running.
+ */
 app.get("/", (req, res) => {
   res.json({ message: "API is running" });
 });
 
-// =====================================================
-// ✅ Firebase Function – עוטפת את אפליקציית ה-Express
-// =====================================================
+/**
+ * =====================================================
+ * Firebase Function Wrapper
+ * =====================================================
+ * Wraps the Express app as a Firebase HTTPS function.
+ * Loads secrets, logs their status, ensures DB connection, and handles requests.
+ */
 export const api = onRequest(
   {
     secrets: [MONGO_URI, JWT_SECRET, GMAIL_USER, GMAIL_PASS],

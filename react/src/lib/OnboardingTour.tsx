@@ -4,12 +4,12 @@ import Joyride, { type CallBackProps, STATUS, type Step } from "react-joyride";
 import type { Placement } from "react-joyride";
 
 interface OnboardingTourProps {
-  run: boolean;          // true = להתחיל מדריך
-  onFinish: () => void;  // נקרא כשמסיימים/מדלגים
-  steps?: Step[];        // אופציונלי – אם לא מועבר, נשתמש ב-defaultSteps
+  run: boolean;          // true = start the tour
+  onFinish: () => void;  // called when finished/skipped
+  steps?: Step[];        // optional – if not provided, use defaultSteps
 }
 
-// 👣 כל ה־steps לפי ה־id-ים שיש לך ב־StartPage וה־Sidebar
+// All steps according to the IDs in StartPage and Sidebar
 const defaultSteps: Step[] = [
   {
     target: "#ofek-header-bar",
@@ -78,7 +78,7 @@ const defaultSteps: Step[] = [
   },
 ];
 
-// ⭐ steps למדריך של פרופיל
+// Steps for the profile guide
 const profileSteps: Step[] = [
   {
     target: "#user-profile-root",
@@ -107,8 +107,8 @@ const profileSteps: Step[] = [
     content: "וכאן אפשר להתנתק מהמערכת בצורה בטוחה.",
   },
 ];
-
-// ⭐ steps למדריך של חיילי היחידה / נתוני החיילים
+    
+    // Steps for the unit profiles / soldiers data guide
 const unitProfilesSteps: Step[] = [
   {
     target: "#ofek-header-bar",
@@ -134,7 +134,7 @@ const unitProfilesSteps: Step[] = [
   },
 ];
 
-// ⭐ steps למדריך של מנהלים / מפקדים
+// Steps for the admin / commanders guide
 const adminSteps: Step[] = [
   {
     target: "#ofek-header-bar",
