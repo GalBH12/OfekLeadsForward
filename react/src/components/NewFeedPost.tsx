@@ -1,5 +1,6 @@
 // components/NewFeedPost.tsx
 import { useState, type ChangeEvent } from "react";
+import { FaCamera } from "react-icons/fa";
 
 interface NewFeedPostProps {
   onPosted: () => void;
@@ -97,7 +98,26 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
     <div className="new-post-box">
       <h3 style={{ marginBottom: 10 }}>יצירת פוסט חדש</h3>
 
-      <input type="file" accept="image/*" onChange={handleImageChange} />
+      <label className="upload-image-btn" style={{ marginBottom: 18 }}>
+        <FaCamera size={32} color="#7c3aed" /> &nbsp;
+        <span
+          style={{
+            fontSize: 14,
+            color: "#000000ff",
+            fontWeight: 500,
+            textAlign: "center",
+            letterSpacing: "0.5px",
+          }}
+        >
+          העלאת תמונה
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={handleImageChange}
+          style={{ display: "none" }}
+        />
+      </label>
 
       {imageBase64 && (
         <img

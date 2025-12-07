@@ -78,6 +78,7 @@ const profileSteps: Step[] = [
   {
     target: "#user-profile-root",
     content: 'זהו כרטיס הפרופיל האישי שלך באופ"ק.',
+    placement: "top" as Placement,
   },
   {
     target: "#user-profile-name",

@@ -8,7 +8,7 @@ import Sidebar from "./sidebar";
 import ProfessionalIndexPage from "./ProfessionalIndexPage";
 import MikrahotQuizPage from "./MikrahotQuizPage";
 import MikrahotIndexPage from "./MikrahotIndexPage";
-import Joyride, { type Step } from "react-joyride";
+import { type Step } from "react-joyride";
 import FeedPage from "./FeedPage";
 
 interface StartPageProps {
@@ -44,7 +44,6 @@ export default function StartPage({
   onShowChecklist,
   unitIdFromServer = null,
   onStartTour,
-  tourSteps,
 }: StartPageProps) {
   const [userUnitId, setUserUnitId] = useState<string | number | null>(
     unitIdFromServer
@@ -290,32 +289,35 @@ export default function StartPage({
               </div>
             </div>
           )}
-
-          <Joyride
-            steps={tourSteps}
-            continuous
-            showSkipButton
-            showProgress
-            locale={{
-              last: "סיום",
-              skip: "דלג",
-              next: "הבא",
-              back: "הקודם",
-            }}
-            callback={(data) => {
-              if (data.status === "finished" || data.status === "skipped") {
-                // אפשר להוסיף לוגיקה אם תרצה
-              }
-            }}
-          />
         </>
       )}
 
       {/* פיד יחידה */}
       {activePage === "unitFeed" && (
-        <main className="container" id="ofek-unit-feed-main">
-          <FeedPage />
-        </main>
+        <>
+          <Sidebar
+            displayName={displayName}
+            onLogout={onLogout}
+            onShowProfile={onShowProfile}
+            onGoHome={onGoHome}
+            onShowUnitProfiles={
+              isCommander || isAdmin ? onShowUnitProfiles : undefined
+            }
+            onShowBookPage={onShowBookPage}
+            onShowNotifications={onShowNotifications}
+            isAdmin={isAdmin}
+            isCommander={isCommander}
+            onShowChecklist={onShowChecklist}
+            notificationCount={notificationCount}
+            onShowProfessionalBookPage={onShowProfessionalBookPage}
+            onStartTour={onStartTour}
+            onShowFeedPage={onShowFeedPage}
+            hideTourBtn={true}
+          />
+          <main className="container" id="ofek-unit-feed-main">
+            <FeedPage />
+          </main>
+        </>
       )}
     </div>
   );

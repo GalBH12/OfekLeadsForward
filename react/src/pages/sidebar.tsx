@@ -20,6 +20,7 @@ interface SidebarProps {
   onStartTour?: () => void;
   /** כפתור פתיחת פיד יחידה */
   onShowFeedPage?: () => void;
+  hideTourBtn?: boolean;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -35,6 +36,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowChecklist,
   onStartTour,
   onShowFeedPage,
+  hideTourBtn,
 }) => {
   return (
     <>
@@ -107,7 +109,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* FOOTER BAR */}
       <div className="ofek-footer-bar">
         {/* מדריך – בצד ימין למטה */}
-        {onStartTour && (
+        {!hideTourBtn && onStartTour && (
           <button
             id="ofek-btn-tour-footer"
             className="ofek-footer-btn ofek-tour-footer-btn"

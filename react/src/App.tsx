@@ -78,7 +78,7 @@ const App: React.FC = () => {
   const [showProfessionalBookPage, setShowProfessionalBookPage] =
     useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
-  const [showUnitFeedPage, setShowUnitFeedPage] = useState(false); // 👈 פיד
+  const [showUnitFeedPage, setShowUnitFeedPage] = useState(false);
 
   // ✅ מצב למדריך (OnboardingTour)
   const [showTour, setShowTour] = useState(false);
@@ -403,6 +403,7 @@ const App: React.FC = () => {
                 setShowBookPage(false);
                 setShowProfessionalBookPage(false);
               }}
+              hideTourBtn={showUnitFeedPage}
             />
           )}
 
@@ -468,6 +469,7 @@ const App: React.FC = () => {
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
                 }}
+                hideTourBtn={showUnitFeedPage}
               />
               <BookPagemikrahot />
             </>
@@ -533,6 +535,7 @@ const App: React.FC = () => {
                   setShowArticlesManagement(false);
                   setShowStartPage(false);
                 }}
+                hideTourBtn={showUnitFeedPage}
               />
               <BookPagemiktzohi />
             </>
@@ -550,7 +553,83 @@ const App: React.FC = () => {
           ) : showArticlesManagement && profile?.role === "admin" ? (
             <ArticlesManagement />
           ) : showUnitFeedPage ? (
-            <FeedPage /> // 👈 כשהפיד פעיל – זה העמוד
+            <>
+              <Sidebar
+                displayName={profile?.displayName ?? ""}
+                onLogout={handleLogout}
+                onShowProfile={() => setShowProfilePage(true)}
+                onGoHome={() => {
+                  setShowStartPage(true);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowBookPage(false);
+                  setShowProfessionalBookPage(false);
+                  setShowUnitFeedPage(false);
+                }}
+                onShowUnitProfiles={
+                  profile?.role === "commander" || profile?.role === "admin"
+                    ? () => {
+                        setShowUnitProfilesPage(true);
+                        setShowProfilePage(false);
+                        setShowArticlesManagement(false);
+                        setShowBookPage(false);
+                        setShowProfessionalBookPage(false);
+                        setShowStartPage(false);
+                        setShowUnitFeedPage(false);
+                      }
+                    : undefined
+                }
+                onShowArticles={
+                  profile?.role === "admin"
+                    ? () => {
+                        setShowArticlesManagement(true);
+                        setShowProfilePage(false);
+                        setShowUnitProfilesPage(false);
+                        setShowBookPage(false);
+                        setShowProfessionalBookPage(false);
+                        setShowStartPage(false);
+                        setShowUnitFeedPage(false);
+                      }
+                    : undefined
+                }
+                onShowBookPage={() => {
+                  setShowBookPage(true);
+                  setShowProfessionalBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                  setShowUnitFeedPage(false);
+                }}
+                onShowProfessionalBookPage={() => {
+                  setShowProfessionalBookPage(true);
+                  setShowBookPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowStartPage(false);
+                  setShowUnitFeedPage(false);
+                }}
+                onShowChecklist={() => setShowChecklist(true)}
+                notificationCount={notifications.length}
+                onShowNotifications={() => setShowNotificationsModal(true)}
+                isAdmin={profile?.role === "admin"}
+                isCommander={profile?.role === "commander"}
+                onStartTour={handleStartTour}
+                onShowFeedPage={() => {
+                  setShowUnitFeedPage(true);
+                  setShowStartPage(false);
+                  setShowProfilePage(false);
+                  setShowUnitProfilesPage(false);
+                  setShowArticlesManagement(false);
+                  setShowBookPage(false);
+                  setShowProfessionalBookPage(false);
+                }}
+                hideTourBtn={true} // 👈 מסתיר את כפתור המדריך בפיד
+              />
+              <FeedPage />
+            </>
           ) : showMotivationForm ? (
             <>
               <HomeHeader />
