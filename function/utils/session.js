@@ -1,4 +1,6 @@
-const COOKIE_NAME = "ofek_session";
+// Firebase Hosting forwards only the reserved __session cookie to rewritten
+// Cloud Functions. Other cookie names are stripped before reaching Express.
+const COOKIE_NAME = "__session";
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export function readCookie(req, name = COOKIE_NAME) {

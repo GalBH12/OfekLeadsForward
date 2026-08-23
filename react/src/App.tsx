@@ -285,7 +285,10 @@ const App: React.FC = () => {
             showArticlesManagement ||
             showBookPage ||
             showProfessionalBookPage ||
-            showUnitFeedPage) && (
+            showUnitFeedPage) &&
+            !showBookPage &&
+            !showProfessionalBookPage &&
+            !showUnitFeedPage && (
             <Sidebar
               onLogout={handleLogout}
               onShowProfile={() => {
@@ -393,6 +396,7 @@ const App: React.FC = () => {
                 onShowArticles={
                   profile?.role === "admin"
                     ? () => {
+                        setShowBookPage(false);
                         setShowArticlesManagement(true);
                         setShowProfilePage(false);
                         setShowUnitProfilesPage(false);
@@ -459,6 +463,7 @@ const App: React.FC = () => {
                 onShowArticles={
                   profile?.role === "admin"
                     ? () => {
+                        setShowProfessionalBookPage(false);
                         setShowArticlesManagement(true);
                         setShowProfilePage(false);
                         setShowUnitProfilesPage(false);
@@ -514,7 +519,10 @@ const App: React.FC = () => {
               <Sidebar
                 displayName={profile?.displayName ?? ""}
                 onLogout={handleLogout}
-                onShowProfile={() => setShowProfilePage(true)}
+                onShowProfile={() => {
+                  setShowProfilePage(true);
+                  setShowUnitFeedPage(false);
+                }}
                 onGoHome={() => {
                   setShowStartPage(true);
                   setShowProfilePage(false);
