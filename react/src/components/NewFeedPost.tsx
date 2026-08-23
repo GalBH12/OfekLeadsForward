@@ -8,6 +8,7 @@
 
 import { useState, type ChangeEvent } from "react";
 import { FaCamera } from "react-icons/fa";
+import { getStoredUserRole } from "../utils/session";
 
 /**
  * Props for NewFeedPost:
@@ -21,19 +22,6 @@ interface NewFeedPostProps {
  * Reads the user's role from the JWT stored in localStorage.
  * Returns the role string or null if not available.
  */
-function getUserRole(): string | null {
-  const token = localStorage.getItem("token");
-  if (!token) return null;
-  try {
-    const [, payloadBase64] = token.split(".");
-    const payloadJson = atob(payloadBase64);
-    const payload = JSON.parse(payloadJson);
-    return payload.role || null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Main NewFeedPost component.
  * Handles state for caption, image selection, uploading status, and permission to post.
@@ -43,7 +31,7 @@ export default function NewFeedPost({ onPosted }: NewFeedPostProps) {
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const role = getUserRole();
+  const role = getStoredUserRole();
   const canPost = role === "soldier";
 
   /**

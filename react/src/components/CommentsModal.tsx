@@ -9,6 +9,7 @@
 import React, { useEffect, useState } from "react";
 import type { FeedComment } from "../types";
 import "../styles/CommentsModal.css";
+import { getStoredUserRole } from "../utils/session";
 
 /**
  * Props for CommentsModal:
@@ -26,19 +27,6 @@ interface CommentsModalProps {
  * Reads the user's role from the JWT stored in localStorage.
  * Returns the role string or null if not available.
  */
-function getUserRole(): string | null {
-  const token = localStorage.getItem("token");
-  if (!token) return null;
-  try {
-    const [, payloadBase64] = token.split(".");
-    const payloadJson = atob(payloadBase64);
-    const payload = JSON.parse(payloadJson);
-    return payload.role || null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Main CommentsModal component.
  * Handles state for comments, loading, new comment input, and permission to comment.
@@ -61,7 +49,7 @@ const CommentsModal: React.FC<CommentsModalProps> = ({
    * Checks user role on mount to determine if commenting is allowed.
    */
   useEffect(() => {
-    const role = getUserRole();
+    const role = getStoredUserRole();
     setCanComment(role === "admin" || role === "commander");
   }, []);
 

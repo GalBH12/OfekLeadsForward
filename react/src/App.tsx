@@ -92,6 +92,7 @@ const App: React.FC = () => {
       if (res.status === 401) {
         console.warn("Auto-login: token unauthorized, clearing it");
         localStorage.removeItem("token");
+        localStorage.removeItem("user");
         setLoggedIn(false);
         setProfile(null);
         setLoading(false);
@@ -114,6 +115,7 @@ const App: React.FC = () => {
 
       const user = await res.json();
       localStorage.setItem("token", "cookie-session");
+      localStorage.setItem("user", JSON.stringify(user));
       console.log("Auto /api/me user loaded successfully:", user);
       setProfile(user);
 
@@ -130,14 +132,11 @@ const App: React.FC = () => {
     }
   };
 
-  // ✅ אוטו-לוגין לפי הטוקן בטעינה ראשונית
+  // The HttpOnly cookie is the source of truth. /api/me also restores the
+  // lightweight local UI cache when localStorage was cleared independently.
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    fetchUserProfile(token);
+    void fetchUserProfile(token || undefined);
   }, []);
 
   // ✅ מדריך אוטומטי בפעם הראשונה
@@ -163,8 +162,9 @@ const App: React.FC = () => {
   }, [loggedIn]);
 
   const handleLogout = () => {
-    void fetch("/api/logout", { method: "POST" }).catch(() => {});
+    void fetch("/api/logout", { method: "POST", credentials: "include" }).catch(() => {});
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setLoggedIn(false);
     setNotifications([]);
     setShowMotivationForm(false);

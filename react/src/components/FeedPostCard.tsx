@@ -9,6 +9,7 @@
 import { useState, useEffect } from "react";
 import type { FeedPost } from "../types";
 import CommentsModal from "./CommentsModal";
+import { getStoredUserRole } from "../utils/session";
 
 /**
  * Props for FeedPostCard:
@@ -24,19 +25,6 @@ interface Props {
  * Reads the user's role from the JWT stored in localStorage.
  * Returns the role string or null if not available.
  */
-function getUserRole(): string | null {
-  const token = localStorage.getItem("token");
-  if (!token) return null;
-  try {
-    const [, payloadBase64] = token.split(".");
-    const payloadJson = atob(payloadBase64);
-    const payload = JSON.parse(payloadJson);
-    return payload.role || null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Main FeedPostCard component.
  * Handles state for likes, comments modal, and permission to like.
@@ -53,7 +41,7 @@ export default function FeedPostCard({ post, onChanged }: Props) {
    * Checks user role on mount to determine if liking is allowed.
    */
   useEffect(() => {
-    const role = getUserRole();
+    const role = getStoredUserRole();
     setCanLike(role === "admin" || role === "commander");
   }, []);
 
