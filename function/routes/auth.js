@@ -2,97 +2,114 @@
  * Authentication Routes
  * ---------------------
  * This file contains all authentication-related API endpoints for user registration,
- * login, password reset, and protected route access.
- * 
- * Dependencies:
- * - express: For routing and handling HTTP requests.
- * - bcrypt: For secure password hashing and verification.
- * - nodemailer: For sending password reset codes via email.
- * - jwt.js: For JWT token generation and verification.
- * - usershema.js: Mongoose user model.
- * - seedDefaults.js: Seeds default data for new users.
- * - params.js: Contains configuration parameters for email.
+ * login, password reset, and protected route access mofied for Cloud Firestore.
  */
 
 import express from "express";
 import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
-import { verifyToken } from "../config/jwt.js";
+import { verifyToken, signToken } from "../config/jwt.js";
 
-import User from "../models/usershema.js";
-import { signToken } from "../config/jwt.js";
+// Import the shared Firestore instance and the user converter
+import { db } from "../config/db.js";
+import { userConverter } from "../models/usershema.js";
 import { seedForNewUser } from "../seedDefaults.js";
 import { GMAIL_USER, GMAIL_PASS } from "../config/params.js";
 
 const router = express.Router();
 
+// Reference to the users collection with converter applied
+const usersCollection = db.collection("users").withConverter(userConverter);
+
+const attempts = new Map();
+function limitRequests(name, maxAttempts, windowMs) {
+  return (req, res, next) => {
+    const key = `${name}:${req.ip || req.socket?.remoteAddress || "unknown"}`;
+    const now = Date.now();
+    const entry = attempts.get(key);
+    if (!entry || entry.expiresAt <= now) {
+      attempts.set(key, { count: 1, expiresAt: now + windowMs });
+      return next();
+    }
+    if (entry.count >= maxAttempts) {
+      res.setHeader("Retry-After", String(Math.ceil((entry.expiresAt - now) / 1000)));
+      return res.status(429).json({ error: "יותר מדי ניסיונות. נסה שוב מאוחר יותר" });
+    }
+    entry.count += 1;
+    return next();
+  };
+}
+
 /**
  * POST /api/register
- * ------------------
- * Registers a new user.
- * - Validates required fields (email, password, displayName).
- * - Checks for existing user by email.
- * - Hashes the password.
- * - Creates a new user document.
- * - Seeds default data for the new user.
- * - Generates a JWT token for the user.
- * - Returns token and user info.
  */
-router.post("/register", async (req, res) => {
-  console.log("[REGISTER] body:", JSON.stringify(req.body, null, 2));
+router.post("/register", limitRequests("register", 10, 60 * 60 * 1000), async (req, res) => {
   try {
-    const { email, password, displayName, unitId, gender, role } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const username = String(req.body.username || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    const displayName = String(req.body.displayName || "").trim();
+    const unitId = String(req.body.unitId || "").trim();
+    const gender = req.body.gender;
 
-    if (!email || !password || !displayName) {
+    if (!email || !username || !password || !displayName || !unitId || !["זכר", "נקבה"].includes(gender)) {
       return res.status(400).json({ error: "Missing required fields" });
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Invalid email" });
+    if (!/^[\p{L}\p{N}._-]{3,30}$/u.test(username)) return res.status(400).json({ error: "Invalid username" });
+    if (password.length < 8 || password.length > 128) return res.status(400).json({ error: "Password must contain 8-128 characters" });
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
+    // Check for existing user by email
+    const existingUserSnapshot = await usersCollection.where("email", "==", email).limit(1).get();
+    if (!existingUserSnapshot.empty) {
       return res.status(409).json({ error: "User already exists" });
     }
+    const existingUsername = await usersCollection.where("username", "==", username).limit(1).get();
+    if (!existingUsername.empty) return res.status(409).json({ error: "Username already exists" });
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 12);
 
-    // username מהאימייל
-    const username = req.body.username;
-    const newUser = await User.create({
+    const newUserData = {
       email,
       username,
       passwordHash,
       displayName,
-      unitId: unitId || null,
-      gender: gender || null,
-      role: role || "soldier",
+      unitId,
+      gender,
+      // Elevated roles are assigned only by an administrator, never by public registration.
+      role: "soldier",
       motivationalMessage: "",
-    });
+    };
 
-    // seed ברירת מחדל למשתמש חדש
+    // Create a new document in Firestore (creates an auto-generated ID)
+    const docRef = await usersCollection.add(newUserData);
+
+    // Seed default data for new user
     try {
       await seedForNewUser();
     } catch (seedErr) {
-      console.error("⚠️  Seed failed after user registration:", seedErr);
+      console.error("⚠️ Seed failed after user registration:", seedErr);
     }
 
     const token = signToken({
-      userId: newUser._id,
-      email: newUser.email,
-      role: newUser.role,
-      unitId: newUser.unitId,
-      username: newUser.username,
-      displayName: newUser.displayName,
-      gender: newUser.gender,
+      userId: docRef.id, // Using Firestore generated document ID
+      email: newUserData.email,
+      role: newUserData.role,
+      unitId: newUserData.unitId,
+      username: newUserData.username,
+      displayName: newUserData.displayName,
+      gender: newUserData.gender,
     });
 
     res.json({
       token,
       user: {
-        id: newUser._id,
-        email: newUser.email,
-        displayName: newUser.displayName,
-        unitId: newUser.unitId,
-        gender: newUser.gender,
-        role: newUser.role,
+        id: docRef.id,
+        email: newUserData.email,
+        displayName: newUserData.displayName,
+        unitId: newUserData.unitId,
+        gender: newUserData.gender,
+        role: newUserData.role,
       },
     });
   } catch (err) {
@@ -103,49 +120,39 @@ router.post("/register", async (req, res) => {
 
 /**
  * POST /api/login
- * ---------------
- * Authenticates a user.
- * - Accepts email or username and password.
- * - Finds user by email or username.
- * - Verifies password using bcrypt.
- * - Generates a JWT token on success.
- * - Returns token and basic user info.
  */
-router.post("/login", async (req, res) => {
-  console.log("[LOGIN] start. body:", JSON.stringify(req.body, null, 2));
+router.post("/login", limitRequests("login", 30, 15 * 60 * 1000), async (req, res) => {
   try {
-    const { emailOrUsername, password } = req.body;
+    const emailOrUsername = String(req.body.emailOrUsername || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
 
     if (!emailOrUsername || !password) {
-      console.log("[LOGIN] missing emailOrUsername or password");
-      return res
-        .status(400)
-        .json({ message: "יש להזין אימייל/שם משתמש וסיסמה" });
+      return res.status(400).json({ message: "יש להזין אימייל/שם משתמש וסיסמה" });
+    }
+    
+    // Firestore doesn't do logical OR natively across multiple fields easily in a single predicate,
+    // so we perform two lightweight queries (by email or by username) which is very safe and 1:1.
+    let userSnapshot = await usersCollection.where("email", "==", emailOrUsername).limit(1).get();
+    
+    if (userSnapshot.empty) {
+      userSnapshot = await usersCollection.where("username", "==", emailOrUsername).limit(1).get();
+    }
+    
+    if (userSnapshot.empty) {
+      return res.status(401).json({ message: "שם המשתמש או הסיסמה שגויים" });
     }
 
-    console.log("[LOGIN] before User.findOne");
-    const user = await User.findOne({
-      $or: [{ email: emailOrUsername }, { username: emailOrUsername }],
-    });
-    console.log("[LOGIN] after User.findOne. user found?", !!user);
+    // Get user data and append the document ID
+    const userDoc = userSnapshot.docs[0];
+    const user = userDoc.data();
 
-    if (!user) {
-      console.log("[LOGIN] no user found");
-      return res.status(400).json({ error: "User not found" });
-    }
-
-    console.log("[LOGIN] before bcrypt.compare");
     const match = await bcrypt.compare(password, user.passwordHash);
-    console.log("[LOGIN] after bcrypt.compare. match?", match);
 
     if (!match) {
-      console.log("[LOGIN] wrong password");
-      return res.status(400).json({ error: "Wrong password" });
+      return res.status(401).json({ message: "שם המשתמש או הסיסמה שגויים" });
     }
-
-    console.log("[LOGIN] before signToken");
     const token = signToken({
-      userId: user._id,
+      userId: userDoc.id,
       email: user.email,
       role: user.role,
       unitId: user.unitId,
@@ -153,15 +160,16 @@ router.post("/login", async (req, res) => {
       displayName: user.displayName,
       gender: user.gender,
     });
-    console.log("[LOGIN] after signToken");
-
-    console.log("[LOGIN] success, sending response");
     return res.json({
       token,
       user: {
         email: user.email,
         username: user.username,
         role: user.role,
+        id: userDoc.id,
+        displayName: user.displayName,
+        unitId: user.unitId,
+        gender: user.gender,
       },
     });
   } catch (err) {
@@ -172,37 +180,35 @@ router.post("/login", async (req, res) => {
 
 /**
  * POST /api/request-reset-code
- * ----------------------------
- * Initiates password reset process.
- * - Accepts user's email.
- * - Generates a 6-digit reset code if user exists.
- * - Saves code and expiration to user document.
- * - Sends code via email using nodemailer.
- * - Always returns a generic message to avoid revealing user existence.
  */
-router.post("/request-reset-code", async (req, res) => {
-  console.log("[REQUEST RESET CODE] body:", JSON.stringify(req.body, null, 2));
+router.post("/request-reset-code", limitRequests("reset-request", 5, 30 * 60 * 1000), async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
 
     if (!email) {
       return res.status(400).json({ error: "חסר אימייל" });
     }
 
-    const user = await User.findOne({ email });
+    const snapshot = await usersCollection.where("email", "==", email).limit(1).get();
 
-    // לא חושפים אם המשתמש קיים או לא
-    if (!user) {
+    // Do not leak user existence status
+    if (snapshot.empty) {
       return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
     }
 
+    const userDocRef = snapshot.docs[0].ref;
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetCode = code;
-    user.resetCodeExpires = Date.now() + 1000 * 60 * 10; // 10 דקות
-    await user.save();
+    const resetCodeHash = await bcrypt.hash(code, 10);
+    
+    // Update fields directly in Firestore
+    await userDocRef.update({
+      resetCode: null,
+      resetCodeHash,
+      resetCodeExpires: new Date(Date.now() + 1000 * 60 * 10) // 10 minutes from now
+    });
 
-    const gmailUser = process.env.GMAIL_USER || GMAIL_USER.value();
-    const gmailPass = process.env.GMAIL_PASS || GMAIL_PASS.value();
+    const gmailUser = process.env.GMAIL_USER || (typeof GMAIL_USER?.value === 'function' ? GMAIL_USER.value() : GMAIL_USER);
+    const gmailPass = process.env.GMAIL_PASS || (typeof GMAIL_PASS?.value === 'function' ? GMAIL_PASS.value() : GMAIL_PASS);
 
     if (!gmailUser || !gmailPass) {
       console.error(
@@ -232,48 +238,53 @@ router.post("/request-reset-code", async (req, res) => {
     return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
   } catch (err) {
     console.error("Reset code error:", err);
-    return res
-      .status(500)
-      .json({ error: "Server error", details: String(err) });
+    return res.status(500).json({ error: "Server error", details: String(err) });
   }
 });
 
 /**
  * POST /api/reset-password-with-code
- * ----------------------------------
- * Resets user's password using a code.
- * - Accepts email, reset code, and new password.
- * - Validates code and expiration.
- * - Hashes and updates the new password.
- * - Clears reset code and expiration.
- * - Returns success status.
  */
-router.post("/reset-password-with-code", async (req, res) => {
-  console.log(
-    "[RESET PASSWORD WITH CODE] body:",
-    JSON.stringify(req.body, null, 2)
-  );
+router.post("/reset-password-with-code", limitRequests("reset-confirm", 10, 30 * 60 * 1000), async (req, res) => {
   try {
-    const { email, code, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const code = String(req.body.code || "").trim();
+    const password = String(req.body.password || "");
 
     if (!email || !code || !password) {
       return res.status(400).json({ error: "שדות חסרים" });
     }
 
-    const user = await User.findOne({
-      email,
-      resetCode: code,
-      resetCodeExpires: { $gt: Date.now() },
-    });
+    if (!/^\d{6}$/.test(code) || password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: "קוד או סיסמה לא תקינים" });
+    }
+    const snapshot = await usersCollection.where("email", "==", email).limit(1).get();
 
-    if (!user) {
+    if (snapshot.empty) {
       return res.status(400).json({ error: "קוד לא תקין או פג תוקף" });
     }
 
-    user.passwordHash = await bcrypt.hash(password, 10);
-    user.resetCode = undefined;
-    user.resetCodeExpires = undefined;
-    await user.save();
+    const resetData = snapshot.docs[0].data();
+    const expiresAt = resetData.resetCodeExpires instanceof Date
+      ? resetData.resetCodeExpires
+      : resetData.resetCodeExpires?.toDate?.();
+    const codeMatches = resetData.resetCodeHash
+      ? await bcrypt.compare(code, resetData.resetCodeHash)
+      : resetData.resetCode === code;
+    if (!codeMatches || !expiresAt || expiresAt.getTime() <= Date.now()) {
+      return res.status(400).json({ error: "קוד לא תקין או פג תוקף" });
+    }
+
+    const userDocRef = snapshot.docs[0].ref;
+    const newPasswordHash = await bcrypt.hash(password, 12);
+
+    // Update password and clear reset tokens (using FieldValue.delete() or setting to null)
+    await userDocRef.update({
+      passwordHash: newPasswordHash,
+      resetCode: null,
+      resetCodeHash: null,
+      resetCodeExpires: null
+    });
 
     res.json({ success: true });
   } catch (err) {
@@ -284,11 +295,6 @@ router.post("/reset-password-with-code", async (req, res) => {
 
 /**
  * GET /api/protected
- * ------------------
- * Example of a protected route.
- * - Requires Authorization header with Bearer token.
- * - Verifies JWT token.
- * - Returns protected data and user payload if valid.
  */
 router.get("/protected", (req, res) => {
   console.log("[PROTECTED] headers:", JSON.stringify(req.headers, null, 2));

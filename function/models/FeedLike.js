@@ -1,41 +1,33 @@
 // =======================================================
 // Imports
 // =======================================================
-// Import mongoose for schema and model creation
-import mongoose from "mongoose";
+// Import Firestore timestamp to handle date conversions properly.
+import { Timestamp } from "@google-cloud/firestore";
 
 // =======================================================
-// FeedLike Schema Definition
+// FeedLike Model / Converter
 // =======================================================
-// Defines the structure of a FeedLike document in MongoDB.
-// - post: Reference to the FeedPost that was liked (required).
-// - user: Reference to the User who liked the post (required).
-// - timestamps: Automatically adds createdAt and updatedAt fields.
-const feedLikeSchema = new mongoose.Schema(
-  {
-    post: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "FeedPost",
-      required: true,
-    },
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
+// Outlines the structure and handles default values & timestamps
+// for FeedLikes when moving data in and out of Firestore.
+export const feedLikeConverter = {
+  toFirestore(like) {
+    return {
+      // References are stored as standard Strings (Document IDs)
+      post: like.post,
+      user: like.user,
+      createdAt: like.createdAt || new Date(), // Set creation date if new
+      updatedAt: new Date()                       // Always update modification date
+    };
   },
-  { timestamps: true }
-);
-
-// =======================================================
-// Unique Like Index
-// =======================================================
-// Ensures that each user can only like a specific post once.
-// Creates a unique compound index on (post, user).
-feedLikeSchema.index({ post: 1, user: 1 }, { unique: true });
-
-// =======================================================
-// FeedLike Model Export
-// =======================================================
-// Exports the FeedLike model for use in database operations.
-export default mongoose.model("FeedLike", feedLikeSchema);
+  fromFirestore(snapshot) {
+    const data = snapshot.data();
+    return {
+      id: snapshot.id, // Includes the like's document ID
+      post: data.post,
+      user: data.user,
+      // Converts Firestore Timestamp back to a standard JS Date object
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt
+    };
+  }
+};

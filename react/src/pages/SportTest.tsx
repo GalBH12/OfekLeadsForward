@@ -190,7 +190,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
     // Save to backend API
     try {
       const token = localStorage.getItem("token");
-      await fetch("/api/sport-tests", {
+      const response = await fetch("/api/sport-tests", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -205,6 +205,7 @@ const SportTest: React.FC<SportTestProps> = ({ gender, onSave, onClose }) => {
           passed
         })
       });
+      if (!response.ok) throw new Error(`Save failed: ${response.status}`);
     } catch (e) {
       setError("שמירת תוצאה לבסיס הנתונים נכשלה.");
     }

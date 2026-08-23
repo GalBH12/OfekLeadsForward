@@ -1,36 +1,53 @@
-import mongoose from "mongoose";
+// server/fixSlots.js
 import dotenv from "dotenv";
 dotenv.config();
-import Article from "./models/Article.js";
-import router from "./routes/auth.js";
 
-// Load MongoDB connection string from environment variables, or use default local URI
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/map-app";
+// ייבוא רכיבי ה-Firestore שלכם
+import { db, connectDB } from "./config/db.js";
+import articleModule from "./models/Article.js";
+
+// חילוץ הקונברטר בצורה בטוחה
+const articleConverter = articleModule.articleConverter || articleModule;
+const articlesCollection = db.collection("articles").withConverter(articleConverter);
 
 /**
- * Connects to MongoDB, finds all Article documents where the 'slot' field is a string "0" or "1",
- * converts the 'slot' field to a number, and saves the updated documents.
- * Finally, disconnects from MongoDB.
+ * מזהה את כל הכתבות שבהן שדה ה-slot הוא מחרוזת "0" או "1"
+ * וממיר אותן למספרים 0 או 1 באמצעות Batch.
  */
 async function fixSlots() {
-  // Establish connection to MongoDB
-  await mongoose.connect(MONGO_URI);
+  // התחברות ל-Firestore
+  await connectDB();
   
-  // Find all articles where 'slot' is the string "0" or "1"
-  const articlesWithStringSlots = await Article.find({ 
-    slot: { $in: ["0", "1"] } 
-  });
-  
-  // Iterate over each article and convert 'slot' to a number
-  for (const article of articlesWithStringSlots) {
-    const newSlot = Number(article.slot);
-    article.slot = newSlot;
-    await article.save();
+  console.log("🔍 [Migration] Fetching articles with string slots '0' or '1'...");
+
+  // שליפת מסמכים שבהם ה-slot הוא "0" או "1" (כסטרינג)
+  const snapshot = await articlesCollection.where("slot", "in", ["0", "1"]).get();
+
+  if (snapshot.empty) {
+    console.log("✅ [Migration] No articles found with string slots '0' or '1'.");
+    return;
   }
-  
-  // Disconnect from MongoDB
-  await mongoose.disconnect();
+
+  console.log(`📦 [Migration] Found ${snapshot.size} articles to update. Processing batch...`);
+
+  const batch = db.batch();
+
+  snapshot.docs.forEach((doc) => {
+    const articleData = doc.data();
+    const newSlot = Number(articleData.slot); // המרה למספר 0 או 1
+
+    batch.update(doc.ref, {
+      slot: newSlot,
+      updatedAt: new Date()
+    });
+  });
+
+  await batch.commit();
+  console.log("🎉 [Migration] Successfully converted all matching slots to numbers!");
 }
 
-// Run the fixSlots function and log any errors
-fixSlots().catch(console.error);
+// הרצה וטיפול בשגיאות
+fixSlots().catch((err) => {
+  console.error("❌ [Migration] Critical error during script execution:", err);
+  process.exit(1);
+});

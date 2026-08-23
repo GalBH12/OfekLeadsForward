@@ -1,29 +1,30 @@
 // server/routes/articles.js
 
 import express from "express";
-import mongoose from "mongoose";
+// Import the shared Firestore instance we configured
+import { db } from "../config/db.js"; 
 
-import Article from "../models/Article.js";
-import User from "../models/usershema.js";
+// Import your Firestore models/converters safely
+import articleModule from "../models/Article.js";
+import * as userModule from "../models/usershema.js"; // מייבא את כל ה-exports של המשתמשים
 import authMiddleware from "../Middleware/auth.js";
 
 const router = express.Router();
 
+// חילוץ בטוח של הקונברטרים
+const articleConverter = articleModule.articleConverter || articleModule;
+const userConverter = userModule.userConverter || userModule.default?.userConverter || userModule.default;
+
+// Helper references with converters applied
+const articlesCollection = db.collection("articles").withConverter(articleConverter);
+const usersCollection = db.collection("users").withConverter(userConverter);
+
 // ===============================
 // POST /api/articles
 // ===============================
-// Create a new article.
-// Admin:
-//   - Can create articles for global slots (0/1) or any specific slot.
-//   - If slot is 0 or 1, the article is distributed to all units (with articleGroupId).
-// Commander:
-//   - Can create articles only for their own unit slot (unitId or unitId_x).
-// Validates required fields (title, image, link).
-// Handles global article duplication for all units.
-// Returns the created article or error.
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const user = req.user;
+    const user = req.user; // Assumes middleware sets user (with userId and role)
     const { title, text, image, link, slot = 0 } = req.body;
 
     if (!title || !image || !link) {
@@ -31,52 +32,53 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 
     // Find the next global articleGroupId
-    const allArticles = await Article.find().sort({ createdAt: 1 });
+    const allArticlesSnapshot = await articlesCollection.orderBy("createdAt", "asc").get();
+    const allArticles = allArticlesSnapshot.docs.map(doc => doc.data());
+    
     const existingGroupIds = allArticles
       .map((a) => a.articleGroupId)
       .filter((id) => id && id.startsWith("article_"))
       .map((id) => parseInt(id.replace("article_", ""), 10))
       .filter((num) => !isNaN(num));
 
-    const nextIndex =
-      existingGroupIds.length > 0 ? Math.max(...existingGroupIds) + 1 : 0;
+    const nextIndex = existingGroupIds.length > 0 ? Math.max(...existingGroupIds) + 1 : 0;
     const articleGroupId = `article_${nextIndex}`;
 
-    const slotStr = String(slot); // "0", "1", "6432", "6432_1", ...
+    const slotStr = String(slot);
     const isGlobalSlot = slotStr === "0" || slotStr === "1";
 
     if (user.role === "admin") {
-      // Save 0/1 as numbers, other slots as strings
       const normalizedSlot = isGlobalSlot ? Number(slotStr) : slot;
 
-      // Admin: create base article in the sent slot
-      const article = new Article({
+      const newArticleData = {
         title,
         text,
         image,
         link,
         slot: normalizedSlot,
         articleGroupId,
-      });
-      await article.save();
+      };
+      
+      const docRef = await articlesCollection.add(newArticleData);
+      const createdArticle = { id: docRef.id, ...newArticleData, createdAt: new Date(), updatedAt: new Date() };
 
-      // If global slot (0 or 1) – duplicate to all units
       if (isGlobalSlot) {
-        const allUsers = await User.find({
-          unitId: { $exists: true, $ne: null, $ne: "" },
-        });
-        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
+        const allUsersSnapshot = await usersCollection.get();
+        const allUsers = allUsersSnapshot.docs.map(doc => doc.data());
+        
+        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId).filter(id => id !== undefined && id !== null && id !== ""))];
 
         for (const unitId of uniqueUnits) {
           const unitSlot = slotStr === "0" ? unitId : `${unitId}_1`;
 
-          const exists = await Article.findOne({
-            articleGroupId,
-            slot: unitSlot,
-          });
+          const existsSnapshot = await articlesCollection
+            .where("articleGroupId", "==", articleGroupId)
+            .where("slot", "==", unitSlot)
+            .limit(1)
+            .get();
 
-          if (!exists) {
-            await Article.create({
+          if (existsSnapshot.empty) {
+            await articlesCollection.add({
               title,
               text,
               image,
@@ -88,39 +90,36 @@ router.post("/", authMiddleware, async (req, res) => {
         }
       }
 
-      return res.status(201).json({ success: true, article });
+      return res.status(201).json({ success: true, article: createdArticle });
     }
 
     if (user.role === "commander") {
-      // Commander: can only for their own unit slot
-      const commander = await User.findById(user.userId);
-      if (!commander || !commander.unitId) {
-        return res
-          .status(403)
-          .json({ error: "No permission - unitId not found" });
+      const commanderSnapshot = await usersCollection.doc(user.userId).get();
+      const commander = commanderSnapshot.data();
+      
+      if (!commanderSnapshot.exists || !commander || !commander.unitId) {
+        return res.status(403).json({ error: "No permission - unitId not found" });
       }
 
       const commanderUnit = String(commander.unitId);
 
-      if (
-        slotStr !== commanderUnit &&
-        !slotStr.startsWith(commanderUnit + "_")
-      ) {
-        return res
-          .status(403)
-          .json({ error: "No permission to add article to this unit" });
+      if (slotStr !== commanderUnit && !slotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: "No permission to add article to this unit" });
       }
 
-      const article = new Article({
+      const newArticleData = {
         title,
         text,
         image,
         link,
-        slot, // Save as received (usually "6432" or "6432_1")
+        slot, 
         articleGroupId,
-      });
-      await article.save();
-      return res.status(201).json({ success: true, article });
+      };
+
+      const docRef = await articlesCollection.add(newArticleData);
+      const createdArticle = { id: docRef.id, ...newArticleData, createdAt: new Date(), updatedAt: new Date() };
+      
+      return res.status(201).json({ success: true, article: createdArticle });
     }
 
     return res.status(403).json({ error: "No permission" });
@@ -133,32 +132,38 @@ router.post("/", authMiddleware, async (req, res) => {
 // ===============================
 // GET /api/articles
 // ===============================
-// Fetch articles.
-// Supports filtering by slot (?slot=...).
-// Handles both numeric and string slot values (e.g., 6432, "6432", "6432_1").
-// Returns sorted articles or error.
 router.get("/", async (req, res) => {
   try {
     const { slot } = req.query;
-    const query = {};
+    let articles = [];
 
     if (slot !== undefined) {
-      const slotStr = String(slot);      // e.g. "6432"
-      const slotNum = Number(slotStr);   // 6432 or NaN
+      const slotStr = String(slot);      
+      const slotNum = Number(slotStr);   
+
+      const articlesMap = new Map();
+
+      const snapshotStr = await articlesCollection.where("slot", "==", slotStr).get();
+      snapshotStr.docs.forEach(doc => articlesMap.set(doc.id, doc.data()));
 
       if (!Number.isNaN(slotNum)) {
-        // Search as number and string – to catch old and new records
-        query.$or = [
-          { slot: slotNum },
-          { slot: slotStr },
-        ];
-      } else {
-        // Values like "6432_1"
-        query.slot = slotStr;
+        const snapshotNum = await articlesCollection.where("slot", "==", slotNum).get();
+        snapshotNum.docs.forEach(doc => articlesMap.set(doc.id, doc.data()));
       }
+      
+      articles = Array.from(articlesMap.values());
+
+      articles.sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt) : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt) : 0;
+        return dateA - dateB;
+      });
+
+    } else {
+      const snapshot = await articlesCollection.orderBy("createdAt", "asc").get();
+      articles = snapshot.docs.map(doc => doc.data());
     }
 
-    const articles = await Article.find(query).sort({ createdAt: 1 });
     res.json(articles);
   } catch (err) {
     console.error("❌ Error fetching articles:", err);
@@ -169,93 +174,84 @@ router.get("/", async (req, res) => {
 // ===============================
 // PUT /api/articles/:id
 // ===============================
-// Update an article.
-// Admin:
-//   - If the article is in a global slot (0/1) with articleGroupId, updates all copies in all units.
-//   - Also updates the original article.
-// Commander:
-//   - Can edit only articles matching their unit slot (unitId or unitId_x).
-//   - Edits only the specific article (no distribution).
-// Validates article ID and permissions.
-// Returns the updated article or error.
 router.put("/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     const { title, text, image, link } = req.body;
     const user = req.user;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ error: "Invalid article ID" });
-    }
+    const articleDocRef = articlesCollection.doc(id);
+    const articleSnapshot = await articleDocRef.get();
+    const article = articleSnapshot.data();
 
-    const article = await Article.findById(id);
-    if (!article) {
+    if (!articleSnapshot.exists || !article) {
       return res.status(404).json({ error: "Article not found" });
     }
 
     const articleGroupId = article.articleGroupId;
     const originalSlot = article.slot;
     const originalSlotStr = String(originalSlot);
-    const isGlobalSlot =
-      originalSlotStr === "0" || originalSlotStr === "1";
+    const isGlobalSlot = originalSlotStr === "0" || originalSlotStr === "1";
 
     if (user.role === "admin") {
-      // If 0/1 (number or string) with groupId → update all unit slots
       if (isGlobalSlot && articleGroupId) {
-        const allUsers = await User.find({
-          unitId: { $exists: true, $ne: null, $ne: "" },
-        });
-        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
+        const allUsersSnapshot = await usersCollection.get();
+        const allUsers = allUsersSnapshot.docs.map(doc => doc.data());
+        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId).filter(uid => uid))];
 
         for (const unitId of uniqueUnits) {
           const unitSlot = originalSlotStr === "0" ? unitId : `${unitId}_1`;
 
-          await Article.updateMany(
-            {
-              articleGroupId,
-              slot: unitSlot,
-            },
-            { $set: { title, text, image, link } }
-          );
+          const copiesSnapshot = await articlesCollection
+            .where("articleGroupId", "==", articleGroupId)
+            .where("slot", "==", unitSlot)
+            .get();
+
+          const batch = db.batch();
+          copiesSnapshot.docs.forEach((doc) => {
+            batch.update(doc.ref, { title, text, image, link, updatedAt: new Date() });
+          });
+          await batch.commit();
         }
       }
 
-      article.title = title;
-      article.text = text;
-      article.image = image;
-      article.link = link;
-      await article.save();
+      await articleDocRef.update({
+        title,
+        text,
+        image,
+        link,
+        updatedAt: new Date()
+      });
 
-      return res.json({ success: true, article });
+      const updatedArticle = { ...article, title, text, image, link, updatedAt: new Date() };
+      return res.json({ success: true, article: updatedArticle });
     }
 
     if (user.role === "commander") {
-      const commander = await User.findById(user.userId);
-      if (!commander || !commander.unitId) {
-        return res
-          .status(403)
-          .json({ error: "No permission - unitId not found" });
+      const commanderSnapshot = await usersCollection.doc(user.userId).get();
+      const commander = commanderSnapshot.data();
+      
+      if (!commanderSnapshot.exists || !commander || !commander.unitId) {
+        return res.status(403).json({ error: "No permission - unitId not found" });
       }
 
       const articleSlotStr = String(article.slot);
       const commanderUnit = String(commander.unitId);
 
-      if (
-        articleSlotStr !== commanderUnit &&
-        !articleSlotStr.startsWith(commanderUnit + "_")
-      ) {
-        return res
-          .status(403)
-          .json({ error: "No permission to edit this article" });
+      if (articleSlotStr !== commanderUnit && !articleSlotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: "No permission to edit this article" });
       }
 
-      article.title = title;
-      article.text = text;
-      article.image = image;
-      article.link = link;
-      await article.save();
+      await articleDocRef.update({
+        title,
+        text,
+        image,
+        link,
+        updatedAt: new Date()
+      });
 
-      return res.json({ success: true, article });
+      const updatedArticle = { ...article, title, text, image, link, updatedAt: new Date() };
+      return res.json({ success: true, article: updatedArticle });
     }
 
     return res.status(403).json({ error: "No permission" });
@@ -268,49 +264,45 @@ router.put("/:id", authMiddleware, async (req, res) => {
 // ===============================
 // DELETE /api/articles/:id
 // ===============================
-// Delete an article.
-// Admin:
-//   - Deletes the original article.
-//   - If the article is global (slot 0/1 with groupId), deletes all copies from all units.
-// Commander:
-//   - Can delete only articles matching their unit slot.
-// Validates article ID and permissions.
-// Returns success message or error.
 router.delete("/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     const user = req.user;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ error: "Invalid article ID" });
-    }
+    const articleDocRef = articlesCollection.doc(id);
+    const articleSnapshot = await articleDocRef.get();
+    const article = articleSnapshot.data();
 
-    const article = await Article.findById(id);
-    if (!article) {
+    if (!articleSnapshot.exists || !article) {
       return res.status(404).json({ error: "Article not found" });
     }
 
     const articleGroupId = article.articleGroupId;
     const originalSlot = article.slot;
     const originalSlotStr = String(originalSlot);
-    const isGlobalSlot =
-      originalSlotStr === "0" || originalSlotStr === "1";
+    const isGlobalSlot = originalSlotStr === "0" || originalSlotStr === "1";
 
     if (user.role === "admin") {
-      await Article.findByIdAndDelete(id);
+      await articleDocRef.delete();
 
       if (isGlobalSlot && articleGroupId) {
-        const allUsers = await User.find({
-          unitId: { $exists: true, $ne: null, $ne: "" },
-        });
-        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId))];
+        const allUsersSnapshot = await usersCollection.get();
+        const allUsers = allUsersSnapshot.docs.map(doc => doc.data());
+        const uniqueUnits = [...new Set(allUsers.map((u) => u.unitId).filter(uid => uid))];
 
         for (const unitId of uniqueUnits) {
           const unitSlot = originalSlotStr === "0" ? unitId : `${unitId}_1`;
-          await Article.deleteMany({
-            articleGroupId,
-            slot: unitSlot,
+          
+          const copiesSnapshot = await articlesCollection
+            .where("articleGroupId", "==", articleGroupId)
+            .where("slot", "==", unitSlot)
+            .get();
+
+          const batch = db.batch();
+          copiesSnapshot.docs.forEach((doc) => {
+            batch.delete(doc.ref);
           });
+          await batch.commit();
         }
       }
 
@@ -321,26 +313,21 @@ router.delete("/:id", authMiddleware, async (req, res) => {
     }
 
     if (user.role === "commander") {
-      const commander = await User.findById(user.userId);
-      if (!commander || !commander.unitId) {
-        return res
-          .status(403)
-          .json({ error: "No permission - unitId not found" });
+      const commanderSnapshot = await usersCollection.doc(user.userId).get();
+      const commander = commanderSnapshot.data();
+      
+      if (!commanderSnapshot.exists || !commander || !commander.unitId) {
+        return res.status(403).json({ error: "No permission - unitId not found" });
       }
 
       const articleSlotStr = String(article.slot);
       const commanderUnit = String(commander.unitId);
 
-      if (
-        articleSlotStr !== commanderUnit &&
-        !articleSlotStr.startsWith(commanderUnit + "_")
-      ) {
-        return res
-          .status(403)
-          .json({ error: "No permission to delete this article" });
+      if (articleSlotStr !== commanderUnit && !articleSlotStr.startsWith(commanderUnit + "_")) {
+        return res.status(403).json({ error: "No permission to delete this article" });
       }
 
-      await Article.findByIdAndDelete(id);
+      await articleDocRef.delete();
       return res.json({
         success: true,
         message: "Article deleted successfully",

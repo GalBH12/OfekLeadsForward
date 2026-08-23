@@ -23,6 +23,7 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
   const [step, setStep] = useState<
     "register" | "login" | "motivation" | "done" | "reset" | "setNewPassword"
   >("login");
+  const [resetEmail, setResetEmail] = useState("");
 
   // Handles successful registration and determines next step based on user role
   const handleRegisterSuccess = (role: string) => {
@@ -50,7 +51,6 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
         <RegisterForm
           onGoToLogin={() => setStep("login")}
           onRegisterSuccess={handleRegisterSuccess}
-          onLoginSuccess={onLoginSuccess}
         />
       )}
 
@@ -63,18 +63,21 @@ const AuthFlow: React.FC<AuthFlowProps> = ({ onLoginSuccess }) => {
       )}
 
       {step === "motivation" && (
-        <MotivationForm onSuccess={() => setStep("login")} />
+        <MotivationForm onSuccess={onLoginSuccess} />
       )}
 
       {step === "reset" && (
         <ResetPasswordForm
           onGoToLogin={() => setStep("login")}
-          onGoToSetNewPassword={() => setStep("setNewPassword")}
+          onGoToSetNewPassword={(email) => {
+            setResetEmail(email);
+            setStep("setNewPassword");
+          }}
         />
       )}
 
       {step === "setNewPassword" && (
-        <SetNewPasswordForm onGoToLogin={() => setStep("login")} />
+        <SetNewPasswordForm initialEmail={resetEmail} onGoToLogin={() => setStep("login")} />
       )}
 
       {step === "done" && (

@@ -15,10 +15,11 @@ import "../styles/RegisterForm.css";
 // Props for the SetNewPasswordForm component
 interface SetNewPasswordFormProps {
   onGoToLogin?: () => void;
+  initialEmail?: string;
 }
 
-const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) => {
-  const [email, setEmail] = useState("");
+const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin, initialEmail = "" }) => {
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -31,8 +32,8 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
     setError("");
     setSuccess("");
     // Password length validation
-    if (password.length < 6) {
-      setError("הסיסמה חייבת להיות לפחות 6 תווים");
+    if (password.length < 8) {
+      setError("הסיסמה חייבת להיות לפחות 8 תווים");
       return;
     }
     setIsLoading(true);
@@ -87,7 +88,9 @@ const SetNewPasswordForm: React.FC<SetNewPasswordFormProps> = ({ onGoToLogin }) 
           type="text"
           placeholder="קוד איפוס"
           value={code}
-          onChange={e => setCode(e.target.value)}
+          onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          pattern="[0-9]{6}"
           required
           disabled={isLoading}
         />

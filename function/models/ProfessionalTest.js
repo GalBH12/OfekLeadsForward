@@ -1,31 +1,43 @@
 // =======================================================
 // Imports
 // =======================================================
-// Import Schema, model, and Types from mongoose for schema and model creation
-import { Schema, model, Types } from "mongoose";
+// Import Firestore timestamp to handle date conversions properly.
+import { Timestamp } from "@google-cloud/firestore";
 
 // =======================================================
-// ProfessionalTest Schema Definition
+// ProfessionalTest Model / Converter
 // =======================================================
-// Defines the structure of a ProfessionalTest document in MongoDB.
-// - userId: Reference to the User who took the test (required, indexed for fast queries).
-// - score: The raw score achieved in the test.
-// - percent: The percentage score (required).
-// - correctCount: Number of correct answers.
-// - total: Total number of questions in the test.
-// - details: Mixed type for storing additional test details (e.g., answers, breakdown).
-// - timestamps: Automatically adds createdAt and updatedAt fields.
-const ProfessionalTestSchema = new Schema({
-  userId: { type: Types.ObjectId, ref: "User", required: true, index: true },
-  score: { type: Number },
-  percent: { type: Number, required: true },
-  correctCount: { type: Number },
-  total: { type: Number },
-  details: { type: Schema.Types.Mixed },
-}, { timestamps: true });
-
-// =======================================================
-// ProfessionalTest Model Export
-// =======================================================
-// Exports the ProfessionalTest model for use in database operations.
-export default model("ProfessionalTest", ProfessionalTestSchema);
+// Outlines the structure and handles default values & timestamps
+// for ProfessionalTests when moving data in and out of Firestore.
+export const professionalTestConverter = {
+  toFirestore(test) {
+    return {
+      // Reference to User stored as a standard String ID.
+      // (Firestore automatically indexes this field by default)
+      userId: test.userId,
+      score: test.score !== undefined ? test.score : null,
+      percent: test.percent,
+      correctCount: test.correctCount !== undefined ? test.correctCount : null,
+      total: test.total !== undefined ? test.total : null,
+      // details can be any object or array (equivalent to Mongoose Mixed)
+      details: test.details !== undefined ? test.details : {},
+      createdAt: test.createdAt || new Date(), // Set creation date if new
+      updatedAt: new Date()                    // Always update modification date
+    };
+  },
+  fromFirestore(snapshot) {
+    const data = snapshot.data();
+    return {
+      id: snapshot.id, // Includes the document ID
+      userId: data.userId,
+      score: data.score,
+      percent: data.percent,
+      correctCount: data.correctCount,
+      total: data.total,
+      details: data.details,
+      // Converts Firestore Timestamp back to a standard JS Date object
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt
+    };
+  }
+};

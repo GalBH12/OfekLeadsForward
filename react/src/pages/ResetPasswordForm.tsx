@@ -13,7 +13,7 @@ import "../styles/RegisterForm.css";
 
 // Props for the ResetPasswordForm component
 interface ResetPasswordFormProps {
-  onGoToSetNewPassword?: () => void;
+  onGoToSetNewPassword?: (email: string) => void;
   onGoToLogin?: () => void;
 }
 
@@ -68,7 +68,7 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({
       setSuccess(data.message || "נשלח קוד לאיפוס סיסמה אם המשתמש קיים");
 
       setTimeout(() => {
-        if (onGoToSetNewPassword) onGoToSetNewPassword();
+        if (onGoToSetNewPassword) onGoToSetNewPassword(email.trim().toLowerCase());
       }, 1200);
     } catch {
       setError("שגיאת רשת");

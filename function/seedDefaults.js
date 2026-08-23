@@ -1,33 +1,27 @@
-import mongoose from "mongoose";
+// server/seedDefaults.js
 import dotenv from "dotenv";
 dotenv.config();
-import Article from "./models/Article.js";
-import ImportantMessage from "./models/ImportantMessage.js";
 
-// Load MongoDB connection string from environment variables, or use default local URI
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/map-app";
+// ייבוא רכיבי ה-Firestore שלכם
+import { db, connectDB } from "./config/db.js";
 
-/**
- * Inline User schema definition for seeding purposes.
- * If the User model already exists, it will be reused.
- */
-const UserSchema = new mongoose.Schema({
-  email: String,
-  username: String,
-  passwordHash: String,
-  displayName: String,
-  unitId: mongoose.Schema.Types.Mixed,
-  gender: String,
-  role: String,
-  motivationalMessage: String,
-  avatar: Buffer,
-  avatarContentType: String
-}, { timestamps: true });
+// ייבוא המודלים/קונברטרים
+import articleModule from "./models/Article.js";
+import userModule from "./models/usershema.js";
+import importantMessageModule from "./models/ImportantMessage.js";
 
-const User = mongoose.models.User || mongoose.model("User", UserSchema);
+// חילוץ בטוח של הקונברטרים (תואם למבנה ה-Firestore החדש)
+const articleConverter = articleModule.articleConverter || articleModule;
+const userConverter = userModule.userConverter || userModule;
+const importantMessageConverter = importantMessageModule.importantMessageConverter || importantMessageModule;
+
+// יצירת רפרנסים לאוספים ב-Firestore עם הקונברטרים
+const articlesCollection = db.collection("articles").withConverter(articleConverter);
+const usersCollection = db.collection("users").withConverter(userConverter);
+const importantMessagesCollection = db.collection("importantMessages").withConverter(importantMessageConverter);
 
 /**
- * Default articles to be used if no custom articles are found for a slot.
+ * כתבות ברירת מחדל
  */
 const baseArticles = [
   {
@@ -51,11 +45,7 @@ const baseArticles = [
 ];
 
 /**
- * Retrieves the most recent articles for a given slot and user role.
- * If no articles are found, returns the default base articles.
- * @param {string|number} slot - The slot identifier.
- * @param {string} userRole - The role of the user ('soldier' or 'commander').
- * @returns {Promise<Array>} - Array of articles.
+ * שליפת הכתבות הכי עדכניות עבור סלוט ותפקיד משתמש
  */
 async function getArticlesForSlot(slot, userRole = 'soldier') {
   console.log(`     🔍 Checking articles for slot ${slot} (user role: ${userRole})...`);
@@ -63,42 +53,37 @@ async function getArticlesForSlot(slot, userRole = 'soldier') {
   const unitId = String(slot).replace('_1', '');
   const isSet2 = String(slot).endsWith('_1');
   
-  // Determine which slots to check based on user role and slot set
   let slotsToCheck;
   
   if (userRole === 'commander') {
-    if (isSet2) {
-      slotsToCheck = [1];
-      console.log(`     📋 Commander Set 2: Checking only admin slot: ${slotsToCheck.join(', ')}`);
-    } else {
-      slotsToCheck = [0];
-      console.log(`     📋 Commander Set 1: Checking only admin slot: ${slotsToCheck.join(', ')}`);
-    }
+    slotsToCheck = isSet2 ? [1] : [0];
+    console.log(`     📋 Commander Set ${isSet2 ? 2 : 1}: Checking only admin slot: ${slotsToCheck.join(', ')}`);
   } else {
-    if (isSet2) {
-      slotsToCheck = [1, `${unitId}_1`];
-      console.log(`     📋 Soldier Set 2: Checking slots: ${slotsToCheck.join(', ')}`);
-    } else {
-      slotsToCheck = [0, unitId];
-      console.log(`     📋 Soldier Set 1: Checking slots: ${slotsToCheck.join(', ')}`);
-    }
+    slotsToCheck = isSet2 ? [1, `${unitId}_1`] : [0, unitId];
+    console.log(`     📋 Soldier Set ${isSet2 ? 2 : 1}: Checking slots: ${slotsToCheck.join(', ')}`);
   }
   
   let mostRecentArticles = null;
   let mostRecentDate = null;
   let mostRecentSlot = null;
 
-  // Iterate through each slot and find the most recently updated articles
   for (const checkSlot of slotsToCheck) {
-    const articles = await Article.find({ slot: checkSlot })
-      .sort({ articleGroupId: 1 })
-      .limit(3)
-      .lean();
+    const snapshot = await articlesCollection.where("slot", "==", checkSlot).get();
+
+    const articles = snapshot.docs
+      .map(doc => doc.data())
+      .sort((a, b) => {
+        const idA = String(a.articleGroupId || '');
+        const idB = String(b.articleGroupId || '');
+        return idA.localeCompare(idB);
+      })
+      .slice(0, 3);
 
     if (articles.length > 0) {
       const latestUpdate = articles.reduce((latest, article) => {
-        return article.updatedAt > latest ? article.updatedAt : latest;
-      }, articles[0].updatedAt);
+        const artDate = article.updatedAt || article.createdAt;
+        return artDate > latest ? artDate : latest;
+      }, articles[0].updatedAt || articles[0].createdAt);
       
       console.log(`     📅 Slot ${checkSlot}: ${articles.length} articles, latest update: ${latestUpdate?.toISOString().split('T')[0]}`);
 
@@ -129,14 +114,14 @@ async function getArticlesForSlot(slot, userRole = 'soldier') {
 }
 
 /**
- * Updates existing slots with the latest articles if changes are detected.
- * Compares current articles with the best available and replaces if needed.
+ * עדכון סלוטים קיימים במידה וזוהה שינוי בכותרות
  */
 async function updateExistingSlots() {
   console.log("\n🔄 Checking if existing slots need updates...");
 
-  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
-  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  const allUsersSnapshot = await usersCollection.get();
+  const allUsers = allUsersSnapshot.docs.map(doc => doc.data());
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId).filter(uid => uid))];
   
   const unitSlots = [];
   for (const unitId of uniqueUnits) {
@@ -146,15 +131,16 @@ async function updateExistingSlots() {
   let updatedCount = 0;
 
   for (const slot of unitSlots) {
-    const existingArticles = await Article.find({ slot }).lean();
+    const existingArticlesSnapshot = await articlesCollection.where("slot", "==", slot).get();
+    const existingArticles = existingArticlesSnapshot.docs.map(doc => doc.data());
     
     if (existingArticles.length === 0) {
       continue;
     }
 
-    // Find user role for the slot
     const unitId = String(slot).replace('_1', '');
-    const user = await User.findOne({ unitId });
+    const userSnapshot = await usersCollection.where("unitId", "==", unitId).limit(1).get();
+    const user = !userSnapshot.empty ? userSnapshot.docs[0].data() : null;
     const userRole = user?.role || 'soldier';
 
     const bestArticles = await getArticlesForSlot(slot, userRole);
@@ -165,25 +151,32 @@ async function updateExistingSlots() {
     });
 
     if (needsUpdate) {
-      console.log(`   🔄 Updating slot ${slot}...`);
+      console.log(`    🔄 Updating slot ${slot}...`);
       
-      await Article.deleteMany({ slot });
+      const deleteBatch = db.batch();
+      existingArticlesSnapshot.docs.forEach(doc => deleteBatch.delete(doc.ref));
+      await deleteBatch.commit();
       
+      const createBatch = db.batch();
       for (let idx = 0; idx < bestArticles.length; idx++) {
         const base = bestArticles[idx];
         const articleGroupId = base.articleGroupId || `article_${idx}`;
+        const newDocRef = articlesCollection.doc();
         
-        await Article.create({ 
+        createBatch.set(newDocRef, { 
           title: base.title,
           text: base.text,
           image: base.image,
           link: base.link,
           slot, 
-          articleGroupId 
+          articleGroupId,
+          createdAt: new Date(),
+          updatedAt: new Date()
         });
       }
+      await createBatch.commit();
       
-      console.log(`   ✅ Updated slot ${slot} with latest articles`);
+      console.log(`    ✅ Updated slot ${slot} with latest articles`);
       updatedCount++;
     }
   }
@@ -196,15 +189,13 @@ async function updateExistingSlots() {
 }
 
 /**
- * Seeds articles for a new user registration.
- * Checks for existing articles and slots, inserts new articles for new slots,
- * and ensures important messages are present.
- * @param {Object|null} newUser - The new user object, if available.
+ * יצירת סיד ראשוני בעת הרשמה של משתמש חדש
  */
 export async function seedForNewUser(newUser = null) {
   console.log("\n🌱 Running seed check for new user registration...");
 
-  const existingArticlesCount = await Article.countDocuments();
+  const allArticlesSnapshot = await articlesCollection.get();
+  const existingArticlesCount = allArticlesSnapshot.size;
   
   if (existingArticlesCount > 0) {
     console.log(`   ⚠️  Found ${existingArticlesCount} existing articles - checking for new units only`);
@@ -212,12 +203,13 @@ export async function seedForNewUser(newUser = null) {
     console.log("   ✓ No existing articles found. Will seed new articles.");
   }
 
-  const allUsers = await User.find({ unitId: { $exists: true, $ne: null, $ne: "" } });
-  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId))];
+  const allUsersSnapshot = await usersCollection.get();
+  const allUsers = allUsersSnapshot.docs.map(doc => doc.data());
+  const uniqueUnits = [...new Set(allUsers.map(u => u.unitId).filter(uid => uid))];
   
   console.log(`   Found ${uniqueUnits.length} unique units:`, uniqueUnits);
 
-  const existingSlots = await Article.distinct('slot');
+  const existingSlots = [...new Set(allArticlesSnapshot.docs.map(doc => doc.data().slot))];
   console.log(`   Existing slots:`, existingSlots);
 
   const allPotentialSlots = [
@@ -245,11 +237,15 @@ export async function seedForNewUser(newUser = null) {
     let articlesToUse = baseArticles;
     
     if (slot !== 0 && slot !== 1) {
-      // Determine user role for the new slot
       const unitId = String(slot).replace('_1', '');
-      const user = newUser || await User.findOne({ unitId });
-      const userRole = user?.role || 'soldier';
+      let user = newUser;
       
+      if (!user) {
+        const userSnapshot = await usersCollection.where("unitId", "==", unitId).limit(1).get();
+        user = !userSnapshot.empty ? userSnapshot.docs[0].data() : null;
+      }
+      
+      const userRole = user?.role || 'soldier';
       console.log(`     👤 User role: ${userRole}`);
       
       articlesToUse = await getArticlesForSlot(slot, userRole);
@@ -257,54 +253,57 @@ export async function seedForNewUser(newUser = null) {
       console.log(`     ℹ️  Using default articles for general slot ${slot}`);
     }
     
+    const insertBatch = db.batch();
     for (let idx = 0; idx < articlesToUse.length; idx++) {
       const base = articlesToUse[idx];
       const articleGroupId = base.articleGroupId || `article_${idx}`;
+      const newDocRef = articlesCollection.doc();
       
-      await Article.create({ 
+      insertBatch.set(newDocRef, { 
         title: base.title,
         text: base.text,
         image: base.image,
         link: base.link,
         slot, 
-        articleGroupId 
+        articleGroupId,
+        createdAt: new Date(),
+        updatedAt: new Date()
       });
-      console.log(`     ✓ Inserted [${articleGroupId}]:`, base.title);
+      console.log(`     ✓ Queued doc [${articleGroupId}]:`, base.title);
       insertedCount++;
     }
+    await insertBatch.commit();
   }
 
   console.log(`\n   📊 Summary: ${insertedCount} new articles inserted\n`);
   
   await updateExistingSlots();
 
-  // Ensure an important message exists
-  const currentMsg = await ImportantMessage.findOne().sort({ createdAt: -1 });
-  if (!currentMsg) {
-    await ImportantMessage.create({ message: "ברוכים הבאים — עדכון חשוב יופיע כאן." });
+  // לוודא קיום של הודעה חשובה דיפולטיבית
+  const msgSnapshot = await importantMessagesCollection.orderBy("createdAt", "desc").limit(1).get();
+  if (msgSnapshot.empty) {
+    await importantMessagesCollection.add({ 
+      message: "ברוכים הבאים — עדכון חשוב יופיע כאן.",
+      createdAt: new Date()
+    });
     console.log("   ✓ Inserted default important message\n");
   }
 }
 
 /**
- * Main seeding function.
- * Connects to MongoDB, runs the seeding logic, and disconnects.
+ * פונקציית ה-Seed הראשית
  */
 async function seed() {
-  console.log("Using MONGO_URI =", MONGO_URI);
-  await mongoose.connect(MONGO_URI);
+  console.log("Initializing Cloud Firestore connection for Seeding...");
+  await connectDB();
   
   await seedForNewUser();
-  
-  await mongoose.disconnect();
   console.log("✅ Seeding complete!");
 }
 
-/**
- * Entry point for running the seed script directly.
- * Handles errors and exits the process if seeding fails.
- */
-if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}`) {
+// נקודת כניסה להרצה ישירה מהטרמינל
+const executedFile = process.argv[1]?.replace(/\\/g, "/");
+if (executedFile && import.meta.url === `file://${executedFile}`) {
   seed().catch(err => {
     console.error("❌ Seed error:", err);
     process.exit(1);

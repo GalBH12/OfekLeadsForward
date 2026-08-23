@@ -66,7 +66,7 @@ export default function StartPage({
   // State for active page: "home" or "unitFeed"
   const [activePage, setActivePage] = useState<"home" | "unitFeed">("home");
 
-  // Loads unitId from server if not provided via props
+  // Loads unitId from server if not provided via props with Cold Start safety
   useEffect(() => {
     if (unitIdFromServer != null) return;
 
@@ -81,6 +81,14 @@ export default function StartPage({
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) return;
+
+        // הגנה מפני קבלת HTML (כמו דף הבית) במקום JSON בזמן התעוררות השרת
+        const contentType = res.headers.get("content-type");
+        if (!contentType || !contentType.includes("application/json")) {
+          console.warn("⚠️ /api/me returned non-JSON response, skipping auto-load.");
+          return;
+        }
+
         const data = await res.json();
         if (!cancelled) {
           setUserUnitId(data.unitId ?? null);
@@ -395,6 +403,11 @@ function ImportantMessageSection({
 
         const res = await fetch(url, { headers });
         if (!res.ok) return;
+
+        // הגנה מפני קבלת HTML בטעות גם בקריאה הזו
+        const contentType = res.headers.get("content-type");
+        if (!contentType || !contentType.includes("application/json")) return;
+
         const msgData = await res.json();
 
         if (cancelled) return;

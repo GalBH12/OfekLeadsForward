@@ -3,48 +3,60 @@
 // ===============================
 // Imports
 // ===============================
-// Import mongoose for MongoDB connection management
-import mongoose from "mongoose";
+// Import Firestore client from the official SDK
+import { Firestore } from "@google-cloud/firestore";
 
 // ===============================
-// Connection State
+// Connection State & Instance
 // ===============================
-// Track if a connection to MongoDB is already established
-let isConnected = false;
+// Holds the active Firestore instance once initialized
+let dbInstance = null;
 
 // ===============================
 // Main DB Connection Function
 // ===============================
-// Attempts to connect to MongoDB using the provided URI.
-// Prevents redundant connections by checking isConnected.
-// Throws an error if the URI is missing.
-// Logs connection status and errors for debugging.
-export async function connectDB(MONGO_URI) {
-  // Skip connection if already connected
-  if (isConnected) {
-    // Already connected – do not reconnect
-    return;
-  }
-
-  // Validate that a MongoDB URI was provided
-  if (!MONGO_URI) {
-    console.error("❌ [DB] MONGO_URI is missing");
-    throw new Error("MONGO_URI missing");
+// Initializes and configuration for Cloud Firestore.
+// Prevents redundant initializations by checking dbInstance.
+// Logs initialization status and handles project configuration.
+export async function connectDB(PROJECT_ID = null) {
+  // Skip initialization if already connected/initialized
+  if (dbInstance) {
+    // Already initialized – return the existing instance
+    return dbInstance;
   }
 
   try {
-    // Initiate connection to MongoDB
-    console.log("🌐 [DB] Connecting to MongoDB...");
-    await mongoose.connect(MONGO_URI, {
-      serverSelectionTimeoutMS: 10000, // Abort after 10 seconds if unable to connect
-    });
+    console.log("🌐 [DB] Connecting to Cloud Firestore...");
 
-    // Update connection state and log success
-    isConnected = true;
-    console.log("✅ [DB] Connected:", mongoose.connection.name);
+    // Configuration object
+    const config = {};
+    
+    // If running locally, you might pass a specific Google Project ID.
+    // If running on Cloud Run / App Engine, Firestore auto-detects credentials.
+    if (PROJECT_ID) {
+      config.projectId = PROJECT_ID;
+    }
+
+    // Initialize the Firestore instance
+    dbInstance = new Firestore(config);
+
+    // Verify connection by making a lightweight request (metadata check)
+    // In Firestore, there is no explicit "connect" function, so we trigger a quick ping.
+    await dbInstance.listCollections();
+
+    console.log("✅ [DB] Connected successfully to Firestore");
+    return dbInstance;
+
   } catch (err) {
-    // Log and propagate connection errors
-    console.error("❌ [DB] Connection error:", err.message);
-    throw err; // Important: Do not call process.exit() in Cloud Run environments
+    // Log and propagate initialization/connection errors
+    console.error("❌ [DB] Firestore connection error:", err.message);
+    dbInstance = null; // Reset instance state on failure
+    throw err;         // Important: Do not call process.exit() in Cloud Run environments
   }
 }
+
+// ===============================
+// Export Database Getter
+// ===============================
+// Allows other files to import 'db' directly to execute queries
+export const db = dbInstance || new Firestore();

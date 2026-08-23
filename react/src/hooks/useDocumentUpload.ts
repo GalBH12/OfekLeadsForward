@@ -30,34 +30,25 @@ export default function useDocumentUpload() {
     setUploading((prev) => ({ ...prev, [type]: true }));
 
     try {
-      // Converts the file to a base64 data URL
-      const fileBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string); // data:application/pdf;base64,XXXX
-        reader.onerror = () => reject(reader.error || new Error("Failed to read file"));
-        reader.readAsDataURL(file);
-      });
-
       const token = localStorage.getItem("token");
+      const formData = new FormData();
+      formData.append("file", file, filename);
+      formData.append("type", type);
 
-      // Sends the base64 file to the API endpoint for document upload
-      const res = await fetch(`/api/soldier/${soldierId}/upload-base64/${type}`, {
+      const res = await fetch(`/api/soldier/${soldierId}/documents`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({
-          fileBase64,
-          filename,
-          contentType: file.type || "application/pdf",
-        }),
+        body: formData,
       });
 
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         console.error("Upload failed:", res.status, text);
-        throw new Error(`Upload failed: ${res.status}`);
+        let message = `Upload failed: ${res.status}`;
+        try { message = JSON.parse(text)?.error || message; } catch {}
+        throw new Error(message);
       }
 
       const data = await res.json();

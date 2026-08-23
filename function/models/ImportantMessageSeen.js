@@ -1,24 +1,32 @@
 // =======================================================
 // Imports
 // =======================================================
-// Import Schema, model, and Types from mongoose for schema and model creation
-import { Schema, model, Types } from "mongoose";
+// Import Firestore timestamp to handle date conversions properly.
+import { Timestamp } from "@google-cloud/firestore";
 
 // =======================================================
-// ImportantMessageSeen Schema Definition
+// ImportantMessageSeen Model / Converter
 // =======================================================
-// Defines the structure of an ImportantMessageSeen document in MongoDB.
-// - userId: Reference to the User who saw the message (required).
-// - messageId: Reference to the ImportantMessage that was seen (required).
-// - seenAt: Timestamp of when the message was seen (defaults to current date/time).
-const ImportantMessageSeenSchema = new Schema({
-  userId: { type: Types.ObjectId, ref: "User", required: true },
-  messageId: { type: Types.ObjectId, ref: "ImportantMessage", required: true },
-  seenAt: { type: Date, default: Date.now }
-});
-
-// =======================================================
-// ImportantMessageSeen Model Export
-// =======================================================
-// Exports the ImportantMessageSeen model for use in database operations.
-export default model("ImportantMessageSeen", ImportantMessageSeenSchema);
+// Outlines the structure and handles default values & timestamps
+// for ImportantMessageSeen when moving data in and out of Firestore.
+export const importantMessageSeenConverter = {
+  toFirestore(seenRecord) {
+    return {
+      // References are stored as standard Strings (Document IDs)
+      userId: seenRecord.userId,
+      messageId: seenRecord.messageId,
+      // Emulates Mongoose 'default: Date.now'
+      seenAt: seenRecord.seenAt || new Date()
+    };
+  },
+  fromFirestore(snapshot) {
+    const data = snapshot.data();
+    return {
+      id: snapshot.id, // Includes the document ID
+      userId: data.userId,
+      messageId: data.messageId,
+      // Converts Firestore Timestamp back to a standard JS Date object
+      seenAt: data.seenAt instanceof Timestamp ? data.seenAt.toDate() : data.seenAt
+    };
+  }
+};

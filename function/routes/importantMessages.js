@@ -1,45 +1,36 @@
 // server/routes/importantMessages.js
 import express from "express";
 
-import ImportantMessage from "../models/ImportantMessage.js";
-import ImportantMessageSeen from "../models/ImportantMessageSeen.js";
+// Import the shared Firestore instance
+import { db } from "../config/db.js";
+
+// Import Firestore converters
+import { importantMessageConverter } from "../models/ImportantMessage.js"
+import { importantMessageSeenConverter } from "../models/ImportantMessageSeen.js";
 import authMiddleware from "../Middleware/auth.js";
 
 const router = express.Router();
 
-/**
- * Important Messages Routes
- * ------------------------
- * This file provides API endpoints for managing important messages in the system.
- * Features include:
- * - Retrieving the latest important message (with optional image).
- * - Creating new important messages (with optional image, pin status, and unit assignment).
- * - Tracking which users have seen which messages.
- * - Retrieving unseen messages for a user.
- *
- * Role-based access:
- * - Only admins and commanders can create important messages.
- * - All authenticated users can view and mark messages as seen.
- *
- * Dependencies:
- * - express: For routing and handling HTTP requests.
- * - ImportantMessage: Mongoose model for storing important messages.
- * - ImportantMessageSeen: Mongoose model for tracking message views per user.
- * - authMiddleware: Middleware for authenticating requests using JWT.
- */
+// Reference to collections with converters applied
+const messagesCollection = db.collection("importantMessages").withConverter(importantMessageConverter);
+const seenCollection = db.collection("importantMessagesSeen").withConverter(importantMessageSeenConverter);
 
 /**
  * GET /api/important-message
  * -------------------------
- * Returns the latest important message, including its text, image (if available), button text,
- * pin status, and pin expiration date.
- * The image is returned as a data URL if present.
  */
-router.get("/important-message", async (req, res) => {
+router.get("/important-message", authMiddleware, async (req, res) => {
   try {
-    const doc = await ImportantMessage.findOne().sort({ createdAt: -1 });
+    const snapshot = await messagesCollection.orderBy("createdAt", "desc").get();
+    const visibleDoc = snapshot.docs.find((item) => {
+      const unitId = item.data().unitId;
+      return !unitId || req.user.role === "admin" || String(unitId) === String(req.user.unitId || "");
+    });
+    const doc = visibleDoc ? visibleDoc.data() : null;
+    const docId = visibleDoc?.id || null;
 
     let imageUrl = null;
+    // importantMessageConverter parsed Bytes back to Node Buffer, so we can use it directly
     if (doc && doc.image && doc.image.data) {
       let buf = null;
 
@@ -52,9 +43,7 @@ router.get("/important-message", async (req, res) => {
       }
 
       if (buf) {
-        imageUrl = `data:${doc.image.contentType || "image/png"};base64,${buf.toString(
-          "base64"
-        )}`;
+        imageUrl = `data:${doc.image.contentType || "image/png"};base64,${buf.toString("base64")}`;
       }
     }
 
@@ -62,7 +51,7 @@ router.get("/important-message", async (req, res) => {
       message: doc ? doc.message : "",
       image: imageUrl,
       imageButtonText: doc ? doc.imageButtonText || "צפה בתמונה" : "צפה בתמונה",
-      _id: doc ? doc._id : null,
+      _id: docId, // Return the Firestore document string ID
       pinActive: doc ? !!doc.pinActive : false,
       pinUntil: doc ? doc.pinUntil || null : null,
     });
@@ -77,10 +66,7 @@ router.get("/important-message", async (req, res) => {
 });
 
 /**
- * isAdmin
- * -------
- * Middleware to allow only admin users to proceed.
- * Returns 403 Unauthorized for non-admins.
+ * isAdmin Middlewares
  */
 function isAdmin(req, res, next) {
   console.log("isAdmin req.user:", req.user);
@@ -88,12 +74,6 @@ function isAdmin(req, res, next) {
   return res.status(403).json({ error: "Unauthorized" });
 }
 
-/**
- * isAdminOrCommander
- * ------------------
- * Middleware to allow only admins or commanders (with unitId) to proceed.
- * Returns 403 Unauthorized for other roles.
- */
 function isAdminOrCommander(req, res, next) {
   console.log("isAdminOrCommander req.user:", req.user);
   if (req.user?.role === "admin") return next();
@@ -104,18 +84,6 @@ function isAdminOrCommander(req, res, next) {
 /**
  * POST /api/important-message
  * --------------------------
- * Creates a new important message.
- * Only accessible by admins or commanders.
- * Accepts JSON body with:
- * - message: string (required)
- * - imageButtonText: string (optional, default "צפה בתמונה")
- * - pinActive: boolean (optional)
- * - pinUntil: string (optional, date)
- * - imageBase64: string (optional, image as base64 or data URL)
- * - imageType: string (optional, MIME type)
- * If imageBase64 is provided, stores the image as a buffer.
- * If created by a commander, assigns the message to their unit.
- * Returns the created message and image URL.
  */
 router.post(
   "/important-message",
@@ -158,13 +126,13 @@ router.post(
         unitId = req.user.unitId;
       }
 
-      const newMsg = new ImportantMessage({
+      const newMsgData = {
         message,
         imageButtonText,
         pinActive,
         pinUntil: pinUntilDate,
         unitId,
-      });
+      };
 
       if (imageBase64 && typeof imageBase64 === "string") {
         const commaIdx = imageBase64.indexOf(",");
@@ -172,7 +140,7 @@ router.post(
         let contentType = imageType || "image/png";
 
         if (imageBase64.startsWith("data:") && commaIdx !== -1) {
-          const header = imageBase64.slice(0, commaIdx); // data:image/png;base64
+          const header = imageBase64.slice(0, commaIdx);
           const match = header.match(/^data:(.*?);base64$/i);
           if (match && match[1]) {
             contentType = match[1];
@@ -182,27 +150,22 @@ router.post(
 
         const buf = Buffer.from(pureBase64, "base64");
 
-        newMsg.image = {
-          data: buf,
+        newMsgData.image = {
+          data: buf, // Set as standard Node Buffer, converter handles the transition to Bytes
           contentType,
         };
       }
 
-      await newMsg.save();
-
+      const docRef = await messagesCollection.add(newMsgData);
+      
       let imageUrl = null;
-      if (newMsg.image && newMsg.image.data) {
-        const buf = Buffer.isBuffer(newMsg.image.data)
-          ? newMsg.image.data
-          : Buffer.from(newMsg.image.data);
-        imageUrl = `data:${newMsg.image.contentType || "image/png"};base64,${buf.toString(
-          "base64"
-        )}`;
+      if (newMsgData.image && newMsgData.image.data) {
+        imageUrl = `data:${newMsgData.image.contentType || "image/png"};base64,${newMsgData.image.data.toString("base64")}`;
       }
 
       res.json({
         success: true,
-        message: newMsg,
+        message: { id: docRef.id, ...newMsgData },
         image: imageUrl,
       });
     } catch (err) {
@@ -215,21 +178,24 @@ router.post(
 /**
  * GET /api/important-message/unseen
  * ---------------------------------
- * Returns all important messages that the authenticated user has not yet seen.
- * Each message includes its text, image (if available), button text, creation date, pin status, and pin expiration.
  */
 router.get("/important-message/unseen", authMiddleware, async (req, res) => {
   console.log("GET /api/important-message/unseen req.user:", req.user);
   try {
     const userId = req.user.userId;
 
-    const allMsgs = await ImportantMessage.find().sort({ createdAt: -1 });
-    const seenMsgs = await ImportantMessageSeen.find({ userId });
-    const seenIds = seenMsgs.map((s) => s.messageId.toString());
+    // Fetch all messages and all seen records for this user
+    const allMsgsSnapshot = await messagesCollection.orderBy("createdAt", "desc").get();
+    const seenMsgsSnapshot = await seenCollection.where("userId", "==", userId).get();
+    
+    const allMsgs = allMsgsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const seenIds = seenMsgsSnapshot.docs.map(doc => doc.data().messageId.toString());
 
-    const unseen = allMsgs.filter(
-      (msg) => !seenIds.includes(msg._id.toString())
-    );
+    // Filter unseen messages
+    const unseen = allMsgs.filter((msg) => {
+      const visibleToUser = !msg.unitId || req.user.role === "admin" || String(msg.unitId) === String(req.user.unitId || "");
+      return visibleToUser && !seenIds.includes(msg.id.toString());
+    });
 
     const unseenWithImages = unseen.map((m) => {
       let imageUrl = null;
@@ -246,14 +212,12 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
         }
 
         if (buf) {
-          imageUrl = `data:${m.image.contentType || "image/png"};base64,${buf.toString(
-            "base64"
-          )}`;
+          imageUrl = `data:${m.image.contentType || "image/png"};base64,${buf.toString("base64")}`;
         }
       }
 
       return {
-        _id: m._id,
+        _id: m.id,
         message: m.message,
         image: imageUrl,
         imageButtonText: m.imageButtonText || "צפה בתמונה",
@@ -273,11 +237,6 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
 /**
  * POST /api/important-message/seen
  * --------------------------------
- * Marks a specific important message as seen by the authenticated user.
- * Accepts JSON body with:
- * - messageId: string (required)
- * If the message has not been marked as seen before, creates a new record.
- * Returns success status.
  */
 router.post("/important-message/seen", authMiddleware, async (req, res) => {
   console.log("POST /api/important-message/seen req.user:", req.user);
@@ -289,11 +248,16 @@ router.post("/important-message/seen", authMiddleware, async (req, res) => {
       return res.status(400).json({ error: "Missing messageId" });
     }
 
-    let doc = await ImportantMessageSeen.findOne({ userId, messageId });
-    if (!doc) {
-      doc = new ImportantMessageSeen({ userId, messageId });
-      await doc.save();
-    }
+    // Compound ID to prevent duplication efficiently
+    const uniqueSeenId = `${userId}_${messageId}`;
+    const seenDocRef = seenCollection.doc(uniqueSeenId);
+
+    // Using .set() with no fields changes or merge: true to avoid breaking historical logs
+    await seenDocRef.set({
+      userId,
+      messageId,
+      seenAt: new Date()
+    }, { merge: true });
 
     res.json({ success: true });
   } catch (err) {

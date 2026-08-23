@@ -19,13 +19,11 @@ import "../styles/RegisterForm.css";
 interface RegisterFormProps {
   onGoToLogin: () => void;
   onRegisterSuccess: (role: string) => void;
-  onLoginSuccess?: () => void;
 }
 
 const RegisterForm: React.FC<RegisterFormProps> = ({
   onGoToLogin,
   onRegisterSuccess,
-  onLoginSuccess,
 }) => {
   // State for form fields
   const [form, setForm] = useState({
@@ -35,7 +33,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
     displayName: "",
     unitId: "",
     gender: "",
-    role: "",
+    role: "soldier",
   });
 
   // State for error message
@@ -78,8 +76,8 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
       setError("אימייל לא תקין");
       return;
     }
-    if (form.password.length < 6) {
-      setError("הסיסמה חייבת להיות לפחות 6 תווים");
+    if (form.password.length < 8) {
+      setError("הסיסמה חייבת להיות לפחות 8 תווים");
       return;
     }
     if (!form.username) {
@@ -116,11 +114,6 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
       }
 
       setSuccess("נרשמת בהצלחה!");
-
-      // Calls login success callback if provided
-      if (onLoginSuccess) {
-        onLoginSuccess();
-      }
 
       // Passes user role to parent on registration success
       setTimeout(() => onRegisterSuccess(data?.user?.role || ""), 1200);
@@ -262,34 +255,6 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
               disabled={isLoading}
             />
             נקבה
-          </label>
-        </div>
-
-        {/* Role selection */}
-        <div className="register-form-radio-group">
-          <label className="register-form-label">תפקיד:</label>
-          <label>
-            <input
-              type="radio"
-              name="role"
-              value="commander"
-              checked={form.role === "commander"}
-              onChange={handleChange}
-              required
-              disabled={isLoading}
-            />
-            מפקד/ת
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="role"
-              value="soldier"
-              checked={form.role === "soldier"}
-              onChange={handleChange}
-              disabled={isLoading}
-            />
-            חייל/ת
           </label>
         </div>
 

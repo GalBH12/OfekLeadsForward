@@ -1,34 +1,46 @@
-// =======================================================
-// Imports
-// =======================================================
-// Import mongoose for schema and model creation
-import mongoose from "mongoose";
+// server/models/Article.js
 
-// =======================================================
-// Article Schema Definition
-// =======================================================
-// Defines the structure of an Article document in MongoDB.
-// - title: The article's title (required).
-// - text: The main content of the article.
-// - image: Optional image URL or base64 string.
-// - link: Optional external link related to the article.
-// - slot: Flexible field (number or string) for ordering or grouping.
-// - articleGroupId: Optional group identifier for categorizing articles.
-// - timestamps: Automatically adds createdAt and updatedAt fields.
-const articleSchema = new mongoose.Schema(
-  {
-    title: { type: String, required: true },
-    text: { type: String },
-    image: { type: String },
-    link: { type: String },
-    slot: { type: mongoose.Schema.Types.Mixed, default: 0 },  // Mixed = can be number or string
-    articleGroupId: { type: String }
+/**
+ * Firestore Data Converter עבור קולקציית Articles.
+ * המטרה שלו היא להחליף את המנגנון של Mongoose (timestamps/id)
+ * ולהבטיח שכל מסמך שנשלף מ-Firestore יגיע כאובייקט JavaScript נקי ותואם.
+ */
+export const articleConverter = {
+  // פונקציה שמופעלת כשמנסים לשמור מידע לתוך Firestore
+  toFirestore: (article) => {
+    return {
+      title: article.title,
+      text: article.text || "",
+      image: article.image || "",
+      link: article.link || "",
+      slot: article.slot !== undefined ? article.slot : 0,
+      articleGroupId: article.articleGroupId || null,
+      createdAt: article.createdAt || new Date(),
+      updatedAt: article.updatedAt || new Date()
+    };
   },
-  { timestamps: true }
-);
+  
+  // פונקציה שמופעלת כששולפים מידע מ-Firestore
+  fromFirestore: (snapshot, options) => {
+    const data = snapshot.data(options);
+    
+    // Firestore שומר תאריכים כ-Timestamps מיוחדים, אנחנו ממירים אותם ל-Date רגיל של JS
+    const createdAt = data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt;
+    const updatedAt = data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt;
 
-// =======================================================
-// Article Model Export
-// =======================================================
-// Exports the Article model for use in database operations.
-export default mongoose.model("Article", articleSchema);
+    return {
+      id: snapshot.id, // מחלץ את ה-ID הייחודי של המסמך מ-Firestore
+      title: data.title,
+      text: data.text,
+      image: data.image,
+      link: data.link,
+      slot: data.slot,
+      articleGroupId: data.articleGroupId,
+      createdAt: createdAt || null,
+      updatedAt: updatedAt || null
+    };
+  }
+};
+
+// ייצוא ברירת מחדל (Default Export) למקרה שחלק מהקבצים מייבאים את זה כ-Module שלם
+export default articleConverter;

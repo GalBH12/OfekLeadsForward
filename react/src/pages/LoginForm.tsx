@@ -66,15 +66,19 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
         credentials: "include"
       });
 
+      // הגנה מפני קבלת קובץ HTML מה-Hosting בזמן שהבקאנד מתעורר (Cold Start)
+      const contentType = res.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        setError("השרת מתעורר כעת, אנא נסה ללחוץ שוב על כפתור הכניסה בעוד מספר שניות");
+        return;
+      }
+
       if (!res.ok) {
         let errorMsg = "שגיאה בהתחברות";
-        const contentType = res.headers.get("content-type");
-        if (contentType && contentType.includes("application/json")) {
-          try {
-            const data = await res.json();
-            errorMsg = data.message || data.error || errorMsg;
-          } catch {}
-        }
+        try {
+          const data = await res.json();
+          errorMsg = data.message || data.error || errorMsg;
+        } catch {}
         setError(errorMsg);
         return;
       }
@@ -88,6 +92,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLoginSuccess, onForgotPassword,
 
       // Stores the authentication token in localStorage
       localStorage.setItem("token", data.token);
+      if (data.user) localStorage.setItem("user", JSON.stringify(data.user));
       setSuccess("התחברת בהצלחה!");
 
       // Calls the parent callback on successful login

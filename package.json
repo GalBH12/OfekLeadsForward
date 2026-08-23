@@ -1,5 +1,7 @@
 {
   "dependencies": {
+    "@google-cloud/functions-framework": "^5.0.5",
+    "@google-cloud/resource-manager": "^6.3.0",
     "@types/yup": "^0.29.14",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",

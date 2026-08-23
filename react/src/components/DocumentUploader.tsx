@@ -139,7 +139,9 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     if (!confirm("האם אתה בטוח שברצונך למחוק קובץ זה?")) return;
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${soldierId}/documents/${type}/${index}`, {
+      const documentId = (type === "hod" ? hodDocs : interviewDocs)[index]?.id;
+      if (!documentId) throw new Error("Missing document ID");
+      const res = await fetch(`/api/soldier/${soldierId}/documents/${type}/${documentId}`, {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
@@ -167,7 +169,10 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     setSavingName(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${soldierId}/documents/${editingIndex.type}/${editingIndex.index}`, {
+      const list = editingIndex.type === "hod" ? hodDocs : interviewDocs;
+      const documentId = list[editingIndex.index]?.id;
+      if (!documentId) throw new Error("Missing document ID");
+      const res = await fetch(`/api/soldier/${soldierId}/documents/${editingIndex.type}/${documentId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -194,7 +199,9 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
     setSavingInterviewNote(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`/api/soldier/${soldierId}/interview-note/${index}`, {
+      const documentId = interviewDocs[index]?.id;
+      if (!documentId) throw new Error("Missing document ID");
+      const res = await fetch(`/api/soldier/${soldierId}/interview-note/${documentId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

@@ -1,11 +1,15 @@
 // server/utils/permissions.js
-import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../config/jwt.js";
-import User from "../models/usershema.js";
+import { verifyToken as verifyJwtToken } from "../config/jwt.js";
+
+// Import the shared Firestore instance and user converter
+import { db } from "../config/db.js";
+import { userConverter } from "../models/usershema.js";
+
+const usersCollection = db.collection("users").withConverter(userConverter);
 
 export const verifyToken = (token) => {
   try {
-    return jwt.verify(token, JWT_SECRET);
+    return verifyJwtToken(token);
   } catch {
     return null;
   }
@@ -28,10 +32,17 @@ export const canManageOrViewDocs = async (requester, targetUserId) => {
   if (isOwner || isAdminUser) return true;
 
   if (isCommander) {
-    const commander = await User.findById(requester.userId).lean();
-    const soldier = await User.findById(targetUserId).lean();
-    if (commander && soldier && commander.unitId && commander.unitId === soldier.unitId) {
-      return true;
+    // Firestore lookups using the applied converter
+    const commanderSnapshot = await usersCollection.doc(requester.userId).get();
+    const soldierSnapshot = await usersCollection.doc(targetUserId).get();
+
+    if (commanderSnapshot.exists && soldierSnapshot.exists) {
+      const commander = commanderSnapshot.data();
+      const soldier = soldierSnapshot.data();
+
+      if (commander.unitId && commander.unitId === soldier.unitId) {
+        return true;
+      }
     }
   }
 

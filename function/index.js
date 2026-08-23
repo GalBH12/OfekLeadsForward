@@ -1,11 +1,22 @@
-// index.js – Firebase Functions v2 + Express API
+// index.js – Firebase Functions v2 + Express API (Firestore Version)
 
 import express from "express";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
+import { onRequest } from "firebase-functions/v2/https";
 
+// Configurations & Database Initialization
 import { connectDB } from "./config/db.js";
+import {
+  JWT_SECRET,
+  GMAIL_USER,
+  GMAIL_PASS,
+  FRONTEND_ORIGIN,
+  FRONTEND_ORIGIN_2,
+} from "./config/params.js";
+
+// Routes Import
 import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/users.js";
 import importantMessageRoutes from "./routes/importantMessages.js";
@@ -16,60 +27,42 @@ import questionBank from "./routes/questionBank.js";
 import bookletsRoutes from "./routes/booklets.js";
 import checklistRoutes from "./routes/checklist.js";
 import sportTestsRouter from "./routes/sportTests.js";
-import startsRouter from "./routes/solidersstats.js";
+import statsRouter from "./routes/solidersstats.js"; // Fixed typo name
 import Feed from "./routes/feed.js";
-
-import { onRequest } from "firebase-functions/v2/https";
-import {
-  MONGO_URI,
-  JWT_SECRET,
-  GMAIL_USER,
-  GMAIL_PASS,
-  FRONTEND_ORIGIN,
-  FRONTEND_ORIGIN_2,
-} from "./config/params.js";
 
 /**
  * =====================================================
  * Express Application Initialization
  * =====================================================
- * The Express app is created once and reused for all requests.
  */
 const app = express();
 
 /**
  * =====================================================
- * Body Parsers Configuration
+ * Body Parsers & Static Files Configuration
  * =====================================================
- * Supports JSON and URL-encoded form data with increased size limits.
  */
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-
-// static files אם צריך
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 app.use(express.static(path.join(process.cwd(), "public")));
 
 /**
  * =====================================================
- * CORS Middleware Configuration
+ * Dynamic CORS Middleware Configuration
  * =====================================================
- * Dynamically computes allowed origins from environment parameters.
- * Allows requests without an Origin header (e.g., Postman, curl).
- * Restricts requests to specified origins and exposes selected headers.
  */
 const corsMiddleware = cors({
   origin: (origin, callback) => {
+    // Dynamically evaluated at request time to ensure Firebase params are ready
     const allowedOrigins = [
       FRONTEND_ORIGIN.value(),
       FRONTEND_ORIGIN_2.value(),
     ].filter(Boolean);
 
-    // מאפשר גם בקשות בלי Origin (Postman, curl)
+    // Allows requests without an Origin header (like Postman, mobile clients, or server-to-server)
     if (!origin) return callback(null, true);
 
     if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
@@ -88,26 +81,31 @@ app.use(corsMiddleware);
 
 /**
  * =====================================================
- * Database Connection Management
+ * Database Connection Management (Express Middleware)
  * =====================================================
- * Ensures a single connection to MongoDB is established and reused.
  */
 let dbReady = null;
-async function ensureDB() {
-  if (!dbReady) {
-    const mongoUri = MONGO_URI.value();
-    console.log("🗄️ Connecting to Mongo via Secret (MONGO_URI)...");
-    dbReady = connectDB(mongoUri);
+async function ensureDBMiddleware(req, res, next) {
+  try {
+    if (!dbReady) {
+      console.log("🌐 Initializing Cloud Firestore Client Instance...");
+      dbReady = connectDB(process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT);
+    }
+    await dbReady;
+    next();
+  } catch (error) {
+    console.error("❌ Firestore initialization failed:", error);
+    res.status(500).json({ error: "Database initialization error" });
   }
-  return dbReady;
 }
+
+// Ensure database connection is ready for all subsequent API requests
+app.use(ensureDBMiddleware);
 
 /**
  * =====================================================
  * Safe Router Mounting Utility
  * =====================================================
- * Mounts routers only if the handler is a valid function.
- * Logs success or error for each router.
  */
 function safeUse(pathPrefix, handler, name) {
   if (typeof handler === "function") {
@@ -122,54 +120,48 @@ function safeUse(pathPrefix, handler, name) {
  * =====================================================
  * API Routes Registration
  * =====================================================
- * Registers all route handlers to the Express app.
  */
 safeUse("/api", authRoutes, "authRoutes");
+// Must be mounted before userRoutes because both expose /soldier/:id/documents.
+safeUse("/api", documentRoutes, "documentRoutes");
 safeUse("/api", userRoutes, "userRoutes");
 safeUse("/api", importantMessageRoutes, "importantMessageRoutes");
 safeUse("/api/articles", articleRoutes, "articleRoutes");
-safeUse("/api", documentRoutes, "documentRoutes");
 safeUse("/api", testsRoutes, "testsRoutes");
 safeUse("/api", questionBank, "questionBank");
 safeUse("/api", bookletsRoutes, "bookletsRoutes");
 safeUse("/api", checklistRoutes, "checklistRoutes");
 safeUse("/api/feed", Feed, "feedRoutes");
-app.use("/api/sport-tests", sportTestsRouter);
-app.use("/api/stats", startsRouter);
+
+// Upgraded to safeUse for structural consistency and debugging insight
+safeUse("/api/sport-tests", sportTestsRouter, "sportTestsRouter");
+safeUse("/api/stats", statsRouter, "statsRouter");
 
 /**
  * =====================================================
  * API Health Check Endpoint
  * =====================================================
- * Provides a simple endpoint to verify the API is running.
  */
 app.get("/", (req, res) => {
-  res.json({ message: "API is running" });
+  res.json({ message: "API is running flawlessly" });
 });
 
 /**
  * =====================================================
  * Firebase Function Wrapper
  * =====================================================
- * Wraps the Express app as a Firebase HTTPS function.
- * Loads secrets, logs their status, ensures DB connection, and handles requests.
  */
 export const api = onRequest(
   {
-    secrets: [MONGO_URI, JWT_SECRET, GMAIL_USER, GMAIL_PASS],
+    secrets: [JWT_SECRET, GMAIL_USER, GMAIL_PASS],
   },
   async (req, res) => {
-    const currentOrigins = [
-      FRONTEND_ORIGIN.value(),
-      FRONTEND_ORIGIN_2.value(),
-    ].filter(Boolean);
-
+    // Logs useful environment data upon container startup/warm requests
     console.log("📦 JWT_SECRET loaded:", !!JWT_SECRET.value());
-    console.log("🌐 Allowed origins (runtime):", currentOrigins);
     console.log("📧 GMAIL_USER loaded:", !!GMAIL_USER.value());
     console.log("🔑 GMAIL_PASS loaded:", !!GMAIL_PASS.value());
-
-    await ensureDB();
-    app(req, res);
+    
+    // Express takes the wheel (Database check runs inside the middleware chain)
+    return app(req, res);
   }
 );

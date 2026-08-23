@@ -1,297 +1,174 @@
-// routes/feed.js
+// server/routes/feed.js
 import express from "express";
+import { FieldValue } from "@google-cloud/firestore";
 import authMiddleware from "../Middleware/auth.js";
-import FeedPost from "../models/FeedPost.js";
-import FeedComment from "../models/FeedComment.js";
-import FeedLike from "../models/FeedLike.js";
+
+// ייבוא בסיס הנתונים וקונברטר המשתמשים שכבר יש לנו
+import { db } from "../config/db.js";
+import { userConverter } from "../models/usershema.js";
 
 const router = express.Router();
 
-/**
- * Feed Routes
- * -----------
- * This file provides API endpoints for managing the social feed, including posts, comments, and likes.
- * The feed supports role-based access:
- * - Admins: Can view, like, and comment on all posts.
- * - Commanders: Can view, like, and comment on posts from their unit.
- * - Soldiers: Can view and create their own posts, but cannot like or comment on others' posts.
- * 
- * Dependencies:
- * - express: For routing and handling HTTP requests.
- * - authMiddleware: Middleware for authenticating requests using JWT.
- * - FeedPost: Mongoose model for feed posts.
- * - FeedComment: Mongoose model for post comments.
- * - FeedLike: Mongoose model for post likes.
- */
-
-/**
- * canReadPost
- * -----------
- * Determines if a user can read a specific post based on their role and unit.
- * - Admin: Can read all posts.
- * - Commander: Can read posts from their unit.
- * - Soldier: Can read only their own posts.
- */
-function canReadPost(user, post) {
-  const userId = String(user._id);
-  const postAuthorId = String(post.author);
-  const userUnitId = String(user.unitId);
-  const postUnitId = String(post.unitId);
-
-  if (user.role === "admin") return true;
-  if (user.role === "commander") {
-    return postUnitId === userUnitId;
-  }
-
-  // soldier – רק פוסטים של עצמו
-  return postAuthorId === userId;
-}
+// רפרנסים לקולקשנז ב-Firestore
+const postsCollection = db.collection("feedPosts"); // או "posts" בהתאם לשם האוסף שלכם ב-DB
+const usersCollection = db.collection("users").withConverter(userConverter);
+const likesCollection = db.collection("feedLikes");
+const commentsCollection = db.collection("feedComments");
 
 /**
  * GET /api/feed/posts
  * -------------------
- * Returns posts visible to the authenticated user based on their role:
- * - Admin: All posts.
- * - Commander: Posts from their unit.
- * - Soldier: Only their own posts.
+ * שולף את הפוסטים של הפיד. 
+ * אם רוצים להגביל לפי יחידת החייל, שולפים וממיינים בשרת כדי למנוע קריסות אינדקסים.
  */
 router.get("/posts", authMiddleware, async (req, res) => {
   try {
-    const user = req.user;
-    const userId = String(user._id);
+    const userId = req.user.userId;
 
-    const query = { isDeleted: { $ne: true } };
+    // 1. שליפת נתוני החייל המחובר כדי לדעת באיזו יחידה הוא
+    const userSnapshot = await usersCollection.doc(userId).get();
+    if (!userSnapshot.exists) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    const user = userSnapshot.data();
+    const userUnit = user.unitId;
 
-    if (user.role === "admin") {
-      // רואה הכל
-    } else if (user.role === "commander") {
-      // מפקד – כל פוסטים של היחידה שלו
-      query.unitId = String(user.unitId);
+    let snapshot;
+
+    // 2. שליפת הפוסטים מ-Firestore (מסננים לפי יחידה בלבד, ללא orderBy כדי למנוע קריסת 500)
+    if (userUnit) {
+      snapshot = await postsCollection.where("unitId", "==", userUnit).get();
     } else {
-      // חייל – רק פוסטים של עצמו
-      query.author = userId;
+      snapshot = await postsCollection.get();
     }
 
-    const posts = await FeedPost.find(query)
-      .sort({ createdAt: -1 })
-      .populate("author", "displayName role");
+    // 3. המרת הדוקומנטים למערך אובייקטים
+    let posts = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        _id: doc.id, // מחזיר _id עם קו תחתון כדי לשמור על התאמה 1:1 לטיפוסים בפרונטאנד (FeedPost)
+        id: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : data.createdAt,
+        updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : data.updatedAt
+      };
+    });
 
-    res.json(posts);
+    // 4. מיון בזיכרון של השרת - הפוסטים החדשים ביותר יופיעו למעלה (descending)
+    posts.sort((a, b) => {
+      const dateA = a.createdAt ? new Date(a.createdAt) : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt) : 0;
+      return dateB - dateA; 
+    });
+
+    return res.json(posts);
   } catch (err) {
-    console.error("Error fetching posts:", err);
-    res.status(500).json({ error: "שגיאה בטעינת הפוסטים" });
+    console.error("❌ Error fetching feed posts:", err);
+    res.status(500).json({ error: "Failed to fetch feed posts" });
   }
 });
 
 /**
  * POST /api/feed/posts
  * --------------------
- * Creates a new post for the authenticated user.
- * Only soldiers can create posts.
- * Requires imageUrl and user/unit identifiers.
+ * יצירת פוסט חדש בפיד על ידי החייל
  */
 router.post("/posts", authMiddleware, async (req, res) => {
   try {
-    const user = req.user;
+    const userId = req.user.userId;
     const { imageUrl, caption = "", type = "other" } = req.body;
 
-    if (user.role !== "soldier") {
-      return res.status(403).json({ error: "רק חיילים יכולים לפרסם פוסטים" });
+    if (!imageUrl || typeof imageUrl !== "string") {
+      return res.status(400).json({ error: "Image is required" });
     }
 
-    if (!imageUrl) {
-      return res.status(400).json({ error: "חסר imageUrl" });
-    }
+    // שליפת פרטי היוזר בשביל להצמיד את השם שלו לפוסט
+    const userSnapshot = await usersCollection.doc(userId).get();
+    const user = userSnapshot.exists ? userSnapshot.data() : null;
 
-    if (!user._id || !user.unitId) {
-      return res
-        .status(400)
-        .json({ error: "חסר מזהה משתמש או מזהה יחידה" });
-    }
-
-    const post = await FeedPost.create({
-      author: user._id,
-      unitId: String(user.unitId),
+    const newPost = {
+      author: {
+        _id: userId,
+        nickname: user?.username || "",
+        displayName: user?.displayName || "חייל אנונימי",
+        role: user?.role || "soldier",
+      },
+      unitId: user ? user.unitId : null,
       imageUrl,
-      caption,
-      type,
+      caption: String(caption).slice(0, 1000),
+      type: ["test", "training", "other"].includes(type) ? type : "other",
+      likesCount: 0,
+      commentsCount: 0,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const docRef = await postsCollection.add(newPost);
+    
+    return res.status(201).json({ 
+      success: true, 
+      post: { _id: docRef.id, id: docRef.id, ...newPost } 
     });
-
-    res.status(201).json(post);
   } catch (err) {
-    console.error("Error creating post:", err);
-    res.status(500).json({ error: "שגיאה ביצירת פוסט" });
+    console.error("❌ Error creating feed post:", err);
+    res.status(500).json({ error: "Failed to create post" });
   }
 });
 
-/**
- * POST /api/feed/posts/:id/like
- * -----------------------------
- * Adds a like to a post.
- * Only admins and commanders can like posts.
- * Updates the post's likes count.
- */
-router.post("/posts/:id/like", authMiddleware, async (req, res) => {
+router.post("/posts/:postId/like", authMiddleware, async (req, res) => {
   try {
-    const user = req.user;
-
-    if (user.role === "soldier") {
-      return res.status(403).json({ error: "חיילים לא יכולים לעשות לייק" });
-    }
-
-    const postId = req.params.id;
-    const post = await FeedPost.findById(postId);
-
-    if (!post || post.isDeleted) {
-      return res.status(404).json({ error: "פוסט לא נמצא" });
-    }
-
-    if (!canReadPost(user, post)) {
-      return res.status(403).json({ error: "אין לך הרשאה" });
-    }
-
-    await FeedLike.findOneAndUpdate(
-      { post: postId, user: user._id },
-      {},
-      { upsert: true }
-    );
-
-    const likesCount = await FeedLike.countDocuments({ post: postId });
-    post.likesCount = likesCount;
-    await post.save();
-
-    res.json({ success: true, likesCount });
-  } catch (err) {
-    console.error("Error liking post:", err);
-    res.status(500).json({ error: "שגיאה בלייק" });
-  }
-});
-
-/**
- * DELETE /api/feed/posts/:id/like
- * -------------------------------
- * Removes a like from a post.
- * Only admins and commanders can unlike posts.
- * Updates the post's likes count.
- */
-router.delete("/posts/:id/like", authMiddleware, async (req, res) => {
-  try {
-    const user = req.user;
-
-    if (user.role === "soldier") {
-      return res
-        .status(403)
-        .json({ error: "חיילים לא יכולים לבטל לייק" });
-    }
-
-    const postId = req.params.id;
-    const post = await FeedPost.findById(postId);
-
-    if (!post || post.isDeleted) {
-      return res.status(404).json({ error: "פוסט לא נמצא" });
-    }
-
-    if (!canReadPost(user, post)) {
-      return res.status(403).json({ error: "אין לך הרשאה" });
-    }
-
-    await FeedLike.findOneAndDelete({ post: postId, user: user._id });
-
-    const likesCount = await FeedLike.countDocuments({ post: postId });
-    post.likesCount = likesCount;
-    await post.save();
-
-    res.json({ success: true, likesCount });
-  } catch (err) {
-    console.error("Error unliking:", err);
-    res.status(500).json({ error: "שגיאה בביטול לייק" });
-  }
-});
-
-/**
- * GET /api/feed/posts/:id/comments
- * --------------------------------
- * Retrieves comments for a specific post.
- * All users can read comments if they have access to the post.
- */
-router.get("/posts/:id/comments", authMiddleware, async (req, res) => {
-  try {
-    const user = req.user;
-    const postId = req.params.id;
-
-    const post = await FeedPost.findById(postId);
-
-    if (!post || post.isDeleted) {
-      return res.status(404).json({ error: "פוסט לא נמצא" });
-    }
-
-    if (!canReadPost(user, post)) {
-      return res.status(403).json({ error: "אין לך הרשאה" });
-    }
-
-    const comments = await FeedComment.find({ post: postId })
-      .sort({ createdAt: 1 })
-      .populate("author", "displayName role");
-
-    res.json(comments);
-  } catch (err) {
-    console.error("Error fetching comments:", err);
-    res.status(500).json({ error: "שגיאה בטעינת תגובות" });
-  }
-});
-
-/**
- * POST /api/feed/posts/:id/comments
- * ---------------------------------
- * Adds a comment to a post.
- * Only admins and commanders can comment.
- * Updates the post's comments count.
- */
-router.post("/posts/:id/comments", authMiddleware, async (req, res) => {
-  try {
-    const user = req.user;
-
-    if (user.role === "soldier") {
-      return res
-        .status(403)
-        .json({ error: "חיילים לא יכולים לכתוב תגובות" });
-    }
-
-    const postId = req.params.id;
-    const { text } = req.body;
-
-    if (!text) {
-      return res.status(400).json({ error: "חסר טקסט לתגובה" });
-    }
-
-    const post = await FeedPost.findById(postId);
-
-    if (!post || post.isDeleted) {
-      return res.status(404).json({ error: "פוסט לא נמצא" });
-    }
-
-    if (!canReadPost(user, post)) {
-      return res.status(403).json({ error: "אין לך הרשאה" });
-    }
-
-    const comment = await FeedComment.create({
-      post: postId,
-      author: user._id,
-      text
+    const postRef = postsCollection.doc(req.params.postId);
+    const likeRef = likesCollection.doc(`${req.params.postId}_${req.user.userId}`);
+    const result = await db.runTransaction(async (transaction) => {
+      const [post, like] = await Promise.all([transaction.get(postRef), transaction.get(likeRef)]);
+      if (!post.exists) return null;
+      const delta = like.exists ? -1 : 1;
+      if (like.exists) transaction.delete(likeRef);
+      else transaction.set(likeRef, { post: req.params.postId, user: req.user.userId, createdAt: new Date() });
+      transaction.update(postRef, { likesCount: FieldValue.increment(delta), updatedAt: new Date() });
+      return Math.max(0, Number(post.data().likesCount || 0) + delta);
     });
-
-    post.commentsCount = await FeedComment.countDocuments({ post: postId });
-    await post.save();
-
-    const populated = await comment.populate(
-      "author",
-      "displayName role"
-    );
-
-    res.status(201).json(populated);
+    if (result == null) return res.status(404).json({ error: "Post not found" });
+    return res.json({ likesCount: result });
   } catch (err) {
-    console.error("Error creating comment:", err);
-    res.status(500).json({ error: "שגיאה ביצירת תגובה" });
+    console.error("Like update failed:", err);
+    return res.status(500).json({ error: "Failed to update like" });
+  }
+});
+
+router.get("/posts/:postId/comments", authMiddleware, async (req, res) => {
+  try {
+    const snapshot = await commentsCollection.where("post", "==", req.params.postId).get();
+    const result = snapshot.docs.map((doc) => ({ _id: doc.id, ...doc.data(), createdAt: doc.data().createdAt?.toDate?.() || doc.data().createdAt }))
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    return res.json(result);
+  } catch (err) {
+    console.error("Comment loading failed:", err);
+    return res.status(500).json({ error: "Failed to load comments" });
+  }
+});
+
+router.post("/posts/:postId/comments", authMiddleware, async (req, res) => {
+  try {
+    const text = String(req.body.text || "").trim();
+    if (!text) return res.status(400).json({ error: "Comment is required" });
+    const [post, user] = await Promise.all([
+      postsCollection.doc(req.params.postId).get(),
+      usersCollection.doc(req.user.userId).get(),
+    ]);
+    if (!post.exists) return res.status(404).json({ error: "Post not found" });
+    const author = {
+      _id: req.user.userId,
+      displayName: user.exists ? user.data().displayName : "משתמש",
+      role: req.user.role || "soldier",
+    };
+    const data = { post: req.params.postId, author, text: text.slice(0, 2000), createdAt: new Date() };
+    const ref = await commentsCollection.add(data);
+    await postsCollection.doc(req.params.postId).update({ commentsCount: FieldValue.increment(1), updatedAt: new Date() });
+    return res.status(201).json({ _id: ref.id, ...data });
+  } catch (err) {
+    console.error("Comment creation failed:", err);
+    return res.status(500).json({ error: "Failed to create comment" });
   }
 });
 

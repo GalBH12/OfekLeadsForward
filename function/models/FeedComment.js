@@ -1,51 +1,37 @@
 // =======================================================
 // Imports
 // =======================================================
-// Import mongoose for schema and model creation
-import mongoose from "mongoose";
-
-const { Schema } = mongoose;
+// Import Firestore timestamp to handle date conversions properly.
+import { Timestamp } from "@google-cloud/firestore";
 
 // =======================================================
-// FeedComment Schema Definition
+// FeedComment Model / Converter
 // =======================================================
-// Defines the structure of a FeedComment document in MongoDB.
-// - post: Reference to the FeedPost this comment belongs to (required).
-// - author: Reference to the User who wrote the comment (required).
-// - text: The comment content (required, trimmed).
-// - isDeleted: Indicates if the comment is deleted (soft delete).
-// - timestamps: Automatically adds createdAt and updatedAt fields.
-const feedCommentSchema = new Schema(
-  {
-    post: {
-      type: Schema.Types.ObjectId,
-      ref: "FeedPost",
-      required: true,
-    },
-    author: {
-      type: Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-    text: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    isDeleted: {
-      type: Boolean,
-      default: false,
-    },
+// Outlines the structure and handles default values & timestamps
+// for FeedComments when moving data in and out of Firestore.
+export const feedCommentConverter = {
+  toFirestore(comment) {
+    return {
+      // In Firestore, ObjectIds are represented as standard Strings (Document IDs)
+      post: comment.post, 
+      author: comment.author,
+      text: comment.text ? comment.text.trim() : "", // Emulates Mongoose 'trim: true'
+      isDeleted: comment.isDeleted !== undefined ? comment.isDeleted : false, // Default to false
+      createdAt: comment.createdAt || new Date(), // Set creation date if new
+      updatedAt: new Date()                       // Always update modification date
+    };
   },
-  {
-    timestamps: true
+  fromFirestore(snapshot) {
+    const data = snapshot.data();
+    return {
+      id: snapshot.id, // Includes the comment's document ID
+      post: data.post,
+      author: data.author,
+      text: data.text,
+      isDeleted: data.isDeleted,
+      // Converts Firestore Timestamp back to a standard JS Date object
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : data.createdAt,
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt
+    };
   }
-);
-
-// =======================================================
-// FeedComment Model Export
-// =======================================================
-// Exports the FeedComment model for use in database operations.
-const FeedComment = mongoose.model("FeedComment", feedCommentSchema);
-
-export default FeedComment;
+};

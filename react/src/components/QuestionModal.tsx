@@ -78,7 +78,7 @@ function QuestionsModal({
       episodeTitle = episode?.title || `פרק ${episodeId}`;
     }
     try {
-      await fetch("/api/booklet-progress", {
+      const response = await fetch("/api/booklet-progress", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -91,7 +91,10 @@ function QuestionsModal({
           quizAnswered: true,
         }),
       });
-    } catch {}
+      if (!response.ok) throw new Error(`Progress save failed: ${response.status}`);
+    } catch (error) {
+      console.error("Failed to save quiz progress:", error);
+    }
   };
 
   /**

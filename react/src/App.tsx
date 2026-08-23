@@ -36,7 +36,6 @@ type ImportantMessage = {
   createdAt: string;
 };
 
-// 👇 עוקף טיפוס כדי ש-TS יפסיק להתלונן על RegisterFormProps
 const AuthFlowAny: any = AuthFlow;
 
 const HomeHeader = () => (
@@ -79,74 +78,79 @@ const App: React.FC = () => {
     useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
   const [showUnitFeedPage, setShowUnitFeedPage] = useState(false);
-
-  // ✅ מצב למדריך (OnboardingTour)
   const [showTour, setShowTour] = useState(false);
+  const [tourStepsOverride, setTourStepsOverride] = useState<Step[] | undefined>(undefined);
 
-  // ⭐ איזה steps לרוץ כרגע – undefined = defaultSteps מתוך OnboardingTour
-  const [tourStepsOverride, setTourStepsOverride] = useState<Step[] | undefined>(
-    undefined
-  );
+  // פונקציית עזר מרכזית לטעינת נתוני משתמש עם מנגנון ניסיון חוזר (Retry) אוטומטי במקרה של Cold Start
+  const fetchUserProfile = async (token: string, retryCount = 0): Promise<void> => {
+    try {
+      const res = await fetch("/api/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-  // ✅ אוטו-לוגין לפי הטוקן + /api/me
+      if (res.status === 401) {
+        console.warn("Auto-login: token unauthorized, clearing it");
+        localStorage.removeItem("token");
+        setLoggedIn(false);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error("Failed to fetch /api/me, status " + res.status);
+      }
+
+      const contentType = res.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        if (retryCount < 3) {
+          console.log(`🌐 השרת מתעורר (Cold Start)... מנסה שוב בעוד 2 שניות (ניסיון ${retryCount + 1}/3)`);
+          setTimeout(() => fetchUserProfile(token, retryCount + 1), 2000);
+          return;
+        }
+        throw new Error("Server warming up timeout, non-JSON response received.");
+      }
+
+      const user = await res.json();
+      console.log("Auto /api/me user loaded successfully:", user);
+      setProfile(user);
+
+      if (user.role === "soldier" && !user.motivationCompleted) {
+        setShowMotivationForm(true);
+        setLoggedIn(false);
+      } else {
+        setLoggedIn(true);
+      }
+      setLoading(false);
+    } catch (err: any) {
+      console.error("Auto-login /api/me error:", err.message || err);
+      setLoading(false);
+    }
+  };
+
+  // ✅ אוטו-לוגין לפי הטוקן בטעינה ראשונית
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
       setLoading(false);
       return;
     }
-
-    fetch("/api/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => {
-        if (res.status === 401) {
-          console.warn("Auto-login: token unauthorized, clearing it");
-          localStorage.removeItem("token");
-          setLoggedIn(false);
-          setProfile(null);
-          setLoading(false);
-          throw new Error("Unauthorized");
-        }
-
-        if (!res.ok) {
-          throw new Error("Failed to fetch /api/me, status " + res.status);
-        }
-
-        return res.json();
-      })
-      .then((user) => {
-        console.log("Auto /api/me user:", user);
-        setProfile(user);
-
-        if (user.role === "soldier" && !user.motivationCompleted) {
-          setShowMotivationForm(true);
-          setLoggedIn(false);
-        } else {
-          setLoggedIn(true);
-        }
-
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Auto-login /api/me error:", err);
-        setLoading(false);
-      });
+    fetchUserProfile(token);
   }, []);
 
-  // ✅ מדריך אוטומטי בפעם הראשונה – דף הבית (defaultSteps)
+  // ✅ מדריך אוטומטי בפעם הראשונה
   useEffect(() => {
     if (!loggedIn) return;
     try {
       const seen = localStorage.getItem("ofek_onboarding_seen");
       if (!seen) {
-        setTourStepsOverride(undefined); // בית – defaultSteps
+        setTourStepsOverride(undefined);
         setShowTour(true);
       }
     } catch {}
   }, [loggedIn]);
 
-  // Fetch notifications
+  // שליפת התראות
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -185,7 +189,6 @@ const App: React.FC = () => {
     setNotifications(unseen);
   };
 
-  // ✅ נקרא כשמדריך כלשהו נגמר (מרכזי, פרופיל, יחידה – כולם עוברים מכאן)
   const handleTourFinish = () => {
     try {
       localStorage.setItem("ofek_onboarding_seen", "true");
@@ -193,41 +196,29 @@ const App: React.FC = () => {
     setShowTour(false);
   };
 
-  // פונקציה קטנה שמאתחלת ומריצה את המדריך עם ה-steps שנבחרו
   const startTourWithSteps = (steps?: Step[]) => {
-    setTourStepsOverride(steps); // יכול להיות undefined -> default
-    setShowTour(false); // reset
+    setTourStepsOverride(steps);
+    setShowTour(false);
     setTimeout(() => setShowTour(true), 0);
   };
 
-  // ✅ כפתור "מדריך" ב־Sidebar – הכול דרך OnboardingTour
   const handleStartTour = () => {
     if (typeof window !== "undefined") {
       const anyWin = window as any;
-
       if (showBookPage && typeof anyWin.onStartTourBook === "function") {
         anyWin.onStartTourBook();
         return;
       }
-
-      if (
-        showProfessionalBookPage &&
-        typeof anyWin.onStartTourProfessional === "function"
-      ) {
+      if (showProfessionalBookPage && typeof anyWin.onStartTourProfessional === "function") {
         anyWin.onStartTourProfessional();
         return;
       }
-
-      if (
-        showUnitProfilesPage &&
-        typeof (window as any).onStartTourStats === "function"
-      ) {
+      if (showUnitProfilesPage && typeof (window as any).onStartTourStats === "function") {
         (window as any).onStartTourStats();
         return;
       }
     }
 
-    // ✅ אם אני על דף הבית (StartPage) ומדובר באדמין/מפקד – נריץ adminSteps
     const isOnHome =
       !showProfilePage &&
       !showUnitProfilesPage &&
@@ -237,27 +228,18 @@ const App: React.FC = () => {
       !showUnitFeedPage &&
       (loggedIn || showStartPage);
 
-    if (
-      isOnHome &&
-      (profile?.role === "admin" || profile?.role === "commander")
-    ) {
+    if (isOnHome && (profile?.role === "admin" || profile?.role === "commander")) {
       startTourWithSteps(adminSteps);
       return;
     }
-
-    // 2. אם אני על פרופיל – מדריך פרופיל
     if (showProfilePage && profile) {
       startTourWithSteps(profileSteps);
       return;
     }
-
-    // 3. אם אני על חיילי היחידה – מדריך יחידה
     if (showUnitProfilesPage && profile?.unitId) {
       startTourWithSteps(unitProfilesSteps);
       return;
     }
-
-    // 4. ברירת מחדל – מדריך הבית הרגיל (defaultSteps)
     try {
       localStorage.removeItem("ofek_onboarding_seen");
     } catch {}
@@ -266,18 +248,9 @@ const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 20, marginBottom: 12 }}>
-            טוען נתוני משתמש...
-          </div>
+          <div style={{ fontSize: 20, marginBottom: 12 }}>טוען נתוני משתמש...</div>
           <div
             style={{
               width: 48,
@@ -297,12 +270,7 @@ const App: React.FC = () => {
 
   return (
     <>
-      {/* ✅ מדריך מרכזי – כל המדריכים דרך הקומפוננטה הזאת */}
-      <OnboardingTour
-        run={showTour}
-        onFinish={handleTourFinish}
-        steps={tourStepsOverride}
-      />
+      <OnboardingTour run={showTour} onFinish={handleTourFinish} steps={tourStepsOverride} />
 
       {showChecklist ? (
         <ChecklistPage onClose={() => setShowChecklist(false)} />
@@ -325,15 +293,8 @@ const App: React.FC = () => {
                 setShowProfessionalBookPage(false);
                 setShowStartPage(false);
                 setShowUnitFeedPage(false);
-                fetch("/api/me", {
-                  headers: {
-                    Authorization: `Bearer ${localStorage.getItem(
-                      "token"
-                    )}`,
-                  },
-                })
-                  .then((res) => res.json())
-                  .then((data) => setProfile(data));
+                const token = localStorage.getItem("token");
+                if (token) fetchUserProfile(token);
               }}
               onGoHome={() => {
                 setShowStartPage(true);
@@ -540,16 +501,9 @@ const App: React.FC = () => {
               <BookPagemiktzohi />
             </>
           ) : showProfilePage && profile ? (
-            <UserProfileCard
-              profile={profile}
-              onClose={() => setShowProfilePage(false)}
-              onLogout={handleLogout}
-            />
+            <UserProfileCard profile={profile} onClose={() => setShowProfilePage(false)} onLogout={handleLogout} />
           ) : showUnitProfilesPage && profile?.unitId ? (
-            <UnitProfilesPage
-              unitId={profile.unitId}
-              isAdmin={profile?.role === "admin"}
-            />
+            <UnitProfilesPage unitId={profile.unitId} isAdmin={profile?.role === "admin"} />
           ) : showArticlesManagement && profile?.role === "admin" ? (
             <ArticlesManagement />
           ) : showUnitFeedPage ? (
@@ -626,7 +580,7 @@ const App: React.FC = () => {
                   setShowBookPage(false);
                   setShowProfessionalBookPage(false);
                 }}
-                hideTourBtn={true} // 👈 מסתיר את כפתור המדריך בפיד
+                hideTourBtn={true}
               />
               <FeedPage />
             </>
@@ -641,16 +595,11 @@ const App: React.FC = () => {
                 displayName={profile?.displayName ?? ""}
                 onLogout={handleLogout}
                 onShowProfile={() => setShowProfilePage(true)}
-                gender={
-                  profile?.gender === "זכר" || profile?.gender === "נקבה"
-                    ? profile.gender
-                    : "זכר"
-                }
+                gender={profile?.gender === "זכר" || profile?.gender === "נקבה" ? profile.gender : "זכר"}
                 isAdmin={profile?.role === "admin"}
                 isCommander={profile?.role === "commander"}
                 onShowUnitProfiles={
-                  profile?.role === "commander" ||
-                  profile?.role === "admin"
+                  profile?.role === "commander" || profile?.role === "admin"
                     ? () => {
                         setShowUnitProfilesPage(true);
                         setShowProfilePage(false);
@@ -659,9 +608,7 @@ const App: React.FC = () => {
                 }
                 onShowBookPage={() => setShowBookPage(true)}
                 onShowNotifications={() => setShowNotificationsModal(true)}
-                onShowProfessionalBookPage={() =>
-                  setShowProfessionalBookPage(true)
-                }
+                onShowProfessionalBookPage={() => setShowProfessionalBookPage(true)}
                 notificationCount={notifications.length}
                 onShowChecklist={() => setShowChecklist(true)}
                 onStartTour={handleStartTour}
@@ -674,25 +621,7 @@ const App: React.FC = () => {
               <AuthFlowAny
                 onLoginSuccess={() => {
                   const token = localStorage.getItem("token");
-                  if (!token) return;
-                  fetch("/api/me", {
-                    headers: { Authorization: `Bearer ${token}` },
-                  })
-                    .then((res) => res.json())
-                    .then((user) => {
-                      setProfile(user);
-                      if (
-                        user.role === "soldier" &&
-                        !user.motivationCompleted
-                      ) {
-                        setShowMotivationForm(true);
-                      } else {
-                        setLoggedIn(true);
-                      }
-                    })
-                    .catch((err) => {
-                      console.error("Login /api/me error:", err);
-                    });
+                  if (token) fetchUserProfile(token);
                 }}
               />
             </>

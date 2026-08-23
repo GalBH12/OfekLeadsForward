@@ -1,72 +1,88 @@
 // server/routes/stats.js
 import express from "express";
 import authMiddleware from "../Middleware/auth.js";
-import User from "../models/usershema.js";
-import SportTest from "../models/SportTest.js";
-import MikrahotTest from "../models/MikrahotTest.js";
-import ProfessionalTest from "../models/ProfessionalTest.js";
+
+// ייבוא בסיס הנתונים המשותף
+import { db } from "../config/db.js";
+
+// ייבוא המודלים/קובצי המקור בפורמט מלא כדי למנוע בעיות של Named vs Default Export
+import * as userModule from "../models/usershema.js";
+import * as sportTestModule from "../models/SportTest.js";
+import * as mikrahotTestModule from "../models/MikrahotTest.js";
+import * as professionalTestModule from "../models/ProfessionalTest.js";
 
 const router = express.Router();
+
+// חילוץ בטוח ודינמי של הקונברטרים מתוך המודלים המיובאים (מונע שגיאות כפל הצהרות)
+const finalUserConverter = userModule.userConverter || userModule.default?.userConverter || userModule.default;
+const finalSportConverter = sportTestModule.sportTestConverter || sportTestModule.default?.sportTestConverter || sportTestModule.default;
+const finalMikrahotConverter = mikrahotTestModule.mikrahotTestConverter || mikrahotTestModule.default?.mikrahotTestConverter || mikrahotTestModule.default;
+const finalProfessionalConverter = professionalTestModule.professionalTestConverter || professionalTestModule.default?.professionalTestConverter || professionalTestModule.default;
+
+// יצירת הרפרנסים לקולקשנז ב-Firestore עם הקונברטרים שחולצו
+const usersCollection = db.collection("users").withConverter(finalUserConverter);
+const sportTestsCollection = db.collection("sportTests").withConverter(finalSportConverter);
+const mikrahotTestsCollection = db.collection("mikrahotTests").withConverter(finalMikrahotConverter);
+const professionalTestsCollection = db.collection("professionalTests").withConverter(finalProfessionalConverter);
+
+/**
+ * Helper: Chunk array into chunks of a specific size
+ * Firestore 'in' query supports up to 30 elements maximum.
+ */
+const chunkArray = (array, size) => {
+  const chunks = [];
+  for (let i = 0; i < array.length; i += size) {
+    chunks.push(array.slice(i, i + size));
+  }
+  return chunks;
+};
+
+/**
+ * Helper: Perform batch Firestore 'where in' queries safely across chunks
+ */
+const fetchInChunks = async (collectionRef, field, values) => {
+  if (!values.length) return [];
+  const chunks = chunkArray(values, 30);
+  const promises = chunks.map(chunk => collectionRef.where(field, "in", chunk).get());
+  const snapshots = await Promise.all(promises);
+  return snapshots.flatMap(snapshot => snapshot.docs.map(doc => doc.data()));
+};
 
 /**
  * GET /api/stats/soldiers
  * -----------------------
- * Returns statistics for all soldiers (excluding admins and commanders).
- * For each soldier, the response includes:
- * - Basic user info (id, displayName, unitId)
- * - Booklets progress (professional and mikrahot)
- * - Test scores and details for sport, mikrahot, and professional tests
- *
- * Steps:
- * 1. Fetch all users with role not in ["admin", "commander"]
- * 2. Fetch all tests (sport, mikrahot, professional) for these users
- * 3. Map tests by userId for efficient lookup
- * 4. Build the result array for the frontend, including:
- *    - Booklets progress (professional and mikrahot)
- *    - Arrays of scores for each test type
- *    - Full test objects for mikrahot and professional tests
- *
- * Returns:
- * [
- *   {
- *     id: string,
- *     name: string,
- *     unit: string,
- *     booklets: [
- *       { id: number, name: string, watched: boolean, quizAnswered: boolean }
- *     ],
- *     mikraotBooklets: [
- *       { id: number, name: string, watched: boolean, quizAnswered: boolean }
- *     ],
- *     sportsScores: number[],
- *     mikraotScores: number[],
- *     professionalScores: number[],
- *     mikraotTests: object[],
- *     professionalTests: object[]
- *   },
- *   ...
- * ]
  */
 router.get("/soldiers", authMiddleware, async (req, res) => {
   try {
-    // Fetch all soldiers (excluding admins and commanders)
-    const soldiers = await User.find({
-      role: { $nin: ["admin", "commander"] },
-    }).select("_id displayName unitId stats.bookletsProgress");
+    if (req.user.role !== "admin" && req.user.role !== "commander") {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
+    // Fetch all soldiers (excluding admins and commanders) using Firestore 'not-in'
+    const soldiersSnapshot = await usersCollection.where("role", "not-in", ["admin", "commander"]).get();
+    let soldiers = soldiersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (req.user.role === "commander") {
+      const commanderSnapshot = await usersCollection.doc(String(req.user.userId)).get();
+      if (!commanderSnapshot.exists || !commanderSnapshot.data().unitId) {
+        return res.status(403).json({ error: "Commander unit not found" });
+      }
+      const commanderUnit = String(commanderSnapshot.data().unitId);
+      soldiers = soldiers.filter((soldier) => String(soldier.unitId) === commanderUnit);
+    }
 
-    const userIds = soldiers.map((s) => s._id);
+    const userIds = soldiers.map((s) => s.id);
 
-    // Fetch all tests for these users
+    // Fetch all tests for these users safely dealing with Firestore's 30-item 'in' limit
     const [sportTests, mikraTests, profTests] = await Promise.all([
-      SportTest.find({ userId: { $in: userIds } }),
-      MikrahotTest.find({ userId: { $in: userIds } }),
-      ProfessionalTest.find({ userId: { $in: userIds } }),
+      fetchInChunks(sportTestsCollection, "userId", userIds),
+      fetchInChunks(mikrahotTestsCollection, "userId", userIds),
+      fetchInChunks(professionalTestsCollection, "userId", userIds),
     ]);
 
-    // Helper: map array of tests by userId
+    // Helper: map array of tests by userId strings
     const byUser = (arr) =>
       arr.reduce((acc, item) => {
-        const id = item.userId.toString();
+        const id = item.userId ? item.userId.toString() : "";
+        if (!id) return acc;
         if (!acc[id]) acc[id] = [];
         acc[id].push(item);
         return acc;
@@ -78,7 +94,7 @@ router.get("/soldiers", authMiddleware, async (req, res) => {
 
     // Build result array for frontend
     const result = soldiers.map((s) => {
-      const id = s._id.toString();
+      const id = s.id.toString();
 
       const sports = sportByUser[id] || [];
       const mikras = mikraByUser[id] || [];

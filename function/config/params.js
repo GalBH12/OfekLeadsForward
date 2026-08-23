@@ -11,7 +11,6 @@ import { defineSecret, defineString } from "firebase-functions/params";
 // =======================================================
 // Define secrets for sensitive configuration values.
 // These are securely stored and accessed via Firebase Functions.
-export const MONGO_URI = defineSecret("MONGO_URI");      // MongoDB connection URI
 export const JWT_SECRET = defineSecret("JWT_SECRET");    // JWT signing secret
 export const GMAIL_USER = defineSecret("GMAIL_USER");    // Gmail username for email sending
 export const GMAIL_PASS = defineSecret("GMAIL_PASS");    // Gmail password for email sending
