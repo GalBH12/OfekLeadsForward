@@ -10,6 +10,18 @@ const router = express.Router();
 
 // Reference to the collection with converter applied
 const sportTestsCollection = db.collection("sportTests").withConverter(sportTestConverter);
+const usersCollection = db.collection("users");
+
+async function canReadSportTests(requester, targetUserId) {
+  if (String(requester.userId) === String(targetUserId) || requester.role === "admin") return true;
+  if (requester.role !== "commander") return false;
+  const [commander, target] = await Promise.all([
+    usersCollection.doc(String(requester.userId)).get(),
+    usersCollection.doc(String(targetUserId)).get(),
+  ]);
+  return commander.exists && target.exists && commander.data().unitId &&
+    String(commander.data().unitId) === String(target.data().unitId);
+}
 
 router.post("/", authMiddleware, async (req, res) => {
   try {
@@ -42,6 +54,9 @@ router.post("/", authMiddleware, async (req, res) => {
  */
 router.get("/user/:userId", authMiddleware, async (req, res) => {
   try {
+    if (!(await canReadSportTests(req.user, req.params.userId))) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
     // Firestore equivalent to SportTest.find({ userId })
     const snapshot = await sportTestsCollection.where("userId", "==", req.params.userId).get();
     const tests = snapshot.docs.map(doc => doc.data());
@@ -78,6 +93,9 @@ router.get("/me", authMiddleware, async (req, res) => {
  */
 router.get("/:userId", authMiddleware, async (req, res) => {
   try {
+    if (!(await canReadSportTests(req.user, req.params.userId))) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
     const snapshot = await sportTestsCollection.where("userId", "==", req.params.userId).get();
     const tests = snapshot.docs.map(doc => doc.data());
     

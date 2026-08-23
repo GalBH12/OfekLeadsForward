@@ -14,15 +14,22 @@ const fsp = fs.promises;
 
 const mikrahotTestsCollection = db.collection("mikrahotTests").withConverter(mikrahotTestConverter);
 
+function hideAnswers(items) {
+  return (items || []).map((question) => ({
+    ...question,
+    options: (question.options || []).map(({ is_correct: _isCorrect, ...option }) => option),
+  }));
+}
+
 /**
  * GET /api/question-bank/:name
  * ----------------------------
  */
-router.get("/question-bank/:name", async (req, res) => {
+router.get("/question-bank/:name", authMiddleware, async (req, res) => {
   const name = req.params.name;
   try {
     const items = await loadQuestionBankByName(name);
-    return res.json(items);
+    return res.json(hideAnswers(items));
   } catch (err) {
     console.error("[question-bank] not found / failed to parse:", err);
     return res.status(404).json({ error: "question bank not found" });
@@ -103,7 +110,7 @@ router.get("/mikrahot-questions", authMiddleware, async (req, res) => {
     }
 
     const shuffled = finalQuestions.sort(() => Math.random() - 0.5);
-    res.json(shuffled);
+    res.json(hideAnswers(shuffled));
   } catch (err) {
     console.error("❌ Error in /api/mikrahot-questions:", err);
     res.status(500).json({ error: "Failed to fetch questions" });
@@ -185,7 +192,7 @@ router.get("/quiz", authMiddleware, async (req, res) => {
     }
 
     const shuffled = finalQuestions.sort(() => Math.random() - 0.5);
-    res.json(shuffled);
+    res.json(hideAnswers(shuffled));
   } catch (err) {
     console.error("❌ Error fetching quiz questions:", err);
     res.status(500).json({ error: "Failed to fetch quiz questions" });
@@ -196,10 +203,10 @@ router.get("/quiz", authMiddleware, async (req, res) => {
  * GET /api/professional-quiz
  * --------------------------
  */
-router.get("/professional-quiz", async (req, res) => {
+router.get("/professional-quiz", authMiddleware, async (req, res) => {
   try {
     const questions = await loadQuestionBankByName("miktzohi");
-    res.json(questions || []);
+    res.json(hideAnswers(questions));
   } catch (err) {
     console.error("Failed to load questions:", err);
     res.status(500).json({ error: "Failed to load questions" });

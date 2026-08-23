@@ -12,7 +12,7 @@ type Question = {
   id: string;
   prompt: string;
   type?: string;
-  options: Array<{ id: string; text: string; is_correct: boolean }>;
+  options: Array<{ id: string; text: string; is_correct?: boolean }>;
 };
 
 export default function useMikrahotQuestionPool() {

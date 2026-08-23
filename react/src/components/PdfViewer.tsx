@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { openDocument } from "../utils/openDocument";
 import "../styles/PdfViewer.css";
 
 /**
@@ -43,21 +44,6 @@ export default function PdfViewer({
   const [, setFilename] = useState<string | null>(null);
 
   /**
-   * Appends authentication token and timestamp to the PDF URL.
-   * Used for secure access and cache busting.
-   */
-  const appendTokenToUrl = (u: string) => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) return u + (u.includes("?") ? "&" : "?") + "t=" + Date.now();
-      const sep = u.includes("?") ? "&" : "?";
-      return `${u}${sep}token=${encodeURIComponent(token)}&t=${Date.now()}`;
-    } catch {
-      return u;
-    }
-  };
-
-  /**
    * Effect to fetch the PDF document when the URL changes.
    * Handles authentication, error states, and resource cleanup.
    * Locks body scroll while the viewer is open.
@@ -84,12 +70,7 @@ export default function PdfViewer({
             },
           });
 
-        const tryQueryRequest = async (requestUrl: string) => {
-          const qUrl = appendTokenToUrl(requestUrl);
-          return fetch(qUrl, { headers: { Accept: "application/pdf" } });
-        };
-
-        let res = await tryAuthRequest(url);
+        const res = await tryAuthRequest(url);
 
         if (!res.ok) {
           const ct = (res.headers.get("content-type") || "").toLowerCase();
@@ -102,11 +83,7 @@ export default function PdfViewer({
             bodyText = String(e);
           }
 
-          if (token && !/(\?|&)token=/.test(url)) {
-            res = await tryQueryRequest(url);
-          } else {
-            throw new Error(bodyText || `Server returned ${res.status}`);
-          }
+          throw new Error(bodyText || `Server returned ${res.status}`);
         }
 
         if (!res.ok) throw new Error(`Server returned ${res.status}`);
@@ -150,10 +127,7 @@ export default function PdfViewer({
     };
   }, [url, autoFullscreen, containerRef]);
 
-  /**
-   * Returns the download URL for the PDF, including authentication token.
-   */
-  const downloadUrl = () => appendTokenToUrl(url);
+  const downloadSecurely = () => void openDocument(url, localStorage.getItem("token") || "");
 
   /**
    * Renders the PDF viewer UI, including loading spinner, error message,
@@ -184,15 +158,13 @@ export default function PdfViewer({
             <div className="pdfErrorTitle">לא ניתן להציג את הקובץ</div>
             <div className="pdfErrorText">{String(error)}</div>
             <div className="pdfErrorActions">
-              <a
-                href={downloadUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                download
+              <button
+                type="button"
+                onClick={downloadSecurely}
                 className="pdfDownloadBtn"
               >
                 הורד את הקובץ
-              </a>
+              </button>
             </div>
             <div className="pdfNote">
               אם ההורדה לא מתחילה - נסה לפתוח את הקישור בכרטיסיה חדשה
@@ -201,7 +173,7 @@ export default function PdfViewer({
         ) : (
           <div className="pdfObjectWrap">
             <object
-              data={src ?? appendTokenToUrl(url)}
+              data={src ?? undefined}
               type="application/pdf"
               aria-label="PDF Viewer"
               className="pdfObject"
@@ -212,15 +184,13 @@ export default function PdfViewer({
                     הצגת PDF לא נתמחת בדפדפן הזה
                   </div>
                   <div className="pdfFallbackActions">
-                    <a
-                      href={downloadUrl()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download
+                    <button
+                      type="button"
+                      onClick={downloadSecurely}
                       className="pdfDownloadBtn"
                     >
                       הורד את הקובץ
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>

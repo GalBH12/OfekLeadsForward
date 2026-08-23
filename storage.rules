@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Files are private and are streamed only by the authenticated API.
+    match /{file=**} {
+      allow read, write: if false;
+    }
+  }
+}

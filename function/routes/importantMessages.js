@@ -69,13 +69,11 @@ router.get("/important-message", authMiddleware, async (req, res) => {
  * isAdmin Middlewares
  */
 function isAdmin(req, res, next) {
-  console.log("isAdmin req.user:", req.user);
   if (req.user && req.user.role === "admin") return next();
   return res.status(403).json({ error: "Unauthorized" });
 }
 
 function isAdminOrCommander(req, res, next) {
-  console.log("isAdminOrCommander req.user:", req.user);
   if (req.user?.role === "admin") return next();
   if (req.user?.role === "commander" && req.user?.unitId) return next();
   return res.status(403).json({ error: "Unauthorized" });
@@ -90,7 +88,6 @@ router.post(
   authMiddleware,
   isAdminOrCommander,
   async (req, res) => {
-    console.log("POST /api/important-message req.user:", req.user);
     console.log("POST /api/important-message body:", req.body);
     try {
       let {
@@ -149,6 +146,9 @@ router.post(
         }
 
         const buf = Buffer.from(pureBase64, "base64");
+        if (!["image/jpeg", "image/png", "image/webp"].includes(contentType) || !buf.length || buf.length > 700 * 1024) {
+          return res.status(400).json({ error: "Image must be JPG, PNG or WebP and smaller than 700KB" });
+        }
 
         newMsgData.image = {
           data: buf, // Set as standard Node Buffer, converter handles the transition to Bytes
@@ -180,7 +180,6 @@ router.post(
  * ---------------------------------
  */
 router.get("/important-message/unseen", authMiddleware, async (req, res) => {
-  console.log("GET /api/important-message/unseen req.user:", req.user);
   try {
     const userId = req.user.userId;
 
@@ -239,7 +238,6 @@ router.get("/important-message/unseen", authMiddleware, async (req, res) => {
  * --------------------------------
  */
 router.post("/important-message/seen", authMiddleware, async (req, res) => {
-  console.log("POST /api/important-message/seen req.user:", req.user);
   try {
     const userId = req.user.userId;
     const { messageId } = req.body;

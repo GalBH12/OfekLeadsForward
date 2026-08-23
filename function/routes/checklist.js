@@ -173,7 +173,6 @@ router.get(
     console.log("🔥 CHECKLIST ROUTE V2 HIT 🔥");
     console.log("URL:", req.originalUrl);
     console.log("METHOD:", req.method);
-    console.log("USER:", req.user);
     console.log("########################################");
     console.log("");
 

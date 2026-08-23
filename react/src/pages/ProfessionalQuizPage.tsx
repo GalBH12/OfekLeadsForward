@@ -17,7 +17,6 @@ import "../styles/ProfessionalQuizPage.css";
 import useProfessionalQuestionPool from "../hooks/useProfessionalQuestionPool";
 import useTimer from "../hooks/useTimer";
 import Timer from "../components/Timer";
-import { gradeAnswers } from "../utils/grading";
 
 const TOTAL_SECONDS = 3600;
 const PASS_PERCENT = 70;
@@ -30,7 +29,7 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
   // State for quiz submission status
   const [isSubmitted, setIsSubmitted] = useState(false);
   // Timer hook for countdown and expiration
-  const { remainingSeconds, resetTimer } = useTimer(TOTAL_SECONDS, () => setIsSubmitted(true));
+  const { remainingSeconds, resetTimer } = useTimer(TOTAL_SECONDS, () => void handleSubmit());
 
   // Resets timer on component mount
   useEffect(() => {
@@ -46,7 +45,7 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
   function handleSelectOption(optionId: string, checked?: boolean) {
     const currentQuestion = questions[currentQuestionIndex];
     const currentAnswers = answersByQuestionId[currentQuestion.id] || [];
-    const isMultipleChoice = currentQuestion.options.filter(o => o.is_correct).length > 1;
+    const isMultipleChoice = currentQuestion.type === "multiple";
 
     if (isMultipleChoice) {
       const nextAnswers = new Set(currentAnswers);
@@ -61,71 +60,36 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
   }
 
   // Handles quiz submission, calculates results, and sends to server
-  function handleSubmit() {
+  async function handleSubmit() {
+    if (isSubmitted || !questions.length) return;
     setIsSubmitted(true);
-
-    const results: Record<string, boolean> = {};
-    for (const question of questions) {
-      const given = (answersByQuestionId[question.id] ?? []).slice().sort().join("|");
-      const correctOpts = question.options.filter(o => o.is_correct).map(o => o.id).sort().join("|");
-      results[String(question.id)] = given === correctOpts;
+    const details = questions.map((question) => ({
+      qid: question.id,
+      givenIds: (answersByQuestionId[question.id] ?? []).map(String),
+    }));
+    try {
+      const token = localStorage.getItem("token") || localStorage.getItem("authToken");
+      const response = await fetch(`/api/professional-tests?t=${Date.now()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ details }),
+      });
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+      const saved = await response.json();
+      setFinalScore({ correctCount: saved.correctCount, total: saved.total, percent: saved.percent });
+      const results = Object.fromEntries((saved.details || []).map((detail: any) => [String(detail.qid), Boolean(detail.isCorrect)]));
+      reportSetResults(results);
+    } catch (error) {
+      console.warn("Failed to send test result", error);
+      setIsSubmitted(false);
     }
-
-    const currentScore = {
-      correctCount: Object.values(results).filter(Boolean).length,
-      total: questions.length,
-      percent: Math.round((Object.values(results).filter(Boolean).length / questions.length) * 100)
-    };
-
-    setFinalScore(currentScore);
-
-    const detailsArray = questions.map(question => {
-      const correctIds = question.options.filter(o => o.is_correct).map(o => String(o.id));
-      const correctTexts = question.options.filter(o => o.is_correct).map(o => o.text);
-      const givenIds = (answersByQuestionId[question.id] ?? []).map(String);
-      const givenTexts = question.options.filter(o => givenIds.includes(String(o.id))).map(o => o.text);
-      return {
-        qid: question.id,
-        prompt: question.prompt,
-        givenIds,
-        correctIds,
-        givenTexts,
-        correctTexts,
-      };
-    });
-
-    const payload: any = {
-      score: currentScore.percent,
-      percent: currentScore.percent,
-      correctCount: currentScore.correctCount,
-      total: currentScore.total,
-      details: detailsArray,
-    };
-
-    reportSetResults(results);
-
-    (async () => {
-      try {
-        const token = localStorage.getItem("token") || localStorage.getItem("authToken");
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-
-        await fetch("/api/professional-tests?t=" + Date.now(), {
-          method: "POST",
-          headers,
-          body: JSON.stringify(payload)
-        });
-      } catch (e) {
-        console.warn("Failed to send test result", e);
-      }
-    })();
   }
 
   // Calculates current score using memoization
   const result = useMemo(() => {
     if (finalScore) return { ...finalScore, score: finalScore.percent, details: [] as any[] };
     if (!questions || questions.length === 0) return { correctCount: 0, total: 0, percent: 0, score: 0, details: [] as any[] };
-    return gradeAnswers(questions, answersByQuestionId);
+    return { correctCount: 0, total: questions.length, percent: 0, score: 0, details: [] as any[] };
   }, [questions, answersByQuestionId, finalScore]);
 
   // Sets up event listeners to block page unload and refresh during quiz
@@ -186,8 +150,7 @@ export default function ProfessionalQuizPage({ onClose }: { onClose?: () => void
   const currentQuestion = questions[currentQuestionIndex];
   const totalQuestions = questions.length;
   const currentAnswers = answersByQuestionId[currentQuestion.id] || [];
-  const correctOptionsCount = currentQuestion.options.filter(o => o.is_correct).length;
-  const isMultipleChoice = correctOptionsCount > 1;
+  const isMultipleChoice = currentQuestion.type === "multiple";
 
   /**
    * Renders the professional quiz UI, including timer, question navigation,

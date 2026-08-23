@@ -29,7 +29,7 @@ export default function MikrahotQuizPage({ onClose }: { onOpenResults?: () => vo
   function handleSelectOption(optionId: string, checked?: boolean) {
     const question = questions[currentQuestionIndex];
     const currentAnswers = answersByQuestionId[question.id] || [];
-    const isMultiple = question.options.filter((option) => option.is_correct).length > 1;
+    const isMultiple = question.type === "multiple";
     if (isMultiple) {
       const next = new Set(currentAnswers);
       if (checked) next.add(optionId); else next.delete(optionId);
@@ -48,31 +48,11 @@ export default function MikrahotQuizPage({ onClose }: { onOpenResults?: () => vo
     setIsSaving(true);
     setSaveError(null);
 
-    const results: Record<string, boolean> = {};
-    for (const question of questions) {
-      const given = (answersByQuestionId[question.id] || []).map(String).sort();
-      const correct = question.options.filter((option) => option.is_correct).map((option) => String(option.id)).sort();
-      results[String(question.id)] = given.length === correct.length && given.every((id, index) => id === correct[index]);
-    }
-
-    const correctCount = Object.values(results).filter(Boolean).length;
-    const score = {
-      correctCount,
-      total: questions.length,
-      percent: Math.round((correctCount / questions.length) * 100),
-    };
-    setFinalScore(score);
-
     const details = questions.map((question) => {
-      const correctOptions = question.options.filter((option) => option.is_correct);
       const givenIds = (answersByQuestionId[question.id] || []).map(String);
       return {
         qid: question.id,
-        prompt: question.prompt,
         givenIds,
-        correctIds: correctOptions.map((option) => String(option.id)),
-        givenTexts: question.options.filter((option) => givenIds.includes(String(option.id))).map((option) => option.text),
-        correctTexts: correctOptions.map((option) => option.text),
       };
     });
 
@@ -84,9 +64,12 @@ export default function MikrahotQuizPage({ onClose }: { onOpenResults?: () => vo
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ score: score.percent, percent: score.percent, correctCount, total: questions.length, details }),
+        body: JSON.stringify({ details }),
       });
       if (!response.ok) throw new Error(`שמירת המבחן נכשלה (${response.status})`);
+      const saved = await response.json();
+      setFinalScore({ correctCount: saved.correctCount, total: saved.total, percent: saved.percent });
+      const results = Object.fromEntries((saved.details || []).map((detail: any) => [String(detail.qid), Boolean(detail.isCorrect)]));
       await reportSetResults(results);
     } catch (submissionError) {
       setSaveError(submissionError instanceof Error ? submissionError.message : "שמירת המבחן נכשלה");
@@ -111,7 +94,7 @@ export default function MikrahotQuizPage({ onClose }: { onOpenResults?: () => vo
 
   const question = questions[currentQuestionIndex];
   const currentAnswers = answersByQuestionId[question.id] || [];
-  const isMultiple = question.options.filter((option) => option.is_correct).length > 1;
+  const isMultiple = question.type === "multiple";
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
 
   return (

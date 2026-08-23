@@ -8,7 +8,10 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import nodemailer from "nodemailer";
-import { verifyToken, signToken } from "../config/jwt.js";
+import { FieldValue } from "@google-cloud/firestore";
+import { createHash, randomInt } from "crypto";
+import { signToken } from "../config/jwt.js";
+import authMiddleware from "../Middleware/auth.js";
 
 // Import the shared Firestore instance and the user converter
 import { db } from "../config/db.js";
@@ -21,22 +24,34 @@ const router = express.Router();
 // Reference to the users collection with converter applied
 const usersCollection = db.collection("users").withConverter(userConverter);
 
-const attempts = new Map();
 function limitRequests(name, maxAttempts, windowMs) {
-  return (req, res, next) => {
-    const key = `${name}:${req.ip || req.socket?.remoteAddress || "unknown"}`;
-    const now = Date.now();
-    const entry = attempts.get(key);
-    if (!entry || entry.expiresAt <= now) {
-      attempts.set(key, { count: 1, expiresAt: now + windowMs });
+  return async (req, res, next) => {
+    try {
+      const ip = req.ip || req.socket?.remoteAddress || "unknown";
+      const key = createHash("sha256").update(`${name}:${ip}`).digest("hex");
+      const ref = db.collection("rateLimits").doc(key);
+      const now = Date.now();
+      const result = await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const data = snapshot.exists ? snapshot.data() : null;
+        const expiresAt = Number(data?.expiresAt || 0);
+        if (!data || expiresAt <= now) {
+          transaction.set(ref, { name, count: 1, expiresAt: now + windowMs, updatedAt: new Date() });
+          return { allowed: true, expiresAt: now + windowMs };
+        }
+        if (Number(data.count || 0) >= maxAttempts) return { allowed: false, expiresAt };
+        transaction.update(ref, { count: FieldValue.increment(1), updatedAt: new Date() });
+        return { allowed: true, expiresAt };
+      });
+      if (!result.allowed) {
+        res.setHeader("Retry-After", String(Math.max(1, Math.ceil((result.expiresAt - now) / 1000))));
+        return res.status(429).json({ error: "יותר מדי ניסיונות. נסה שוב מאוחר יותר" });
+      }
       return next();
+    } catch (error) {
+      console.error("Rate limit check failed:", error);
+      return res.status(503).json({ error: "Authentication temporarily unavailable" });
     }
-    if (entry.count >= maxAttempts) {
-      res.setHeader("Retry-After", String(Math.ceil((entry.expiresAt - now) / 1000)));
-      return res.status(429).json({ error: "יותר מדי ניסיונות. נסה שוב מאוחר יותר" });
-    }
-    entry.count += 1;
-    return next();
   };
 }
 
@@ -79,6 +94,7 @@ router.post("/register", limitRequests("register", 10, 60 * 60 * 1000), async (r
       // Elevated roles are assigned only by an administrator, never by public registration.
       role: "soldier",
       motivationalMessage: "",
+      tokenVersion: 0,
     };
 
     // Create a new document in Firestore (creates an auto-generated ID)
@@ -99,6 +115,7 @@ router.post("/register", limitRequests("register", 10, 60 * 60 * 1000), async (r
       username: newUserData.username,
       displayName: newUserData.displayName,
       gender: newUserData.gender,
+      tokenVersion: 0,
     });
 
     res.json({
@@ -159,6 +176,7 @@ router.post("/login", limitRequests("login", 30, 15 * 60 * 1000), async (req, re
       username: user.username,
       displayName: user.displayName,
       gender: user.gender,
+      tokenVersion: Number(user.tokenVersion || 0),
     });
     return res.json({
       token,
@@ -197,7 +215,7 @@ router.post("/request-reset-code", limitRequests("reset-request", 5, 30 * 60 * 1
     }
 
     const userDocRef = snapshot.docs[0].ref;
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = randomInt(100000, 1000000).toString();
     const resetCodeHash = await bcrypt.hash(code, 10);
     
     // Update fields directly in Firestore
@@ -238,7 +256,7 @@ router.post("/request-reset-code", limitRequests("reset-request", 5, 30 * 60 * 1
     return res.json({ message: "אם המשתמש קיים, נשלח קוד איפוס" });
   } catch (err) {
     console.error("Reset code error:", err);
-    return res.status(500).json({ error: "Server error", details: String(err) });
+    return res.status(500).json({ error: "Server error" });
   }
 });
 
@@ -283,7 +301,8 @@ router.post("/reset-password-with-code", limitRequests("reset-confirm", 10, 30 *
       passwordHash: newPasswordHash,
       resetCode: null,
       resetCodeHash: null,
-      resetCodeExpires: null
+      resetCodeExpires: null,
+      tokenVersion: FieldValue.increment(1),
     });
 
     res.json({ success: true });
@@ -296,16 +315,8 @@ router.post("/reset-password-with-code", limitRequests("reset-confirm", 10, 30 *
 /**
  * GET /api/protected
  */
-router.get("/protected", (req, res) => {
-  console.log("[PROTECTED] headers:", JSON.stringify(req.headers, null, 2));
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ error: "Missing token" });
-
-  const token = authHeader.replace("Bearer ", "");
-  const payload = verifyToken(token);
-  if (!payload) return res.status(401).json({ error: "Invalid token" });
-
-  res.json({ message: "Protected data", user: payload });
+router.get("/protected", authMiddleware, (req, res) => {
+  res.json({ message: "Protected data", user: req.user });
 });
 
 export default router;

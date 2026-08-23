@@ -62,7 +62,7 @@ export interface ProfileAvatarProps {
 export type Option = {
   id: string;
   text: string;
-  is_correct: boolean;
+  is_correct?: boolean;
 };
 
 export type Question = {

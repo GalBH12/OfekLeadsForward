@@ -86,6 +86,7 @@ export const userConverter = {
       resetCode: user.resetCode || null,
       resetCodeHash: user.resetCodeHash || null,
       resetCodeExpires: user.resetCodeExpires ? new Date(user.resetCodeExpires) : null,
+      tokenVersion: Number(user.tokenVersion || 0),
       
       motivationQuestions: {
         question1: user.motivationQuestions?.question1 || "",
@@ -178,6 +179,7 @@ export const userConverter = {
       resetCode: data.resetCode,
       resetCodeHash: data.resetCodeHash,
       resetCodeExpires: toJsDate(data.resetCodeExpires),
+      tokenVersion: Number(data.tokenVersion || 0),
       motivationQuestions: data.motivationQuestions,
       motivationCompleted: data.motivationCompleted,
       motivationCompletedDate: toJsDate(data.motivationCompletedDate),

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import ProfileAvatar from "../components/ProfileAvatar";
 import PdfViewer from "../components/PdfViewer";
 import type { DocEntry } from "../types";
-import addTokenToUrl from "../utils/addTokenToUrl";
 import "../styles/UserProfileCard.css";
 
 // User profile interface
@@ -110,9 +109,8 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({ profile, onLogout }) 
 
   const makeDocUrl = (url?: string) => {
     if (!url) return undefined;
-    const withToken = addTokenToUrl(url);
-    const sep = withToken.includes("?") ? "&" : "?";
-    return `${withToken}${sep}t=${Date.now()}`;
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}t=${Date.now()}`;
   };
 
   // local docs state — start from profile.documents if present, otherwise empty

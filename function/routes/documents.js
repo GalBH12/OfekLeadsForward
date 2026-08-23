@@ -126,6 +126,9 @@ async function saveFile({ userId, type, file, uploadedBy, note = null }) {
 async function handleUpload(req, res, userId) {
   const type = req.body.type;
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  if (!req.file.buffer.subarray(0, 1024).includes(Buffer.from("%PDF-"))) {
+    return res.status(400).json({ error: "File content is not a valid PDF" });
+  }
   if (!validType(type)) return res.status(400).json({ error: "Invalid document type" });
   if (!(await allowed(req, res, userId))) return;
   const note = type === "interview" ? {

@@ -10,7 +10,7 @@ import { userConverter } from "../models/usershema.js";
 
 import authMiddleware from "../Middleware/auth.js";
 import { JWT_SECRET, verifyToken, signToken } from "../config/jwt.js";
-import { isAdmin } from "../utils/permissions.js";
+import { canManageOrViewDocs, isAdmin } from "../utils/permissions.js";
 import { seedForNewUser } from "../seedDefaults.js";
 import { GMAIL_USER, GMAIL_PASS } from "../config/params.js";
 
@@ -107,9 +107,11 @@ router.get("/soldier/:id/documents", authMiddleware, async (req, res) => {
 /**
  * GET /api/soldier/:id/documents/hod
  */
-router.get("/soldier/:id/documents/hod", async (req, res) => {
+router.get("/soldier/:id/documents/hod", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    if (!(await canManageOrViewDocs(req.user, id))) return res.status(403).json({ error: "Unauthorized" });
+    if (!(await canManageOrViewDocs(req.user, id))) return res.status(403).send("Unauthorized");
     const userSnapshot = await usersCollection.doc(id).get();
 
     if (!userSnapshot.exists) return res.status(404).send("Soldier not found");
@@ -133,9 +135,10 @@ router.get("/soldier/:id/documents/hod", async (req, res) => {
 /**
  * GET /api/soldier/:id/documents/interview
  */
-router.get("/soldier/:id/documents/interview", async (req, res) => {
+router.get("/soldier/:id/documents/interview", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    if (!(await canManageOrViewDocs(req.user, id))) return res.status(403).send("Unauthorized");
     const userSnapshot = await usersCollection.doc(id).get();
 
     if (!userSnapshot.exists) return res.status(404).send("Soldier not found");
@@ -159,7 +162,7 @@ router.get("/soldier/:id/documents/interview", async (req, res) => {
 /**
  * GET /api/profile/:nickname
  */
-router.get("/profile/:nickname", async (req, res) => {
+router.get("/profile/:nickname", authMiddleware, async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {
     const { nickname } = req.params;
@@ -170,6 +173,14 @@ router.get("/profile/:nickname", async (req, res) => {
     }
 
     const user = snapshot.docs[0].data();
+
+    const isSelf = String(req.user.userId) === String(snapshot.docs[0].id);
+    const isAdminUser = req.user.role === "admin";
+    const sameUnitCommander = req.user.role === "commander" &&
+      String(req.user.unitId || "") === String(user.unitId || "");
+    if (!isSelf && !isAdminUser && !sameUnitCommander) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
 
     return res.json({
       _id: user.id,
@@ -201,9 +212,14 @@ router.post("/profile/avatar", authMiddleware, async (req, res) => {
     }
 
     const contentType = avatarType || "image/jpeg";
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedTypes.has(contentType)) return res.status(400).json({ error: "Unsupported image type" });
     const parts = avatarBase64.split(",");
     const base64Part = parts.length === 2 ? parts[1] : avatarBase64;
     const buffer = Buffer.from(base64Part, "base64");
+    if (!buffer.length || buffer.length > 700 * 1024) {
+      return res.status(400).json({ error: "Image must be smaller than 700KB" });
+    }
 
     const userDocRef = usersCollection.doc(req.user.userId);
     const userSnapshot = await userDocRef.get();
@@ -330,6 +346,11 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {
     const unitId = req.params.unitId;
+    if (req.user.role !== "admin") {
+      if (req.user.role !== "commander" || String(req.user.unitId || "") !== String(unitId)) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+    }
     
     const snapshot = await usersCollection
       .where("unitId", "==", unitId)
@@ -338,30 +359,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
 
     const soldiers = snapshot.docs.map(doc => doc.data());
 
-    const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.split(" ")[1];
-
-    let decoded = null;
-    try {
-      if (token) decoded = jwt.verify(token, JWT_SECRET);
-    } catch {
-      decoded = null;
-    }
-
-    let allowCommanderView = false;
-    if (decoded && decoded.role === "commander") {
-      try {
-        const commanderSnapshot = await usersCollection.doc(decoded.userId).get();
-        if (commanderSnapshot.exists) {
-          const commander = commanderSnapshot.data();
-          if (commander.unitId && commander.unitId === unitId) {
-            allowCommanderView = true;
-          }
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    const allowCommanderView = req.user.role === "commander";
 
     return res.json(
       soldiers.map((s) => {
@@ -372,7 +370,7 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
           docs.hod = {
             filename: lastHod.filename,
             uploadedAt: lastHod.uploadedAt,
-            url: `/api/soldier/${s.id}/documents/hod${token ? `?token=${token}` : ""}`,
+            url: `/api/soldier/${s.id}/documents/hod`,
           };
         }
 
@@ -381,10 +379,10 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
           const interviewObj = {
             filename: lastInterview.filename,
             uploadedAt: lastInterview.uploadedAt,
-            url: `/api/soldier/${s.id}/documents/interview${token ? `?token=${token}` : ""}`,
+            url: `/api/soldier/${s.id}/documents/interview`,
           };
 
-          if (((decoded && decoded.role === "admin") || allowCommanderView) && lastInterview.note) {
+          if ((req.user.role === "admin" || allowCommanderView) && lastInterview.note) {
             interviewObj.note = {
               shimur: lastInterview.note.shimur ?? undefined,
               shipur: lastInterview.note.shipur ?? undefined,
@@ -429,6 +427,9 @@ router.get("/unit/:unitId/soldiers", authMiddleware, async (req, res) => {
 router.get("/unit/:unitId/commander", authMiddleware, async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   try {
+    if (req.user.role !== "admin" && String(req.user.unitId || "") !== String(req.params.unitId)) {
+      return res.status(403).json({ error: "Unauthorized" });
+    }
     const snapshot = await usersCollection
       .where("unitId", "==", req.params.unitId)
       .where("role", "==", "commander")
@@ -464,9 +465,6 @@ router.get("/all-users", authMiddleware, isAdmin, async (req, res) => {
     const snapshot = await usersCollection.get();
     const users = snapshot.docs.map(doc => doc.data());
     
-    const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.split(" ")[1];
-
     return res.json(
       users.map((s) => {
         const docs = {};
@@ -476,7 +474,7 @@ router.get("/all-users", authMiddleware, isAdmin, async (req, res) => {
           docs.hod = {
             filename: lastHod.filename,
             uploadedAt: lastHod.uploadedAt,
-            url: `/api/soldier/${s.id}/documents/hod${token ? `?token=${token}` : ""}`,
+            url: `/api/soldier/${s.id}/documents/hod`,
           };
         }
 
@@ -485,7 +483,7 @@ router.get("/all-users", authMiddleware, isAdmin, async (req, res) => {
           docs.interview = {
             filename: lastInterview.filename,
             uploadedAt: lastInterview.uploadedAt,
-            url: `/api/soldier/${s.id}/documents/interview${token ? `?token=${token}` : ""}`,
+            url: `/api/soldier/${s.id}/documents/interview`,
           };
 
           if (lastInterview.note) {
@@ -554,6 +552,10 @@ router.get("/all-units", authMiddleware, isAdmin, async (req, res) => {
  * AUTHENTICATION ENDPOINTS (ראוטי התחברות והרשמה)
  * =======================================================
  */
+// Disabled permanently: authentication is implemented by routes/auth.js. Keeping
+// these historical routes registered would reintroduce role escalation and plain
+// password-reset codes if router order ever changes.
+if (false) {
 
 /**
  * POST /api/register
@@ -786,5 +788,6 @@ router.get("/protected", (req, res) => {
 
   return res.json({ message: "Protected data", user: payload });
 });
+}
 
 export default router;

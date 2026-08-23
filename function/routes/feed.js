@@ -81,6 +81,9 @@ router.post("/posts", authMiddleware, async (req, res) => {
     if (!imageUrl || typeof imageUrl !== "string") {
       return res.status(400).json({ error: "Image is required" });
     }
+    if (!/^data:image\/(jpeg|png|webp);base64,/i.test(imageUrl) || imageUrl.length > 950000) {
+      return res.status(400).json({ error: "Image must be JPG, PNG or WebP and smaller than 700KB" });
+    }
 
     // שליפת פרטי היוזר בשביל להצמיד את השם שלו לפוסט
     const userSnapshot = await usersCollection.doc(userId).get();

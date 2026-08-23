@@ -4,6 +4,7 @@ import authMiddleware from "../Middleware/auth.js";
 import { db } from "../config/db.js";
 import { professionalTestConverter } from "../models/ProfessionalTest.js";
 import { mikrahotTestConverter } from "../models/MikrahotTest.js";
+import { loadQuestionBankByName } from "../utils/questionBankLoader.js";
 
 const router = express.Router();
 const users = db.collection("users");
@@ -24,14 +25,39 @@ async function canReadUser(requester, targetUserId) {
 }
 
 function validatePayload(body) {
-  const percent = Number(body?.percent);
-  const total = Number(body?.total);
-  const correctCount = Number(body?.correctCount);
-  if (!Number.isFinite(percent) || percent < 0 || percent > 100) return "Invalid percent";
-  if (!Number.isFinite(total) || total < 1) return "Invalid total";
-  if (!Number.isFinite(correctCount) || correctCount < 0 || correctCount > total) return "Invalid correctCount";
-  if (body.details != null && !Array.isArray(body.details) && typeof body.details !== "object") return "Invalid details";
+  if (!Array.isArray(body?.details) || body.details.length < 1 || body.details.length > 50) return "Invalid details";
+  const ids = body.details.map((detail) => String(detail?.qid || ""));
+  if (ids.some((id) => !id) || new Set(ids).size !== ids.length) return "Invalid question IDs";
+  if (body.details.some((detail) => !Array.isArray(detail.givenIds) || detail.givenIds.length > 10)) return "Invalid answers";
   return null;
+}
+
+async function gradeSubmission(category, submittedDetails) {
+  const bankName = category === "professional" ? "miktzohi" : "mikrahot";
+  const bank = await loadQuestionBankByName(bankName);
+  const questions = new Map(bank.map((question) => [String(question.id || question._id), question]));
+  let correctCount = 0;
+  const details = submittedDetails.map((submitted) => {
+    const question = questions.get(String(submitted.qid));
+    if (!question) throw new Error("Unknown question");
+    const validOptionIds = new Set((question.options || []).map((option) => String(option.id)));
+    const givenIds = [...new Set(submitted.givenIds.map(String))].filter((id) => validOptionIds.has(id)).sort();
+    const correctOptions = (question.options || []).filter((option) => option.is_correct);
+    const correctIds = correctOptions.map((option) => String(option.id)).sort();
+    const isCorrect = givenIds.length === correctIds.length && givenIds.every((id, index) => id === correctIds[index]);
+    if (isCorrect) correctCount += 1;
+    return {
+      qid: String(submitted.qid),
+      prompt: question.prompt,
+      givenIds,
+      correctIds,
+      givenTexts: (question.options || []).filter((option) => givenIds.includes(String(option.id))).map((option) => option.text),
+      correctTexts: correctOptions.map((option) => option.text),
+      isCorrect,
+    };
+  });
+  const total = details.length;
+  return { details, total, correctCount, percent: Math.round((correctCount / total) * 100) };
 }
 
 async function updateStats(userId, category, percent) {
@@ -59,13 +85,14 @@ function registerTestRoutes(path, collection, category) {
     try {
       const validationError = validatePayload(req.body);
       if (validationError) return res.status(400).json({ error: validationError });
+      const graded = await gradeSubmission(category, req.body.details);
       const data = {
         userId: String(req.user.userId),
-        score: Number.isFinite(Number(req.body.score)) ? Number(req.body.score) : Number(req.body.percent),
-        percent: Number(req.body.percent),
-        correctCount: Number(req.body.correctCount),
-        total: Number(req.body.total),
-        details: req.body.details ?? [],
+        score: graded.percent,
+        percent: graded.percent,
+        correctCount: graded.correctCount,
+        total: graded.total,
+        details: graded.details,
         createdAt: new Date(),
       };
       const ref = await collection.add(data);

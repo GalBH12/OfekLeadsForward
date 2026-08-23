@@ -20,5 +20,5 @@ export const GMAIL_PASS = defineSecret("GMAIL_PASS");    // Gmail password for e
 // =======================================================
 // Define string parameters for non-sensitive configuration values.
 // Used for CORS and other frontend-related settings.
-export const FRONTEND_ORIGIN = defineString("cors.frontend_origin");      // Main allowed frontend origin for CORS
-export const FRONTEND_ORIGIN_2 = defineString("cors.frontend_origin_2");  // Secondary allowed frontend origin for CORS
+export const FRONTEND_ORIGIN = defineString("FRONTEND_ORIGIN");      // Main allowed frontend origin for CORS
+export const FRONTEND_ORIGIN_2 = defineString("FRONTEND_ORIGIN_2");  // Secondary allowed frontend origin for CORS

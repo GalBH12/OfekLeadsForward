@@ -5,6 +5,7 @@
 // =======================================================
 // Import the verifyToken function for JWT validation
 import { verifyToken } from "../config/jwt.js";
+import { db } from "../config/db.js";
 
 // =======================================================
 // Authentication Middleware
@@ -15,7 +16,7 @@ import { verifyToken } from "../config/jwt.js";
 // - Normalizes the user ID for consistent access in req.user.
 // - Attaches the user object to the request for downstream handlers.
 // - Responds with 401 if the token is missing or invalid.
-function authMiddleware(req, res, next) {
+async function authMiddleware(req, res, next) {
   // 🔹 אילוץ Content-Type כ-JSON כדי למנוע מ-Firebase Hosting להחזיר קובץ HTML בשגיאות 401
   res.setHeader("Content-Type", "application/json");
 
@@ -44,8 +45,24 @@ function authMiddleware(req, res, next) {
       return res.status(401).json({ error: "Malformed token context" });
     }
 
+    const userSnapshot = await db.collection("users").doc(String(userId)).get();
+    if (!userSnapshot.exists) {
+      return res.status(401).json({ error: "Account no longer exists" });
+    }
+    const currentUser = userSnapshot.data();
+    const tokenVersion = Number(decoded.tokenVersion || 0);
+    const currentTokenVersion = Number(currentUser.tokenVersion || 0);
+    if (tokenVersion !== currentTokenVersion) {
+      return res.status(401).json({ error: "Session expired" });
+    }
+
     req.user = {
       ...decoded,
+      role: currentUser.role,
+      unitId: currentUser.unitId,
+      email: currentUser.email,
+      displayName: currentUser.displayName,
+      tokenVersion: currentTokenVersion,
       _id: userId, // Always available as req.user._id
       id: userId,  // Also available as req.user.id
     };

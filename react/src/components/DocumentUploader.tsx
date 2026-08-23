@@ -11,7 +11,6 @@
 import { useEffect, useRef, useState } from "react";
 import useDocumentUpload from "../hooks/useDocumentUpload";
 import { openDocument } from "../utils/openDocument";
-import addTokenToUrl from "../utils/addTokenToUrl";
 import type { DocumentUploaderProps, DocEntry } from "../types";
 import "../styles/DocumentUploader.css";
 
@@ -270,9 +269,8 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
                         href={doc.url}
                         onClick={(e) => {
                           e.preventDefault();
-                          const baseWithToken = addTokenToUrl(doc.url!);
-                          const sep = baseWithToken.includes("?") ? "&" : "?";
-                          const url = `${baseWithToken}${sep}t=${Date.now()}`;
+                          const sep = doc.url!.includes("?") ? "&" : "?";
+                          const url = `${doc.url}${sep}t=${Date.now()}`;
                           if (openViewer) {
                             openViewer(url);
                           } else {
