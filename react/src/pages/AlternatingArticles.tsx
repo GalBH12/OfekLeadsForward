@@ -19,6 +19,17 @@ interface ArticleData {
   link?: string;
 }
 
+function articleImageSrc(image?: string) {
+  if (!image) return "";
+  try {
+    const url = new URL(image);
+    if (url.protocol === "https:" && url.hostname === "i.imgur.com") {
+      return `/api/articles/image?url=${encodeURIComponent(url.toString())}`;
+    }
+  } catch {}
+  return image;
+}
+
 export default function AlternatingArticles({
   isAdmin = false,
   isCommander = false,
@@ -189,7 +200,7 @@ export default function AlternatingArticles({
         <div className="article-row vertical">
           <a href={article.link || "#"} target="_blank" rel="noopener noreferrer" className="article-link-vertical">
             {article.image ? (
-              <img src={article.image} alt={article.title} className="article-img-vertical" />
+              <img src={articleImageSrc(article.image)} alt={article.title} className="article-img-vertical" />
             ) : (
               <div className="article-img-vertical" />
             )}

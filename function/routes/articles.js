@@ -19,6 +19,28 @@ const userConverter = userModule.userConverter || userModule.default?.userConver
 const articlesCollection = db.collection("articles").withConverter(articleConverter);
 const usersCollection = db.collection("users").withConverter(userConverter);
 
+// Same-origin proxy restricted to the article image host.
+router.get("/image", async (req, res) => {
+  try {
+    const imageUrl = new URL(String(req.query.url || ""));
+    if (imageUrl.protocol !== "https:" || imageUrl.hostname !== "i.imgur.com") {
+      return res.status(400).json({ error: "Unsupported image host" });
+    }
+    const response = await fetch(imageUrl, { redirect: "error" });
+    const contentType = response.headers.get("content-type") || "";
+    const allowedType = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+      .some((type) => contentType.startsWith(type));
+    if (!response.ok || !allowedType) return res.status(502).json({ error: "Image source unavailable" });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > 3 * 1024 * 1024) return res.status(413).json({ error: "Image is too large" });
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+    return res.send(bytes);
+  } catch {
+    return res.status(400).json({ error: "Invalid image URL" });
+  }
+});
+
 // ===============================
 // POST /api/articles
 // ===============================
