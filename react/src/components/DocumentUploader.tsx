@@ -89,6 +89,14 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
    */
   const handleFile = async (type: "hod" | "interview", file?: File) => {
     if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      alert("ניתן להעלות קובצי PDF בלבד");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert("הקובץ גדול מדי. ניתן להעלות PDF עד 10MB");
+      return;
+    }
     try {
       await upload(soldierId, file, type, file.name);
       await refreshDocuments();
@@ -101,7 +109,7 @@ export default function DocumentUploader({ soldierId, docs = {}, onUploaded, ope
       }
     } catch (e) {
       console.error("[uploader] upload error", e);
-      alert("שגיאה בהעלאת הקובץ");
+      alert(e instanceof Error ? `שגיאה בהעלאת הקובץ: ${e.message}` : "שגיאה בהעלאת הקובץ");
     }
   };
 

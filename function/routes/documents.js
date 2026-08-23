@@ -20,7 +20,7 @@ const documents = db.collection("documents");
 
 function bucket() {
   const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "ofekleadsforward";
-  const name = process.env.FIREBASE_STORAGE_BUCKET || process.env.STORAGE_BUCKET || `${projectId}.appspot.com`;
+  const name = process.env.FIREBASE_STORAGE_BUCKET || process.env.STORAGE_BUCKET || `${projectId}.firebasestorage.app`;
   return storage.bucket(name);
 }
 
