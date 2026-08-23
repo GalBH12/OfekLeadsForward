@@ -1,5 +1,6 @@
 import express from "express";
 import multer from "multer";
+import Busboy from "busboy";
 import { randomUUID } from "crypto";
 import { Storage } from "@google-cloud/storage";
 import { db } from "../config/db.js";
@@ -48,6 +49,52 @@ async function allowed(req, res, userId) {
 }
 
 function parseFile(req, res, next) {
+  // Firebase Functions buffers the request before Express receives it. Passing
+  // that already-consumed stream to Multer causes "Unexpected end of form".
+  // Parse Firebase's preserved raw body directly instead.
+  if (Buffer.isBuffer(req.rawBody)) {
+    try {
+      const fields = {};
+      let uploadedFile = null;
+      let parsingError = null;
+      const parser = Busboy({
+        headers: req.headers,
+        limits: { files: 1, fileSize: 10 * 1024 * 1024, fields: 10 },
+      });
+
+      parser.on("field", (name, value) => { fields[name] = value; });
+      parser.on("file", (fieldName, stream, info) => {
+        const chunks = [];
+        let size = 0;
+        if (fieldName !== "file") parsingError = new Error("Invalid upload field");
+        if (info.mimeType !== "application/pdf") parsingError = new Error("Only PDF files are allowed");
+        stream.on("data", (chunk) => { chunks.push(chunk); size += chunk.length; });
+        stream.on("limit", () => { parsingError = new Error("File is larger than 10MB"); });
+        stream.on("end", () => {
+          uploadedFile = {
+            fieldname: fieldName,
+            originalname: info.filename,
+            encoding: info.encoding,
+            mimetype: info.mimeType,
+            size,
+            buffer: Buffer.concat(chunks),
+          };
+        });
+      });
+      parser.on("error", (error) => { parsingError = error; });
+      parser.on("finish", () => {
+        if (parsingError) return res.status(400).json({ error: parsingError.message });
+        req.body = { ...(req.body || {}), ...fields };
+        req.file = uploadedFile;
+        return next();
+      });
+      parser.end(req.rawBody);
+      return;
+    } catch (error) {
+      return res.status(400).json({ error: error.message || "Invalid upload" });
+    }
+  }
+
   upload.single("file")(req, res, (error) => {
     if (!error) return next();
     return res.status(error instanceof multer.MulterError ? 413 : 400).json({ error: error.message });
