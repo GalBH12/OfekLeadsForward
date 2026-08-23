@@ -29,6 +29,7 @@ import checklistRoutes from "./routes/checklist.js";
 import sportTestsRouter from "./routes/sportTests.js";
 import statsRouter from "./routes/solidersstats.js"; // Fixed typo name
 import Feed from "./routes/feed.js";
+import { hasSessionCookie } from "./utils/session.js";
 
 /**
  * =====================================================
@@ -88,6 +89,14 @@ const corsMiddleware = cors({
 });
 
 app.use(corsMiddleware);
+
+app.use((req, res, next) => {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method) || !hasSessionCookie(req)) return next();
+  const origin = String(req.headers.origin || "");
+  const allowedOrigins = [FRONTEND_ORIGIN.value(), FRONTEND_ORIGIN_2.value()].filter(Boolean);
+  if (origin && allowedOrigins.includes(origin)) return next();
+  return res.status(403).json({ error: "Invalid request origin" });
+});
 
 /**
  * =====================================================

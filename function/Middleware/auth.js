@@ -6,6 +6,7 @@
 // Import the verifyToken function for JWT validation
 import { verifyToken } from "../config/jwt.js";
 import { db } from "../config/db.js";
+import { readCookie, setSessionCookie } from "../utils/session.js";
 
 // =======================================================
 // Authentication Middleware
@@ -21,9 +22,9 @@ async function authMiddleware(req, res, next) {
   res.setHeader("Content-Type", "application/json");
 
   const authHeader = req.headers.authorization || "";
-  const token = authHeader.startsWith("Bearer ")
-    ? authHeader.substring(7)
-    : null;
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.substring(7) : null;
+  const cookieToken = readCookie(req);
+  const token = cookieToken || (bearerToken && bearerToken !== "cookie-session" ? bearerToken : null);
 
   if (!token) {
     console.warn("⚠️ [AUTH] Request blocked: No token provided");
@@ -66,6 +67,9 @@ async function authMiddleware(req, res, next) {
       _id: userId, // Always available as req.user._id
       id: userId,  // Also available as req.user.id
     };
+
+    // Seamlessly migrate existing Bearer sessions to an HttpOnly cookie.
+    if (!cookieToken && bearerToken) setSessionCookie(res, bearerToken);
 
     return next();
   } catch (err) {

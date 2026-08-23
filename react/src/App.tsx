@@ -112,6 +112,7 @@ const App: React.FC = () => {
       }
 
       const user = await res.json();
+      localStorage.setItem("token", "cookie-session");
       console.log("Auto /api/me user loaded successfully:", user);
       setProfile(user);
 
@@ -161,6 +162,7 @@ const App: React.FC = () => {
   }, [loggedIn]);
 
   const handleLogout = () => {
+    void fetch("/api/logout", { method: "POST" }).catch(() => {});
     localStorage.removeItem("token");
     setLoggedIn(false);
     setNotifications([]);

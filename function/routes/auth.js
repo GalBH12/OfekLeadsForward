@@ -12,6 +12,7 @@ import { FieldValue } from "@google-cloud/firestore";
 import { createHash, randomInt } from "crypto";
 import { signToken } from "../config/jwt.js";
 import authMiddleware from "../Middleware/auth.js";
+import { clearSessionCookie, setSessionCookie } from "../utils/session.js";
 
 // Import the shared Firestore instance and the user converter
 import { db } from "../config/db.js";
@@ -118,8 +119,9 @@ router.post("/register", limitRequests("register", 10, 60 * 60 * 1000), async (r
       tokenVersion: 0,
     });
 
+    setSessionCookie(res, token);
     res.json({
-      token,
+      token: "cookie-session",
       user: {
         id: docRef.id,
         email: newUserData.email,
@@ -178,8 +180,9 @@ router.post("/login", limitRequests("login", 30, 15 * 60 * 1000), async (req, re
       gender: user.gender,
       tokenVersion: Number(user.tokenVersion || 0),
     });
+    setSessionCookie(res, token);
     return res.json({
-      token,
+      token: "cookie-session",
       user: {
         email: user.email,
         username: user.username,
@@ -317,6 +320,17 @@ router.post("/reset-password-with-code", limitRequests("reset-confirm", 10, 30 *
  */
 router.get("/protected", authMiddleware, (req, res) => {
   res.json({ message: "Protected data", user: req.user });
+});
+
+router.post("/logout", authMiddleware, async (req, res) => {
+  try {
+    await usersCollection.doc(String(req.user.userId)).update({ tokenVersion: FieldValue.increment(1) });
+    clearSessionCookie(res);
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Logout failed:", error);
+    return res.status(500).json({ error: "Failed to logout" });
+  }
 });
 
 export default router;
