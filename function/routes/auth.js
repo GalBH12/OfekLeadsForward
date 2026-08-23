@@ -191,6 +191,7 @@ router.post("/login", limitRequests("login", 30, 15 * 60 * 1000), async (req, re
         displayName: user.displayName,
         unitId: user.unitId,
         gender: user.gender,
+        motivationCompleted: Boolean(user.motivationCompleted),
       },
     });
   } catch (err) {

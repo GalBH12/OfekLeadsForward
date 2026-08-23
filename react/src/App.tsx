@@ -82,10 +82,11 @@ const App: React.FC = () => {
   const [tourStepsOverride, setTourStepsOverride] = useState<Step[] | undefined>(undefined);
 
   // פונקציית עזר מרכזית לטעינת נתוני משתמש עם מנגנון ניסיון חוזר (Retry) אוטומטי במקרה של Cold Start
-  const fetchUserProfile = async (token: string, retryCount = 0): Promise<void> => {
+  const fetchUserProfile = async (token?: string, retryCount = 0): Promise<void> => {
     try {
       const res = await fetch("/api/me", {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+        headers: token && token !== "cookie-session" ? { Authorization: `Bearer ${token}` } : {},
       });
 
       if (res.status === 401) {
@@ -623,7 +624,25 @@ const App: React.FC = () => {
               <AuthFlowAny
                 onLoginSuccess={() => {
                   const token = localStorage.getItem("token");
-                  if (token) fetchUserProfile(token);
+                  try {
+                    const cached = JSON.parse(localStorage.getItem("user") || "null");
+                    if (cached?.id) {
+                      setProfile({
+                        ...cached,
+                        _id: cached.id,
+                        nickname: cached.username || "",
+                      });
+                      if (cached.role === "soldier" && !cached.motivationCompleted) {
+                        setShowMotivationForm(true);
+                        setLoggedIn(false);
+                      } else {
+                        setShowMotivationForm(false);
+                        setLoggedIn(true);
+                        setShowStartPage(true);
+                      }
+                    }
+                  } catch {}
+                  void fetchUserProfile(token || undefined);
                 }}
               />
             </>
