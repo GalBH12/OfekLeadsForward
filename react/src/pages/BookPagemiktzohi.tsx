@@ -126,10 +126,14 @@ const BookPage: React.FC = () => {
   useEffect(() => {
     const token = localStorage.getItem("token");
     const fromLocal = localStorage.getItem("readEpisodes_miktzohi");
+    let localIds: number[] = [];
     if (fromLocal) {
       try {
         const arr = JSON.parse(fromLocal) as number[];
-        if (Array.isArray(arr)) setReadEpisodes(new Set(arr));
+        if (Array.isArray(arr)) {
+          localIds = arr.filter((id) => Number.isFinite(Number(id))).map(Number);
+          setReadEpisodes(new Set(localIds));
+        }
       } catch {}
     }
     if (!token) return;
@@ -145,11 +149,38 @@ const BookPage: React.FC = () => {
         const readIds = Object.entries(prof)
           .filter(([, v]: any) => v && v.watched)
           .map(([k]) => Number(k));
-        if (readIds.length) {
-          setReadEpisodes(new Set(readIds));
-          localStorage.setItem("readEpisodes_miktzohi", JSON.stringify(readIds));
+        const serverIds = new Set(readIds);
+        const pendingIds = localIds.filter((id) => !serverIds.has(id));
+
+        if (pendingIds.length) {
+          const syncResults = await Promise.all(pendingIds.map(async (episodeId) => {
+            const episode = episodes.find((item) => item.id === episodeId);
+            if (!episode) return false;
+            const syncResponse = await fetch("/api/booklet-progress", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                category: "professional",
+                episodeId,
+                title: episode.title || `פרק ${episodeId}`,
+                watched: true,
+              }),
+            });
+            return syncResponse.ok;
+          }));
+          pendingIds.forEach((id, index) => { if (syncResults[index]) serverIds.add(id); });
         }
-      } catch {}
+
+        setReadEpisodes(new Set([...serverIds, ...localIds]));
+        const stillPending = localIds.filter((id) => !serverIds.has(id));
+        if (stillPending.length) localStorage.setItem("readEpisodes_miktzohi", JSON.stringify(stillPending));
+        else localStorage.removeItem("readEpisodes_miktzohi");
+      } catch (syncError) {
+        console.error("Failed to synchronize professional booklet progress:", syncError);
+      }
     })();
   }, []);
 
@@ -184,7 +215,16 @@ const BookPage: React.FC = () => {
               title: ep.title || `פרק ${epId}`,
               watched: true
             })
-          }).catch(() => {});
+          }).then((response) => {
+            if (!response.ok) throw new Error(`Progress save failed: ${response.status}`);
+            const pendingRaw = localStorage.getItem("readEpisodes_miktzohi");
+            const pending = pendingRaw ? JSON.parse(pendingRaw) as number[] : [];
+            const remaining = pending.filter((id) => Number(id) !== epId);
+            if (remaining.length) localStorage.setItem("readEpisodes_miktzohi", JSON.stringify(remaining));
+            else localStorage.removeItem("readEpisodes_miktzohi");
+          }).catch((saveError) => {
+            console.error("Failed to save professional booklet progress:", saveError);
+          });
         }
       }
     } catch {}

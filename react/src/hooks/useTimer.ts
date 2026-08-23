@@ -13,6 +13,12 @@ export default function useTimer(initialSeconds: number, onExpire?: () => void) 
   const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
   // Ref to track if the timer is running
   const isRunningRef = useRef(true);
+  const onExpireRef = useRef(onExpire);
+  const [timerVersion, setTimerVersion] = useState(0);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
 
   useEffect(() => {
     isRunningRef.current = true;
@@ -21,7 +27,7 @@ export default function useTimer(initialSeconds: number, onExpire?: () => void) 
         if (!isRunningRef.current) return currentSeconds;
         if (currentSeconds <= 1) {
           clearInterval(intervalId);
-          if (onExpire) onExpire();
+          onExpireRef.current?.();
           return 0;
         }
         return currentSeconds - 1;
@@ -31,11 +37,12 @@ export default function useTimer(initialSeconds: number, onExpire?: () => void) 
       isRunningRef.current = false;
       clearInterval(intervalId);
     };
-  }, []);
+  }, [timerVersion]);
 
   // Resets the timer to the initial or specified number of seconds
   const resetTimer = (newSeconds?: number) => {
     setRemainingSeconds(newSeconds ?? initialSeconds);
+    setTimerVersion((version) => version + 1);
   };
 
   // Returns timer state and reset function
